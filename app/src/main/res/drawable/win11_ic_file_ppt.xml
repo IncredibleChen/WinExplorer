@@ -1,0 +1,45 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Base pie circle -->
+    <path
+        android:fillColor="#D24726"
+        android:pathData="M27,7 A17,17 0 1,1 26.99,7 Z" />
+    <!-- Top-left slice -->
+    <path
+        android:fillColor="#ED6C47"
+        android:pathData="M27,24 L10,24 A17,17 0 0,1 27,7 Z" />
+    <!-- Top-right slice -->
+    <path
+        android:fillColor="#FF8F6B"
+        android:pathData="M27,24 L27,7 A17,17 0 0,1 44,24 Z" />
+    <!-- Drop shadow for badge -->
+    <path
+        android:fillColor="#2A000000"
+        android:pathData="M8,11.8 L24,11.8 C25.66,11.8 27,13.14 27,14.8 L27,34.8 C27,36.46 25.66,37.8 24,37.8 L8,37.8 C6.34,37.8 5,36.46 5,34.8 L5,14.8 C5,13.14 6.34,11.8 8,11.8 Z" />
+    <!-- Microsoft PowerPoint P badge -->
+    <path android:pathData="M7,11 L23,11 C24.66,11 26,12.34 26,14 L26,34 C26,35.66 24.66,37 23,37 L7,37 C5.34,37 4,35.66 4,34 L4,14 C4,12.34 5.34,11 7,11 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="24"
+                android:endY="37"
+                android:startX="6"
+                android:startY="11"
+                android:type="linear">
+                <item
+                    android:color="#FFDE5731"
+                    android:offset="0" />
+                <item
+                    android:color="#FFA93013"
+                    android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- White P -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M10.5,17.5 L15.6,17.5 C18.6,17.5 20.4,19.1 20.4,21.8 C20.4,24.5 18.6,26.1 15.6,26.1 L13.0,26.1 L13.0,30.5 L10.5,30.5 Z M13.0,19.6 L13.0,24.0 L15.3,24.0 C17.0,24.0 17.9,23.2 17.9,21.8 C17.9,20.4 17.0,19.6 15.3,19.6 Z" />
+</vector>

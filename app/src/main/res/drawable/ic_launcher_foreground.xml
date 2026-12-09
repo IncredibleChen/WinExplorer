@@ -1,0 +1,49 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Windows 11 File Explorer Folder Icon -->
+    <path android:pathData="M24,33 C24,30.24 26.24,28 29,28 L44.5,28 C46.4,28 48.2,28.9 49.3,30.4 L52.4,34.5 L79,34.5 C81.76,34.5 84,36.74 84,39.5 L84,48 L24,48 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="54"
+                android:endY="48"
+                android:startX="54"
+                android:startY="28"
+                android:type="linear">
+                <item android:color="#FFE69A15" android:offset="0.0" />
+                <item android:color="#FFCC8107" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M24,42.5 L45,42.5 C46.8,42.5 48.5,41.7 49.7,40.4 L52.8,37.0 C54,35.7 55.7,34.9 57.5,34.9 L79,34.9 C81.76,34.9 84,37.14 84,39.9 L84,72 C84,75.31 81.31,78 78,78 L30,78 C26.69,78 24,75.31 24,72 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="54"
+                android:endY="78"
+                android:startX="54"
+                android:startY="34.9"
+                android:type="linear">
+                <item android:color="#FFFFE88D" android:offset="0.0" />
+                <item android:color="#FFFACA44" android:offset="0.45" />
+                <item android:color="#FFEEAD1B" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Signature Windows 11 File Explorer Blue Base Ribbon -->
+    <path android:pathData="M34,67 C34,65.34 35.34,64 37,64 L71,64 C72.66,64 74,65.34 74,67 L74,78 L34,78 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="54"
+                android:endY="78"
+                android:startX="54"
+                android:startY="64"
+                android:type="linear">
+                <item android:color="#FF2899F5" android:offset="0.0" />
+                <item android:color="#FF0067C0" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

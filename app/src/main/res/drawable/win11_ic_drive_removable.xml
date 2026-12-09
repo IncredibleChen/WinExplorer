@@ -1,0 +1,38 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- SD / TF Card Body -->
+    <path android:pathData="M11,8 C11,6.34 12.34,5 14,5 L30.5,5 L37,11.5 L37,40 C37,41.66 35.66,43 34,43 L14,43 C12.34,43 11,41.66 11,40 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="24"
+                android:endY="43"
+                android:startX="24"
+                android:startY="5"
+                android:type="linear">
+                <item android:color="#FF475569" android:offset="0.0" />
+                <item android:color="#FF1E293B" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Gold pins -->
+    <path android:fillColor="#FBBF24" android:pathData="M15,8 L18,8 L18,14 L15,14 Z M20,8 L23,8 L23,14 L20,14 Z M25,8 L28,8 L28,14 L25,14 Z" />
+    <!-- Blue Windows-style label -->
+    <path android:pathData="M14.5,19 C14.5,17.9 15.4,17 16.5,17 L31.5,17 C32.6,17 33.5,17.9 33.5,19 L33.5,37 C33.5,38.1 32.6,39 31.5,39 L16.5,39 C15.4,39 14.5,38.1 14.5,37 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="24"
+                android:endY="39"
+                android:startX="24"
+                android:startY="17"
+                android:type="linear">
+                <item android:color="#FF38BDF8" android:offset="0.0" />
+                <item android:color="#FF0284C7" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#E0F2FE" android:pathData="M17.5,23 L30.5,23 L30.5,25.2 L17.5,25.2 Z M17.5,27.5 L26.5,27.5 L26.5,29.7 L17.5,29.7 Z" />
+</vector>

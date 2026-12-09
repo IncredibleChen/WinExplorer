@@ -1,0 +1,53 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Top band -->
+    <path
+        android:fillColor="#41A5EE"
+        android:pathData="M15,6 L39,6 C41.21,6 43,7.79 43,10 L43,15 L11,15 L11,10 C11,7.79 12.79,6 15,6 Z" />
+    <!-- Second band -->
+    <path
+        android:fillColor="#2B7CD3"
+        android:pathData="M11,15 L43,15 L43,24 L11,24 Z" />
+    <!-- Third band -->
+    <path
+        android:fillColor="#185ABD"
+        android:pathData="M11,24 L43,24 L43,33 L11,33 Z" />
+    <!-- Bottom band -->
+    <path
+        android:fillColor="#103F91"
+        android:pathData="M11,33 L43,33 L43,38 C43,40.21 41.21,42 39,42 L15,42 C12.79,42 11,40.21 11,38 Z" />
+    <!-- Subtle document lines on right -->
+    <path
+        android:fillColor="#40FFFFFF"
+        android:pathData="M28,10 L39,10 L39,11.8 L28,11.8 Z M28,18.6 L39,18.6 L39,20.4 L28,20.4 Z M28,27.6 L39,27.6 L39,29.4 L28,29.4 Z M28,36.2 L39,36.2 L39,38 L28,38 Z" />
+    <!-- Drop shadow for badge -->
+    <path
+        android:fillColor="#2A000000"
+        android:pathData="M8,11.8 L24,11.8 C25.66,11.8 27,13.14 27,14.8 L27,34.8 C27,36.46 25.66,37.8 24,37.8 L8,37.8 C6.34,37.8 5,36.46 5,34.8 L5,14.8 C5,13.14 6.34,11.8 8,11.8 Z" />
+    <!-- Microsoft Word W badge -->
+    <path android:pathData="M7,11 L23,11 C24.66,11 26,12.34 26,14 L26,34 C26,35.66 24.66,37 23,37 L7,37 C5.34,37 4,35.66 4,34 L4,14 C4,12.34 5.34,11 7,11 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="24"
+                android:endY="37"
+                android:startX="6"
+                android:startY="11"
+                android:type="linear">
+                <item
+                    android:color="#FF1E6DE0"
+                    android:offset="0" />
+                <item
+                    android:color="#FF1046A1"
+                    android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- White W -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M8.2,17.5 L10.7,17.5 L12.4,26.2 L14.1,18.5 L15.9,18.5 L17.6,26.2 L19.3,17.5 L21.8,17.5 L18.9,30.5 L16.5,30.5 L15.0,23.0 L13.5,30.5 L11.1,30.5 Z" />
+</vector>

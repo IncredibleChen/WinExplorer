@@ -1,0 +1,47 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Stand -->
+    <path android:pathData="M20,33 L28,33 L29.5,40 L18.5,40 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="24"
+                android:endY="40"
+                android:startX="24"
+                android:startY="33"
+                android:type="linear">
+                <item android:color="#FF94A3B8" android:offset="0.0" />
+                <item android:color="#FFCBD5E1" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#94A3B8"
+        android:pathData="M14,39.5 C14,38.95 14.45,38.5 15,38.5 L33,38.5 C33.55,38.5 34,38.95 34,39.5 L34,40.5 C34,41.05 33.55,41.5 33,41.5 L15,41.5 C14.45,41.5 14,41.05 14,40.5 Z" />
+    <!-- Monitor Frame -->
+    <path
+        android:fillColor="#334155"
+        android:pathData="M5,10 C5,8.34 6.34,7 8,7 L40,7 C41.66,7 43,8.34 43,10 L43,31 C43,32.66 41.66,34 40,34 L8,34 C6.34,34 5,32.66 5,31 Z" />
+    <!-- Bloom Wallpaper Screen -->
+    <path android:pathData="M7.5,11 C7.5,10.17 8.17,9.5 9,9.5 L39,9.5 C39.83,9.5 40.5,10.17 40.5,11 L40.5,30 C40.5,30.83 39.83,31.5 39,31.5 L9,31.5 C8.17,31.5 7.5,30.83 7.5,30 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="40.5"
+                android:endY="31.5"
+                android:startX="7.5"
+                android:startY="9.5"
+                android:type="linear">
+                <item android:color="#FF0078D4" android:offset="0.0" />
+                <item android:color="#FF38BDF8" android:offset="0.55" />
+                <item android:color="#FF1D4ED8" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Soft Bloom Ribbon -->
+    <path
+        android:fillColor="#4DFFFFFF"
+        android:pathData="M14,26 C18,17 28,14 34,20 C31,26 22,29 14,26 Z" />
+</vector>

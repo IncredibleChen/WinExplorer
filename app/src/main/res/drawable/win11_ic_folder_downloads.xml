@@ -1,0 +1,36 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Blue rounded tray -->
+    <path android:pathData="M9,31 L39,31 C40.66,31 42,32.34 42,34 L42,38 C42,39.66 40.66,41 39,41 L9,41 C7.34,41 6,39.66 6,38 L6,34 C6,32.34 7.34,31 9,31 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="24"
+                android:endY="41"
+                android:startX="24"
+                android:startY="31"
+                android:type="linear">
+                <item android:color="#FF0284C7" android:offset="0.0" />
+                <item android:color="#FF0369A1" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#38BDF8" android:pathData="M11,34.5 L37,34.5 L37,37.5 L11,37.5 Z" />
+    <!-- Signature Windows 11 downward blue arrow -->
+    <path android:pathData="M20,7 C20,5.9 20.9,5 22,5 L26,5 C27.1,5 28,5.9 28,7 L28,20 L34.2,20 C35.6,20 36.3,21.6 35.4,22.6 L25.4,32.8 C24.6,33.6 23.4,33.6 22.6,32.8 L12.6,22.6 C11.7,21.6 12.4,20 13.8,20 L20,20 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="24"
+                android:endY="33"
+                android:startX="24"
+                android:startY="5"
+                android:type="linear">
+                <item android:color="#FF60A5FA" android:offset="0.0" />
+                <item android:color="#FF0078D4" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

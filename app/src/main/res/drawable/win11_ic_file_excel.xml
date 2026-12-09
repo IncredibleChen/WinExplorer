@@ -1,0 +1,61 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Row 1 -->
+    <path
+        android:fillColor="#21A366"
+        android:pathData="M15,6 L27,6 L27,15 L11,15 L11,10 C11,7.79 12.79,6 15,6 Z" />
+    <path
+        android:fillColor="#33C481"
+        android:pathData="M27,6 L39,6 C41.21,6 43,7.79 43,10 L43,15 L27,15 Z" />
+    <!-- Row 2 -->
+    <path
+        android:fillColor="#107C41"
+        android:pathData="M11,15 L27,15 L27,24 L11,24 Z" />
+    <path
+        android:fillColor="#21A366"
+        android:pathData="M27,15 L43,15 L43,24 L27,24 Z" />
+    <!-- Row 3 -->
+    <path
+        android:fillColor="#185C37"
+        android:pathData="M11,24 L27,24 L27,33 L11,33 Z" />
+    <path
+        android:fillColor="#107C41"
+        android:pathData="M27,24 L43,24 L43,33 L27,33 Z" />
+    <!-- Row 4 -->
+    <path
+        android:fillColor="#0E4427"
+        android:pathData="M11,33 L27,33 L27,42 L15,42 C12.79,42 11,40.21 11,38 Z" />
+    <path
+        android:fillColor="#185C37"
+        android:pathData="M27,33 L43,33 L43,38 C43,40.21 41.21,42 39,42 L27,42 Z" />
+    <!-- Drop shadow for badge -->
+    <path
+        android:fillColor="#2A000000"
+        android:pathData="M8,11.8 L24,11.8 C25.66,11.8 27,13.14 27,14.8 L27,34.8 C27,36.46 25.66,37.8 24,37.8 L8,37.8 C6.34,37.8 5,36.46 5,34.8 L5,14.8 C5,13.14 6.34,11.8 8,11.8 Z" />
+    <!-- Microsoft Excel X badge -->
+    <path android:pathData="M7,11 L23,11 C24.66,11 26,12.34 26,14 L26,34 C26,35.66 24.66,37 23,37 L7,37 C5.34,37 4,35.66 4,34 L4,14 C4,12.34 5.34,11 7,11 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="24"
+                android:endY="37"
+                android:startX="6"
+                android:startY="11"
+                android:type="linear">
+                <item
+                    android:color="#FF1A8E50"
+                    android:offset="0" />
+                <item
+                    android:color="#FF0D5D32"
+                    android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- White X -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M9.5,17.5 L12.3,17.5 L15.0,22.0 L17.7,17.5 L20.5,17.5 L16.6,23.9 L20.7,30.5 L17.8,30.5 L15.0,25.8 L12.2,30.5 L9.3,30.5 L13.4,23.9 Z" />
+</vector>

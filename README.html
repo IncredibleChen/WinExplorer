@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WinExplorer — 使用手册与开发教程</title>
+  <style>
+    :root {
+      --bg-page: #f3f5f9;
+      --bg-card: #ffffff;
+      --bg-subtle: #f7f9fc;
+      --bg-code: #f1f4f9;
+      --bg-nav: rgba(255, 255, 255, 0.88);
+      --text-primary: #1a1f29;
+      --text-secondary: #525d6d;
+      --text-muted: #768396;
+      --border: #e1e6ef;
+      --accent: #0067c0;
+      --accent-soft: rgba(0, 103, 192, 0.1);
+      --success: #107c10;
+      --success-soft: rgba(16, 124, 16, 0.1);
+      --warning: #b36b00;
+      --warning-soft: rgba(255, 185, 0, 0.15);
+      --shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+      --radius: 12px;
+      --font-sans: "Times New Roman", Times, "KaiTi", "STKaiti", "楷体", serif;
+      --font-mono: Consolas, "Cascadia Code", "Courier New", monospace;
+    }
+
+    html[data-theme="dark"] {
+      --bg-page: #181a1f;
+      --bg-card: #22252c;
+      --bg-subtle: #282c34;
+      --bg-code: #14161b;
+      --bg-nav: rgba(34, 37, 44, 0.9);
+      --text-primary: #eef2f7;
+      --text-secondary: #b4becd;
+      --text-muted: #8490a3;
+      --border: #333945;
+      --accent: #4cc2ff;
+      --accent-soft: rgba(76, 194, 255, 0.14);
+      --success: #6ccb5f;
+      --success-soft: rgba(108, 203, 95, 0.14);
+      --warning: #fce100;
+      --warning-soft: rgba(252, 225, 0, 0.12);
+      --shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg-page);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.72;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    /* Top Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      background: var(--bg-nav);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 700;
+      font-size: 20px;
+      letter-spacing: 0.2px;
+    }
+
+    .brand-badge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .search-box {
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      width: 210px;
+      outline: none;
+    }
+
+    .search-box:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+
+    .btn-ghost {
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .btn-ghost:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* Main Grid Layout */
+    .layout {
+      max-width: 1240px;
+      margin: 24px auto;
+      padding: 0 24px 64px;
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    /* Sidebar Navigation */
+    .sidebar {
+      position: sticky;
+      top: 78px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .sidebar-title {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--text-muted);
+      margin: 4px 8px 10px;
+      font-weight: 700;
+    }
+
+    .toc-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .toc-link {
+      display: block;
+      padding: 7px 10px;
+      border-radius: 8px;
+      text-decoration: none;
+      color: var(--text-secondary);
+      font-size: 15px;
+      transition: all 0.15s ease;
+      border-left: 3px solid transparent;
+    }
+
+    .toc-link:hover {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .toc-link.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-left-color: var(--accent);
+      font-weight: 700;
+    }
+
+    /* Content Area */
+    .content {
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, var(--bg-card) 0%, var(--bg-subtle) 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px 30px;
+      box-shadow: var(--shadow);
+    }
+
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: 30px;
+      line-height: 1.3;
+    }
+
+    .hero p {
+      margin: 0 0 16px;
+      color: var(--text-secondary);
+      font-size: 17px;
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pill {
+      font-size: 13px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-secondary);
+    }
+
+    .section-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px 28px;
+      box-shadow: var(--shadow);
+      scroll-margin-top: 82px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0 0 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section-header h2 {
+      margin: 0;
+      font-size: 22px;
+    }
+
+    h3 {
+      margin: 20px 0 8px;
+      font-size: 18px;
+      color: var(--text-primary);
+    }
+
+    p {
+      margin: 8px 0;
+    }
+
+    ul, ol {
+      margin: 8px 0 12px;
+      padding-left: 22px;
+    }
+
+    li {
+      margin: 5px 0;
+    }
+
+    /* Feature Grid */
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 14px;
+      margin-top: 12px;
+    }
+
+    .feature-item {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+
+    .feature-item h4 {
+      margin: 0 0 6px;
+      font-size: 17px;
+      color: var(--accent);
+    }
+
+    .feature-item p {
+      margin: 0;
+      font-size: 14.5px;
+      color: var(--text-secondary);
+    }
+
+    /* Callouts */
+    .callout {
+      margin: 14px 0;
+      padding: 13px 16px;
+      border-radius: 10px;
+      border-left: 4px solid var(--accent);
+      background: var(--accent-soft);
+      font-size: 15px;
+    }
+
+    .callout.warn {
+      border-left-color: var(--warning);
+      background: var(--warning-soft);
+    }
+
+    .callout.ok {
+      border-left-color: var(--success);
+      background: var(--success-soft);
+    }
+
+    /* Code Blocks & Inline Code */
+    code {
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+
+    .code-wrap {
+      position: relative;
+      margin: 10px 0 14px;
+    }
+
+    pre {
+      margin: 0;
+      padding: 14px 16px;
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: var(--text-primary);
+    }
+
+    .copy-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      padding: 4px 10px;
+      font-size: 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-family: var(--font-sans);
+    }
+
+    .copy-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin: 12px 0;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      padding: 6px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-family: var(--font-sans);
+      font-size: 14.5px;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+
+    .tab-panel {
+      display: none;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 18px;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    /* Table */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0;
+      font-size: 15px;
+    }
+
+    th, td {
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      text-align: left;
+    }
+
+    th {
+      background: var(--bg-subtle);
+      font-weight: 700;
+    }
+
+    /* FAQ Accordion */
+    details {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 16px;
+      margin: 10px 0;
+    }
+
+    summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 16px;
+      color: var(--text-primary);
+    }
+
+    details p {
+      margin-top: 8px;
+      color: var(--text-secondary);
+    }
+
+    .hidden-by-search {
+      display: none !important;
+    }
+
+    .footer {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13.5px;
+      margin-top: 12px;
+    }
+
+    @media (max-width: 900px) {
+      .layout {
+        grid-template-columns: 1fr;
+        padding: 0 14px 48px;
+      }
+      .sidebar {
+        position: static;
+      }
+      .toc-list {
+        flex-direction: row;
+        flex-wrap: wrap;
+      }
+      .toc-link {
+        border-left: none;
+        border-bottom: 2px solid transparent;
+      }
+      .toc-link.active {
+        border-left-color: transparent;
+        border-bottom-color: var(--accent);
+      }
+      .search-box {
+        width: 145px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M2 5.5C2 4.395 2.895 3.5 4 3.5H9.2L11.2 5.5H20C21.105 5.5 22 6.395 22 7.5V18.5C22 19.605 21.105 20.5 20 20.5H4C2.895 20.5 2 19.605 2 18.5V5.5Z" fill="#FFB900"/>
+          <path d="M2 8.5H22V18.5C22 19.605 21.105 20.5 20 20.5H4C2.895 20.5 2 19.605 2 18.5V8.5Z" fill="#FFD75E"/>
+        </svg>
+        <span>WinExplorer</span>
+        <span class="brand-badge">使用教程 &amp; 开发文档</span>
+      </div>
+      <div class="topbar-actions">
+        <input id="searchInput" class="search-box" type="search" aria-label="搜索教程关键字" placeholder="搜索教程关键字..." />
+        <button id="themeToggle" class="btn-ghost" type="button">切换深色</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-title">目录导航</div>
+      <ul class="toc-list" id="tocList">
+        <li><a class="toc-link active" href="#overview">项目简介与特性</a></li>
+        <li><a class="toc-link" href="#build">环境要求与编译</a></li>
+        <li><a class="toc-link" href="#shizuku">1. Shizuku 授权指南</a></li>
+        <li><a class="toc-link" href="#smb">2. 连接电脑 SMB 共享</a></li>
+        <li><a class="toc-link" href="#share">3. 手机文件共享给电脑</a></li>
+        <li><a class="toc-link" href="#shortcuts">4. 键鼠与右键操作</a></li>
+        <li><a class="toc-link" href="#architecture">项目架构与目录</a></li>
+        <li><a class="toc-link" href="#faq">常见问题 FAQ</a></li>
+      </ul>
+    </aside>
+
+    <main class="content">
+      <section class="hero" id="hero">
+        <h1>WinExplorer — Android 端 Windows 11 风格文件资源管理器</h1>
+        <p>
+          基于 <strong>Jetpack Compose + Material 3</strong> 构建，还原 Windows 11 资源管理器的 Fluent 图标、中文楷体 + 英文 Times New Roman 排版、键鼠右键菜单，并整合 <strong>Shizuku 特权服务</strong>、<strong>SMB2/SMB3 映射网络驱动器</strong> 与 <strong>HTTP/WebDAV 局域网文件共享</strong>。
+        </p>
+        <div class="pill-row">
+          <span class="pill">Android 8.0+ (minSdk 26)</span>
+          <span class="pill">Kotlin 2.2.10 · AGP 9.5.3</span>
+          <span class="pill">Shizuku 13.1.5</span>
+          <span class="pill">SMBJ 0.15.0 (SMB2/SMB3)</span>
+          <span class="pill">内置 WebDAV / HTTP 共享服务</span>
+        </div>
+      </section>
+
+      <section class="section-card" id="overview">
+        <div class="section-header">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="12" rx="2" fill="#0078D4"/><rect x="8" y="18" width="8" height="2" rx="1" fill="#607D8B"/></svg>
+          <h2>项目简介与核心特性</h2>
+        </div>
+        <div class="feature-grid">
+          <div class="feature-item">
+            <h4>Windows 11 视觉与字体</h4>
+            <p>内置 Fluent 矢量图标（含 Word / Excel / PowerPoint / PDF / 驱动器 / 网络 PC 图标），中文楷体与英文 Times New Roman 混排，自适应浅色与深色模式。</p>
+          </div>
+          <div class="feature-item">
+            <h4>「此电脑」与外置存储</h4>
+            <p>融合 <code>StorageManager</code> 与 Shizuku 挂载探测，精准识别内部存储、TF/SD 卡、USB OTG U 盘以及已映射的网络驱动器，支持热插拔实时刷新。</p>
+          </div>
+          <div class="feature-item">
+            <h4>Shizuku 特权目录访问</h4>
+            <p>无需 Root，通过 AIDL + <code>ParcelFileDescriptor</code> 流式读写 <code>Android/data</code>、<code>Android/obb</code> 与系统目录，避免大目录 Binder 溢出。</p>
+          </div>
+          <div class="feature-item">
+            <h4>8 种视图与右窗格</h4>
+            <p>支持超大/大/中/小图标、列表、详细信息、平铺、内容视图，支持按名称/日期/类型/大小排序分组，支持详细信息窗格与图片/文本预览窗格。</p>
+          </div>
+          <div class="feature-item">
+            <h4>SMB2/SMB3 网络驱动器</h4>
+            <p>支持局域网 mDNS/NSD + /24 端口并发扫描，支持映射 Windows 共享目录、保存凭据，支持本地与 SMB 之间双向递归复制、剪切、粘贴。</p>
+          </div>
+          <div class="feature-item">
+            <h4>WebDAV / HTTP 文件共享</h4>
+            <p>前台服务保活内置 WebDAV 与网页共享服务，Windows 11 可通过“添加一个网络位置”挂载手机目录，或用任意浏览器上传/下载文件。</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section-card" id="build">
+        <div class="section-header">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M9 17L4 12L9 7M15 7L20 12L15 17" stroke="#0067C0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <h2>环境要求与编译运行</h2>
+        </div>
+        <ul>
+          <li><strong>IDE</strong>：Android Studio（支持 AGP <code>9.5.3</code>），JDK <code>11+</code></li>
+          <li><strong>编译 SDK</strong>：<code>compileSdk = 37</code>，<code>targetSdk = 37</code>，<code>minSdk = 26</code></li>
+          <li><strong>核心库</strong>：Compose BOM <code>2026.02.01</code>、Shizuku <code>13.1.5</code>、<code>com.hierynomus:smbj:0.15.0</code></li>
+        </ul>
+        <p>在 Android Studio 中等待 Gradle Sync 完成后点击 <strong>Run <code>app</code></strong>，或在项目根目录执行命令编译 Debug APK：</p>
+        <div class="code-wrap">
+          <button class="copy-btn" data-copy=".\gradlew.bat :app:assembleDebug">复制命令</button>
+          <pre><code># Windows PowerShell
+.\gradlew.bat :app:assembleDebug
+
+# macOS / Linux / Git Bash
+./gradlew :app:assembleDebug</code></pre>
+        </div>
+        <p>编译产物位于 <code>app/build/outputs/apk/debug/app-debug.apk</code>。</p>
+      </section>
+
+      <section class="section-card" id="shizuku">
+        <div class="section-header">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12 2L4 5V11C4 16.55 7.4 21.74 12 23C16.6 21.74 20 16.55 20 11V5L12 2Z" fill="#0078D4"/></svg>
+          <h2>教程一：Shizuku 授权解锁受限目录</h2>
+        </div>
+        <ol>
+          <li>在设备上安装并激活 <strong>Shizuku</strong>（支持无线调试、ADB 或 Root 方式启动）。</li>
+          <li>打开 <strong>WinExplorer</strong>，如果顶部出现权限提示条，点击 <strong>授权 Shizuku</strong> 并在弹窗中选择“始终允许”。</li>
+          <li>底部状态栏显示 <code>Shizuku 已连接 (Shell UID 2000)</code> 后，即可在左侧点击 <code>Android/data</code>、<code>Android/obb</code>、<code>根目录 (/)</code> 进行浏览、复制、粘贴、重命名与预览。</li>
+        </ol>
+        <div class="callout ok">
+          <strong>提示：</strong>若未运行 Shizuku，WinExplorer 仍可正常浏览常规内部存储、外置可读媒体目录以及 SMB 网络驱动器、开启局域网文件共享。
+        </div>
+      </section>
+
+      <section class="section-card" id="smb">
+        <div class="section-header">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><rect x="3" y="13" width="18" height="6" rx="2" fill="#0078D4"/><circle cx="7" cy="16" r="1" fill="#50E6FF"/><path d="M12 13V8M7 8H17" stroke="#607D8B" stroke-width="2" stroke-linecap="round"/></svg>
+          <h2>教程二：连接 Windows 电脑共享文件夹 (SMB)</h2>
+        </div>
+
+        <div class="tabs" data-tab-group="smb">
+          <button class="tab-btn active" data-tab="smb-win">第 1 步：Windows 电脑端设置</button>
+          <button class="tab-btn" data-tab="smb-app">第 2 步：WinExplorer 连接与传文件</button>
+        </div>
+
+        <div class="tab-panel active" id="smb-win">
+          <ol>
+            <li>在 Windows 电脑上右键需要共享的文件夹 → <strong>属性</strong> → 切换到 <strong>共享</strong> 选项卡 → 点击 <strong>高级共享</strong>。</li>
+            <li>勾选 <strong>共享此文件夹</strong>，点击 <strong>权限</strong>，确认你的 Windows 登录用户具有“读取”或“完全控制（更改）”权限。</li>
+            <li>打开 Windows 设置 → <strong>网络和 Internet</strong>，将当前 Wi-Fi/以太网设为 <strong>专用网络</strong>，并确保开启“文件和打印机共享”（TCP <code>445</code> 端口）。</li>
+            <li>记录电脑局域网 IP（可在 CMD 执行 <code>ipconfig</code> 查看，如 <code>192.168.1.10</code>）。</li>
+          </ol>
+        </div>
+
+        <div class="tab-panel" id="smb-app">
+          <ol>
+            <li>在 WinExplorer 左侧导航栏点击 <strong>网络</strong>，点击右上角 <strong>扫描局域网</strong>。</li>
+            <li>扫描到 Windows 电脑后点击卡片上的 <strong>连接</strong>（或直接点击顶部 <strong>映射网络驱动器</strong>）。</li>
+            <li>填写服务器地址与共享名，也支持在服务器框中直接粘贴 UNC 路径自动拆分：
+              <div class="code-wrap">
+                <button class="copy-btn" data-copy="\\192.168.1.10\SharedDocs">复制示例</button>
+                <pre><code>\\192.168.1.10\SharedDocs</code></pre>
+              </div>
+            </li>
+            <li>填入 Windows 用户名与密码（若电脑端启用了无密码来宾访问，可勾选“使用来宾/匿名凭据”）。</li>
+            <li>点击 <strong>测试连接</strong> 提示成功后，点击 <strong>完成并连接</strong>，即可在手机上读写电脑目录，并与本地文件夹互相复制/剪切/粘贴。</li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="section-card" id="share">
+        <div class="section-header">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="18" cy="5" r="3" fill="#0078D4"/><circle cx="6" cy="12" r="3" fill="#0078D4"/><circle cx="18" cy="19" r="3" fill="#0078D4"/><path d="M8.5 10.7L15.5 6.3M8.5 13.3L15.5 17.7" stroke="#0078D4" stroke-width="2"/></svg>
+          <h2>教程三：将手机文件共享给 Windows 电脑 (WebDAV / 浏览器)</h2>
+        </div>
+        <p>在任意本地目录点击顶部工具栏 <strong>共享</strong>（或右键空白处 / 选中文件后右键 → <strong>共享...</strong>），即可打开文件共享中心：</p>
+        <ul>
+          <li><strong>启动局域网共享</strong>：可自定义共享名称、端口（默认 <code>5280</code>）、读写权限（允许电脑上传、新建、删除）与可选访问密码，启动后服务会在前台通知栏保活运行。</li>
+          <li><strong>系统分享</strong>：选中一个或多个文件后，点击 <strong>系统分享</strong> 可直接通过 Android 原生分享面板发往微信、QQ 等应用。</li>
+        </ul>
+
+        <div class="tabs" data-tab-group="share">
+          <button class="tab-btn active" data-tab="share-browser">方式 A：浏览器访问（推荐）</button>
+          <button class="tab-btn" data-tab="share-webdav">方式 B：Windows 11 挂载为网络位置</button>
+        </div>
+
+        <div class="tab-panel active" id="share-browser">
+          <ol>
+            <li>启动局域网共享后，点击弹窗中的 <strong>复制地址</strong>（例如 <code>http://192.168.1.66:5280/</code>）。</li>
+            <li>在电脑或另一台手机的浏览器中打开该地址，即可按目录层级浏览、下载文件或在线预览图片/文本。</li>
+            <li>若开启了“允许读写”，网页顶部还会显示 <strong>上传文件</strong> 与 <strong>新建文件夹</strong> 按钮，直接从电脑拖拽或选择文件上传到手机。</li>
+          </ol>
+        </div>
+
+        <div class="tab-panel" id="share-webdav">
+          <ol>
+            <li>打开 Windows 11 电脑的 <strong>此电脑</strong>，在空白处右键 → <strong>添加一个网络位置</strong> → 选择自定义网络位置。</li>
+            <li>输入手机上显示的共享 URL（如 <code>http://192.168.1.66:5280/</code>），完成后即可在电脑资源管理器中像普通磁盘一样复制、粘贴、重命名或删除手机文件。</li>
+          </ol>
+          <div class="callout warn">
+            <strong>Windows WebDAV 认证提示：</strong>Windows 11 默认的 <code>WebClient</code> 服务在连接非 HTTPS 的 <code>http://</code> WebDAV 地址时，出于安全策略默认阻止明文 Basic Auth 密码登录。在家庭/办公可信 Wi-Fi 下建议<strong>不启用密码</strong>直接挂载；若必须使用密码，建议使用浏览器访问，或在管理员 PowerShell 中将注册表 <code>BasicAuthLevel</code> 改为 <code>2</code> 后重启 <code>WebClient</code> 服务：
+            <div class="code-wrap">
+              <button class="copy-btn" data-copy="Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\WebClient\Parameters' -Name 'BasicAuthLevel' -Value 2; Restart-Service WebClient">复制命令</button>
+              <pre><code>Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\WebClient\Parameters' -Name 'BasicAuthLevel' -Value 2; Restart-Service WebClient</code></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section-card" id="shortcuts">
+        <div class="section-header">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><rect x="2" y="6" width="20" height="12" rx="2" stroke="#0067C0" stroke-width="2"/><path d="M6 10H8M11 10H13M16 10H18M7 14H17" stroke="#0067C0" stroke-width="2" stroke-linecap="round"/></svg>
+          <h2>教程四：桌面级键鼠与右键操作</h2>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>快捷键 / 鼠标操作</th>
+              <th>对应功能</th>
+              <th>适用场景</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><code>鼠标右键</code>（文件/文件夹）</td><td>打开文件上下文菜单</td><td>打开方式、默认打开方式、复制/剪切/共享/重命名/删除/属性</td></tr>
+            <tr><td><code>鼠标右键</code>（目录空白处）</td><td>打开空白区域上下文菜单</td><td>查看模式、排序/分组、刷新、粘贴、新建文件夹/文件、共享当前目录</td></tr>
+            <tr><td><code>Ctrl + Click</code> / <code>Shift + Click</code></td><td>多选 / 连续区间选择</td><td>批量复制、剪切、删除、共享文件</td></tr>
+            <tr><td><code>Ctrl + A</code></td><td>全选当前目录可见项目</td><td>目录视图下快速全选</td></tr>
+            <tr><td><code>Ctrl + C</code> / <code>Ctrl + X</code> / <code>Ctrl + V</code></td><td>复制 / 剪切 / 粘贴</td><td>支持本地 ↔ SMB 跨端传输</td></tr>
+            <tr><td><code>Alt + ←</code> / <code>Alt + →</code></td><td>后退 / 前进</td><td>历史路径导航</td></tr>
+            <tr><td><code>Backspace</code></td><td>返回上一级目录</td><td>进入此电脑或网络根视图</td></tr>
+            <tr><td><code>F5</code> / <code>Esc</code></td><td>刷新当前视图 / 取消选中</td><td>快速重载目录、重新扫描局域网或清空选择</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="section-card" id="architecture">
+        <div class="section-header">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M4 6H20M4 12H20M4 18H14" stroke="#0067C0" stroke-width="2" stroke-linecap="round"/></svg>
+          <h2>项目架构与核心文件说明</h2>
+        </div>
+        <pre><code>WinExplorer/app/src/main/
+├── AndroidManifest.xml                  # 网络/前台服务权限、FileProvider、ShizukuProvider、LanShareService
+├── aidl/com/example/winexplorer/        # IFileService.aidl、FileItemParcel.aidl、StorageVolumeParcel.aidl
+├── java/com/example/winexplorer/
+│   ├── MainActivity.kt                  # 主入口：状态管理、快捷键、SMB/本地/共享统一调度
+│   ├── ExplorerModels.kt                # ExplorerUiState、排序/分组、MIME 推断、SMB/共享模型
+│   ├── ShizukuServiceManager.kt         # Shizuku Binder 生命周期、存储卷发现与流式读写封装
+│   ├── FileUserService.kt               # 运行在 Shizuku 特权进程中的文件服务实现
+│   ├── DefaultAppManager.kt             # “打开方式”与扩展名默认应用记忆
+│   ├── network/
+│   │   ├── LanDiscoveryManager.kt       # NSD/mDNS + 局域网 445/5280 端口并发扫描
+│   │   ├── SmbClientManager.kt          # SMB2/SMB3 客户端与网络驱动器配置存储
+│   │   ├── LanShareServer.kt            # 多线程 HTTP/1.1 + WebDAV 共享服务器
+│   │   └── LanShareService.kt           # 共享前台保活服务与状态协调器
+│   └── ui/
+│       ├── WinExplorerScreen.kt         # 资源管理器主界面（工具栏、导航栏、视图、右键菜单、窗格）
+│       ├── WinExplorerDialogs.kt        # 此电脑视图、新建/重命名/删除/属性/打开方式弹窗
+│       ├── WinExplorerNetworkUi.kt      # 网络视图、映射网络驱动器弹窗、文件共享弹窗
+│       └── theme/                       # Win11 主题配色、楷体 + Times New Roman 字体定义
+└── res/
+    ├── drawable/                        # Win11 Fluent 矢量图标（含 Office 与网络图标）
+    └── font/                            # kaiti.ttf、times_*.ttf 字体资源</code></pre>
+      </section>
+
+      <section class="section-card" id="faq">
+        <div class="section-header">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="#0067C0" stroke-width="2"/><path d="M9.5 9.5C9.5 8.1 10.6 7 12 7C13.4 7 14.5 8.1 14.5 9.5C14.5 10.6 13.7 11.2 12.8 11.7C12.2 12 12 12.4 12 13.2V14" stroke="#0067C0" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17" r="1" fill="#0067C0"/></svg>
+          <h2>常见问题排查 (FAQ)</h2>
+        </div>
+
+        <details>
+          <summary>1. 看不到 Android/data 目录内容，或提示无权限操作？</summary>
+          <p>请确认已在设备中启动 Shizuku 服务，并在 WinExplorer 内完成授权（状态栏显示 <code>Shizuku 已连接</code>）。设备重启后 Shizuku 服务会退出，需要重新启动 Shizuku。</p>
+        </details>
+
+        <details>
+          <summary>2. 插入 TF 卡或 U 盘后，「此电脑」里没有显示？</summary>
+          <p>请先确认 Android 系统已识别并挂载该存储设备，随后在“此电脑”页面点击工具栏的 <strong>刷新</strong> 按钮重新扫描卷列表。</p>
+        </details>
+
+        <details>
+          <summary>3. 局域网扫描找不到 Windows 电脑怎么办？</summary>
+          <p>请确保手机和电脑连接在同一个局域网（路由器未开启 AP 隔离 / 访客网络），并且电脑的网络配置文件为“专用网络”、放行了 TCP <code>445</code> 端口。也可以直接点击 <strong>映射网络驱动器</strong> 手动输入电脑的 IP 地址和共享文件夹名称连接。</p>
+        </details>
+
+        <details>
+          <summary>4. Windows 登录使用的是微软账号，SMB 账号密码怎么填？</summary>
+          <p>如果 Windows 10/11 使用 Microsoft 账号（PIN 登录），SMB 认证可能无法直接使用 PIN 码。建议填写微软账号邮箱与对应密码，或在 Windows 中创建一个本地管理员/标准账户专门用于局域网共享。</p>
+        </details>
+      </section>
+
+      <footer class="footer">
+        WinExplorer 使用手册 · 可离线在任意浏览器中直接打开查看
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const root = document.documentElement;
+      const themeBtn = document.getElementById("themeToggle");
+      const savedTheme = localStorage.getItem("winexplorer_doc_theme");
+      const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+
+      function applyTheme(theme) {
+        root.setAttribute("data-theme", theme);
+        themeBtn.textContent = theme === "dark" ? "切换浅色" : "切换深色";
+      }
+
+      applyTheme(savedTheme || (prefersDark ? "dark" : "light"));
+
+      themeBtn.addEventListener("click", function () {
+        const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        localStorage.setItem("winexplorer_doc_theme", next);
+        applyTheme(next);
+      });
+
+      // Tabs
+      document.querySelectorAll(".tabs").forEach(function (tabGroup) {
+        const buttons = tabGroup.querySelectorAll(".tab-btn");
+        buttons.forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const targetId = btn.getAttribute("data-tab");
+            buttons.forEach(function (b) {
+              b.classList.remove("active");
+              const panel = document.getElementById(b.getAttribute("data-tab"));
+              if (panel) panel.classList.remove("active");
+            });
+            btn.classList.add("active");
+            const activePanel = document.getElementById(targetId);
+            if (activePanel) activePanel.classList.add("active");
+          });
+        });
+      });
+
+      // Copy buttons
+      document.querySelectorAll(".copy-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const text = btn.getAttribute("data-copy") || "";
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function () {
+              const old = btn.textContent;
+              btn.textContent = "已复制";
+              setTimeout(function () { btn.textContent = old; }, 1400);
+            });
+          } else {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+            const old = btn.textContent;
+            btn.textContent = "已复制";
+            setTimeout(function () { btn.textContent = old; }, 1400);
+          }
+        });
+      });
+
+      // Search filter
+      const searchInput = document.getElementById("searchInput");
+      const cards = document.querySelectorAll(".section-card");
+      searchInput.addEventListener("input", function () {
+        const q = searchInput.value.trim().toLowerCase();
+        cards.forEach(function (card) {
+          if (!q || card.textContent.toLowerCase().includes(q)) {
+            card.classList.remove("hidden-by-search");
+          } else {
+            card.classList.add("hidden-by-search");
+          }
+        });
+      });
+
+      // Active TOC highlight on scroll
+      const tocLinks = Array.from(document.querySelectorAll(".toc-link"));
+      const sections = tocLinks
+        .map(function (link) { return document.querySelector(link.getAttribute("href")); })
+        .filter(Boolean);
+
+      window.addEventListener("scroll", function () {
+        const scrollPos = window.scrollY + 120;
+        let currentId = sections[0] ? sections[0].id : "";
+        for (let i = 0; i < sections.length; i++) {
+          if (sections[i].offsetTop <= scrollPos) {
+            currentId = sections[i].id;
+          }
+        }
+        tocLinks.forEach(function (link) {
+          const match = link.getAttribute("href") === "#" + currentId;
+          link.classList.toggle("active", match);
+        });
+      }, { passive: true });
+    })();
+  </script>
+</body>
+</html>

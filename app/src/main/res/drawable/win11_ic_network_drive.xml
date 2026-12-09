@@ -1,0 +1,43 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Top metallic chassis -->
+    <path android:pathData="M7,13 L41,13 C42.66,13 44,14.34 44,16 L44,29 C44,30.66 42.66,32 41,32 L7,32 C5.34,32 4,30.66 4,29 L4,16 C4,14.34 5.34,13 7,13 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="24"
+                android:endY="32"
+                android:startX="24"
+                android:startY="13"
+                android:type="linear">
+                <item
+                    android:color="#FFF1F5F9"
+                    android:offset="0" />
+                <item
+                    android:color="#FFCBD5E1"
+                    android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Front bezel -->
+    <path
+        android:fillColor="#64748B"
+        android:pathData="M4,25 L44,25 L44,29 C44,30.66 42.66,32 41,32 L7,32 C5.34,32 4,30.66 4,29 Z" />
+    <!-- Blue network activity LED -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M35,27.2 C36.1,27.2 37,28.1 37,29.2 C37,30.3 36.1,31.2 35,31.2 C33.9,31.2 33,30.3 33,29.2 C33,28.1 33.9,27.2 35,27.2 Z" />
+    <!-- Network stem & T-bar underneath (classic Windows Mapped Drive indicator) -->
+    <path
+        android:fillColor="#94A3B8"
+        android:pathData="M22.5,32 L25.5,32 L25.5,38 L22.5,38 Z" />
+    <path
+        android:fillColor="#0EA5E9"
+        android:pathData="M10,38 L38,38 C39.1,38 40,38.9 40,40 C40,41.1 39.1,42 38,42 L10,42 C8.9,42 8,41.1 8,40 C8,38.9 8.9,38 10,38 Z" />
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M20,37 L28,37 C28.55,37 29,37.45 29,38 L29,42 C29,42.55 28.55,43 28,43 L20,43 C19.45,43 19,42.55 19,42 L19,38 C19,37.45 19.45,37 20,37 Z" />
+</vector>

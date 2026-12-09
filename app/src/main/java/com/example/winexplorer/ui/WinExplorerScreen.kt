@@ -1,0 +1,3828 @@
+package com.example.winexplorer.ui
+
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material.icons.automirrored.filled.ViewSidebar
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AddLink
+import androidx.compose.material.icons.filled.AppSettingsAlt
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.ContentCut
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.DriveFileRenameOutline
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Preview
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SelectAll
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.TableRows
+import androidx.compose.material.icons.filled.ViewAgenda
+import androidx.compose.material.icons.filled.ViewCompact
+import androidx.compose.material.icons.filled.ViewModule
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.isShiftPressed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Devices
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.winexplorer.ClipboardMode
+import com.example.winexplorer.ClipboardState
+import com.example.winexplorer.ExplorerUiState
+import com.example.winexplorer.FileItemParcel
+import com.example.winexplorer.GroupByColumn
+import com.example.winexplorer.LanShareStatus
+import com.example.winexplorer.OfficeDocType
+import com.example.winexplorer.QuickAccessEntry
+import com.example.winexplorer.R
+import com.example.winexplorer.RightPaneMode
+import com.example.winexplorer.ShizukuConnectionState
+import com.example.winexplorer.SmbConnectionConfig
+import com.example.winexplorer.SortColumn
+import com.example.winexplorer.SortOrder
+import com.example.winexplorer.StorageVolumeParcel
+import com.example.winexplorer.ViewMode
+import com.example.winexplorer.describeFileType
+import com.example.winexplorer.displayName
+import com.example.winexplorer.formatFileSize
+import com.example.winexplorer.formatTimestamp
+import com.example.winexplorer.groupFileItems
+import com.example.winexplorer.ui.theme.LocalWin11Colors
+import com.example.winexplorer.ui.theme.Win11DangerRed
+import com.example.winexplorer.ui.theme.Win11DocBlue
+import com.example.winexplorer.ui.theme.Win11SuccessGreen
+import com.example.winexplorer.ui.theme.Win11WarningAmber
+import com.example.winexplorer.ui.theme.WinExplorerTheme
+import java.io.File
+import kotlin.math.roundToInt
+
+interface WinExplorerActions {
+    fun navigateTo(path: String)
+    fun navigateBack()
+    fun navigateForward()
+    fun navigateUp()
+    fun refresh()
+    fun refreshVolumes()
+    fun toggleSidebar()
+    fun toggleCompactView()
+    fun toggleItemCheckBoxes()
+    fun toggleFileExtensions()
+    fun toggleHiddenFiles()
+    fun setViewMode(mode: ViewMode)
+    fun setRightPaneMode(mode: RightPaneMode)
+    fun setSort(column: SortColumn, order: SortOrder)
+    fun setGroupBy(groupBy: GroupByColumn)
+    fun onSortHeaderClick(column: SortColumn)
+    fun onSearchQueryChange(query: String)
+    fun onItemClick(item: FileItemParcel, ctrlPressed: Boolean, shiftPressed: Boolean)
+    fun onItemToggleCheck(item: FileItemParcel)
+    fun onItemOpen(item: FileItemParcel)
+    fun onOpenWith(item: FileItemParcel)
+    fun onSelectDefaultApp(item: FileItemParcel)
+    fun clearSelection()
+    fun selectAll()
+    fun copySelected()
+    fun cutSelected()
+    fun pasteIntoDirectory(destDirPath: String)
+    fun copyPathToClipboard(path: String)
+    fun createDirectory(name: String)
+    fun createFile(name: String)
+    fun createOfficeDocumentAndOpenWps(type: OfficeDocType)
+    fun renameItem(item: FileItemParcel, newName: String)
+    fun deleteSelected()
+    fun requestShizukuPermission()
+    fun openShizukuApp()
+    fun requestAllFilesAccess()
+    fun requestSafAccess(targetPath: String)
+    suspend fun loadPreviewFile(item: FileItemParcel): Result<File>
+    fun scanNetwork()
+    suspend fun testSmbConnection(config: SmbConnectionConfig): Result<Unit>
+    fun saveSmbConnection(config: SmbConnectionConfig)
+    fun removeSmbConnection(id: String)
+    fun startLanShare(config: LanShareStatus)
+    fun stopLanShare()
+    fun shareViaSystem(items: List<FileItemParcel>)
+}
+
+private enum class ActiveDialog {
+    NONE,
+    NEW_FOLDER,
+    NEW_FILE,
+    RENAME,
+    DELETE_CONFIRM,
+    PROPERTIES,
+    MAP_NETWORK_DRIVE,
+    SHARE_DIALOG
+}
+
+private val LocalRequestShare = compositionLocalOf<(String, List<FileItemParcel>) -> Unit> {
+    { _, _ -> }
+}
+
+@Composable
+fun WinExplorerScreen(
+    state: ExplorerUiState,
+    actions: WinExplorerActions,
+    modifier: Modifier = Modifier,
+    focusRequester: FocusRequester = remember { FocusRequester() }
+) {
+    val win11 = LocalWin11Colors.current
+    var activeDialog by remember { mutableStateOf(ActiveDialog.NONE) }
+    var dialogTargetItem by remember { mutableStateOf<FileItemParcel?>(null) }
+    var editingSmbConnection by remember { mutableStateOf<SmbConnectionConfig?>(null) }
+    var prefillSmbHost by remember { mutableStateOf<String?>(null) }
+    var shareTargetDir by remember { mutableStateOf(ExplorerUiState.DEFAULT_ROOT_PATH) }
+    var shareTargetItems by remember { mutableStateOf<List<FileItemParcel>>(emptyList()) }
+    var compactDrawerOpen by remember { mutableStateOf(false) }
+
+    val selectedItems = state.selectedItems
+    val singleSelected = selectedItems.singleOrNull()
+
+    val openMapDriveDialog: (SmbConnectionConfig?, String?) -> Unit = { editConn, hostPrefill ->
+        editingSmbConnection = editConn
+        prefillSmbHost = hostPrefill
+        activeDialog = ActiveDialog.MAP_NETWORK_DRIVE
+    }
+
+    val openShareDialog: (String, List<FileItemParcel>) -> Unit = { dirPath, items ->
+        shareTargetDir = dirPath
+        shareTargetItems = items
+        activeDialog = ActiveDialog.SHARE_DIALOG
+    }
+
+    CompositionLocalProvider(LocalRequestShare provides openShareDialog) {
+        BoxWithConstraints(
+            modifier = modifier
+                .fillMaxSize()
+                .background(win11.windowBackground)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .focusRequester(focusRequester)
+                .onKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                    when (event.key) {
+                        Key.F2 -> {
+                            if (singleSelected != null && !state.isVirtualRoot) {
+                                dialogTargetItem = singleSelected
+                                activeDialog = ActiveDialog.RENAME
+                                true
+                            } else false
+                        }
+                        Key.Delete -> {
+                            if (selectedItems.isNotEmpty() && !state.isVirtualRoot) {
+                                activeDialog = ActiveDialog.DELETE_CONFIRM
+                                true
+                            } else false
+                        }
+                        else -> false
+                    }
+                }
+        ) {
+            val isCompact = maxWidth < 720.dp
+
+            Column(modifier = Modifier.fillMaxSize()) {
+                // 1. Shizuku 与存储权限异常提示条（仅在确实存在权限问题时显示，绑定/后台切换全程静默）
+                val showAuthBanner = state.shizukuState == ShizukuConnectionState.PERMISSION_REQUIRED ||
+                    (state.shizukuState == ShizukuConnectionState.NOT_RUNNING && !state.hasAllFilesAccess)
+                if (showAuthBanner) {
+                    ShizukuStatusBanner(
+                        shizukuState = state.shizukuState,
+                        hasAllFilesAccess = state.hasAllFilesAccess,
+                        onRequestPermission = actions::requestShizukuPermission,
+                        onRequestAllFilesAccess = actions::requestAllFilesAccess,
+                        onRefresh = actions::refresh,
+                        onOpenShizuku = actions::openShizukuApp
+                    )
+                }
+
+                // 2. Windows 11 顶部命令工具栏（含共享、排序、查看菜单与显示二级菜单）
+                CommandToolbar(
+                    state = state,
+                    hasSelection = selectedItems.isNotEmpty(),
+                    hasSingleSelection = singleSelected != null,
+                    canPaste = !state.clipboard.isEmpty && !state.isVirtualRoot,
+                    isCompact = isCompact,
+                    onToggleSidebar = {
+                        if (isCompact) compactDrawerOpen = !compactDrawerOpen
+                        else actions.toggleSidebar()
+                    },
+                    onNewFolder = { activeDialog = ActiveDialog.NEW_FOLDER },
+                    onNewFile = { activeDialog = ActiveDialog.NEW_FILE },
+                    onCut = actions::cutSelected,
+                    onCopy = actions::copySelected,
+                    onPaste = { actions.pasteIntoDirectory(state.currentPath) },
+                    onRename = {
+                        if (singleSelected != null) {
+                            dialogTargetItem = singleSelected
+                            activeDialog = ActiveDialog.RENAME
+                        }
+                    },
+                    onShare = {
+                        val targetDir = if (state.isVirtualRoot || state.isSmbPath) {
+                            ExplorerUiState.DEFAULT_ROOT_PATH
+                        } else {
+                            state.currentPath
+                        }
+                        val itemsToShare = if (state.isSmbPath || state.isVirtualRoot) emptyList() else selectedItems
+                        openShareDialog(targetDir, itemsToShare)
+                    },
+                    onDelete = {
+                        if (selectedItems.isNotEmpty()) {
+                            activeDialog = ActiveDialog.DELETE_CONFIRM
+                        }
+                    },
+                    onSelectAll = actions::selectAll,
+                    onRefresh = actions::refresh,
+                    onShowProperties = {
+                        if (singleSelected != null) {
+                            dialogTargetItem = singleSelected
+                            activeDialog = ActiveDialog.PROPERTIES
+                        }
+                    },
+                    onOpenMapNetworkDrive = { openMapDriveDialog(null, null) },
+                    actions = actions
+                )
+
+                HorizontalDivider(color = win11.border, thickness = 1.dp)
+
+                // 3. 导航按钮 + 面包屑地址栏 + 搜索框
+                AddressNavigationBar(
+                    currentPath = state.currentPath,
+                    storageVolumes = state.storageVolumes,
+                    smbConnections = state.smbConnections,
+                    canGoBack = state.backStack.isNotEmpty(),
+                    canGoForward = state.forwardStack.isNotEmpty(),
+                    canGoUp = state.currentPath != "/" && !state.isVirtualRoot,
+                    searchQuery = state.searchQuery,
+                    isCompact = isCompact,
+                    onBack = actions::navigateBack,
+                    onForward = actions::navigateForward,
+                    onUp = actions::navigateUp,
+                    onRefresh = actions::refresh,
+                    onNavigateTo = actions::navigateTo,
+                    onSearchQueryChange = actions::onSearchQueryChange
+                )
+
+                HorizontalDivider(color = win11.border, thickness = 1.dp)
+
+                // 4. 主体区域：左侧快速访问/存储卷/网络栏 + 中间视图 + 右侧详细信息/预览窗格
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                ) {
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        if (!isCompact) {
+                            AnimatedVisibility(visible = state.isSidebarVisible) {
+                                Row(modifier = Modifier.fillMaxHeight()) {
+                                    QuickAccessSidebar(
+                                        entries = ExplorerUiState.defaultQuickAccess,
+                                        volumes = state.storageVolumes,
+                                        smbConnections = state.smbConnections,
+                                        lanShareStatus = state.lanShareStatus,
+                                        currentPath = state.currentPath,
+                                        onSelectPath = actions::navigateTo,
+                                        modifier = Modifier.width(216.dp)
+                                    )
+                                    VerticalDivider(color = win11.border, thickness = 1.dp)
+                                }
+                            }
+                        }
+
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                            ) {
+                                when {
+                                    state.isThisPc -> {
+                                        var thisPcBlankMenuExpanded by remember { mutableStateOf(false) }
+                                        var thisPcBlankMenuAnchor by remember { mutableStateOf(IntOffset.Zero) }
+
+                                        Box(modifier = Modifier.fillMaxSize()) {
+                                            ThisPcDrivesPane(
+                                                volumes = state.storageVolumes,
+                                                smbConnections = state.smbConnections,
+                                                onOpenVolume = { vol -> actions.navigateTo(vol.path) },
+                                                onRefreshVolumes = actions::refreshVolumes,
+                                                onOpenSmbConnection = { conn -> actions.navigateTo(conn.rootSmbPath) },
+                                                onEditSmbConnection = { conn -> openMapDriveDialog(conn, null) },
+                                                onDisconnectSmbConnection = { conn -> actions.removeSmbConnection(conn.id) },
+                                                onOpenMapNetworkDrive = { openMapDriveDialog(null, null) },
+                                                onBlankContextMenu = { pos ->
+                                                    thisPcBlankMenuAnchor = IntOffset(pos.x.roundToInt(), pos.y.roundToInt())
+                                                    thisPcBlankMenuExpanded = true
+                                                }
+                                            )
+                                            BlankAreaContextMenu(
+                                                expanded = thisPcBlankMenuExpanded,
+                                                anchorOffset = thisPcBlankMenuAnchor,
+                                                state = state,
+                                                actions = actions,
+                                                onDismiss = { thisPcBlankMenuExpanded = false },
+                                                onRequestNewFolder = { activeDialog = ActiveDialog.NEW_FOLDER },
+                                                onRequestNewFile = { activeDialog = ActiveDialog.NEW_FILE },
+                                                onRequestCurrentDirProperties = {},
+                                                onRequestShareCurrentDir = { openShareDialog(ExplorerUiState.DEFAULT_ROOT_PATH, emptyList()) },
+                                                onRequestMapNetworkDrive = { openMapDriveDialog(null, null) }
+                                            )
+                                        }
+                                    }
+
+                                    state.isNetwork -> {
+                                        var netBlankMenuExpanded by remember { mutableStateOf(false) }
+                                        var netBlankMenuAnchor by remember { mutableStateOf(IntOffset.Zero) }
+
+                                        Box(modifier = Modifier.fillMaxSize()) {
+                                            NetworkPane(
+                                                smbConnections = state.smbConnections,
+                                                discoveredHosts = state.discoveredHosts,
+                                                isScanning = state.isScanningNetwork,
+                                                lanShareStatus = state.lanShareStatus,
+                                                onScanNetwork = actions::scanNetwork,
+                                                onOpenMapNetworkDrive = { hostPrefill -> openMapDriveDialog(null, hostPrefill) },
+                                                onEditSmbConnection = { conn -> openMapDriveDialog(conn, null) },
+                                                onDeleteSmbConnection = { conn -> actions.removeSmbConnection(conn.id) },
+                                                onOpenSmbConnection = { conn -> actions.navigateTo(conn.rootSmbPath) },
+                                                onOpenLanShareDialog = {
+                                                    val targetDir = if (state.lanShareStatus.sharedPath.isNotBlank()) {
+                                                        state.lanShareStatus.sharedPath
+                                                    } else {
+                                                        ExplorerUiState.DEFAULT_ROOT_PATH
+                                                    }
+                                                    openShareDialog(targetDir, emptyList())
+                                                },
+                                                onStopLanShare = actions::stopLanShare,
+                                                onCopyUrl = actions::copyPathToClipboard,
+                                                onBlankContextMenu = { pos ->
+                                                    netBlankMenuAnchor = IntOffset(pos.x.roundToInt(), pos.y.roundToInt())
+                                                    netBlankMenuExpanded = true
+                                                }
+                                            )
+                                            BlankAreaContextMenu(
+                                                expanded = netBlankMenuExpanded,
+                                                anchorOffset = netBlankMenuAnchor,
+                                                state = state,
+                                                actions = actions,
+                                                onDismiss = { netBlankMenuExpanded = false },
+                                                onRequestNewFolder = { activeDialog = ActiveDialog.NEW_FOLDER },
+                                                onRequestNewFile = { activeDialog = ActiveDialog.NEW_FILE },
+                                                onRequestCurrentDirProperties = {},
+                                                onRequestShareCurrentDir = { openShareDialog(ExplorerUiState.DEFAULT_ROOT_PATH, emptyList()) },
+                                                onRequestMapNetworkDrive = { openMapDriveDialog(null, null) }
+                                            )
+                                        }
+                                    }
+
+                                    else -> {
+                                        FileViewportPane(
+                                            state = state,
+                                            isCompact = isCompact,
+                                            actions = actions,
+                                            onRequestRename = { item ->
+                                                dialogTargetItem = item
+                                                activeDialog = ActiveDialog.RENAME
+                                            },
+                                            onRequestDelete = { item ->
+                                                if (item.path !in state.selectedPaths) {
+                                                    actions.onItemClick(item, ctrlPressed = false, shiftPressed = false)
+                                                }
+                                                activeDialog = ActiveDialog.DELETE_CONFIRM
+                                            },
+                                            onRequestProperties = { item ->
+                                                dialogTargetItem = item
+                                                activeDialog = ActiveDialog.PROPERTIES
+                                            },
+                                            onRequestCurrentDirProperties = {
+                                                val dirFile = File(state.currentPath)
+                                                val dirName = if (state.currentPath == "/") {
+                                                    "根目录 (/)"
+                                                } else {
+                                                    dirFile.name.ifEmpty { state.currentPath }
+                                                }
+                                                dialogTargetItem = FileItemParcel(
+                                                    name = dirName,
+                                                    path = state.currentPath,
+                                                    isDirectory = true,
+                                                    size = 0L,
+                                                    lastModified = if (state.isSmbPath) 0L else dirFile.lastModified(),
+                                                    isHidden = dirName.startsWith(".")
+                                                )
+                                                activeDialog = ActiveDialog.PROPERTIES
+                                            },
+                                            onRequestNewFolder = { activeDialog = ActiveDialog.NEW_FOLDER },
+                                            onRequestNewFile = { activeDialog = ActiveDialog.NEW_FILE },
+                                            onRequestShareCurrentDir = {
+                                                if (!state.isSmbPath) {
+                                                    openShareDialog(state.currentPath, emptyList())
+                                                }
+                                            },
+                                            onRequestMapNetworkDrive = { openMapDriveDialog(null, null) }
+                                        )
+                                    }
+                                }
+                            }
+
+                            // 手机窄屏下的底部信息/预览窗格
+                            if (isCompact && state.rightPaneMode != RightPaneMode.NONE && !state.isVirtualRoot) {
+                                HorizontalDivider(color = win11.border, thickness = 1.dp)
+                                RightInspectorPane(
+                                    mode = state.rightPaneMode,
+                                    selectedItems = selectedItems,
+                                    onClose = { actions.setRightPaneMode(RightPaneMode.NONE) },
+                                    onOpenWith = actions::onOpenWith,
+                                    onSelectDefaultApp = actions::onSelectDefaultApp,
+                                    onCopyPath = actions::copyPathToClipboard,
+                                    loadPreviewFile = actions::loadPreviewFile,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(220.dp)
+                                )
+                            }
+                        }
+
+                        // 平板/桌面宽屏下的右侧详细信息/预览窗格
+                        if (!isCompact && state.rightPaneMode != RightPaneMode.NONE && !state.isVirtualRoot) {
+                            VerticalDivider(color = win11.border, thickness = 1.dp)
+                            RightInspectorPane(
+                                mode = state.rightPaneMode,
+                                selectedItems = selectedItems,
+                                onClose = { actions.setRightPaneMode(RightPaneMode.NONE) },
+                                onOpenWith = actions::onOpenWith,
+                                onSelectDefaultApp = actions::onSelectDefaultApp,
+                                onCopyPath = actions::copyPathToClipboard,
+                                loadPreviewFile = actions::loadPreviewFile,
+                                modifier = Modifier
+                                    .width(270.dp)
+                                    .fillMaxHeight()
+                            )
+                        }
+                    }
+
+                    // 手机窄屏滑出快速访问抽屉
+                    if (isCompact && compactDrawerOpen) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color.Black.copy(alpha = 0.35f))
+                                .clickable { compactDrawerOpen = false }
+                        ) {
+                            Row(modifier = Modifier.fillMaxHeight()) {
+                                QuickAccessSidebar(
+                                    entries = ExplorerUiState.defaultQuickAccess,
+                                    volumes = state.storageVolumes,
+                                    smbConnections = state.smbConnections,
+                                    lanShareStatus = state.lanShareStatus,
+                                    currentPath = state.currentPath,
+                                    onSelectPath = { path ->
+                                        compactDrawerOpen = false
+                                        actions.navigateTo(path)
+                                    },
+                                    modifier = Modifier
+                                        .width(248.dp)
+                                        .clickable(enabled = false) {}
+                                )
+                                VerticalDivider(color = win11.border, thickness = 1.dp)
+                            }
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = win11.border, thickness = 1.dp)
+
+                // 5. 底部状态栏
+                ExplorerStatusBar(
+                    totalCount = when {
+                        state.isThisPc -> state.storageVolumes.size
+                        state.isNetwork -> state.smbConnections.size + state.discoveredHosts.size
+                        else -> state.visibleItems.size
+                    },
+                    selectedItems = selectedItems,
+                    isThisPc = state.isThisPc,
+                    isNetwork = state.isNetwork,
+                    lanShareStatus = state.lanShareStatus,
+                    clipboard = state.clipboard,
+                    shizukuState = state.shizukuState,
+                    serverUid = state.serverUid,
+                    isCompact = isCompact
+                )
+            }
+        }
+    }
+
+    // 各类文件操作弹窗
+    when (activeDialog) {
+        ActiveDialog.NEW_FOLDER -> {
+            TextInputDialog(
+                title = "新建文件夹",
+                label = "文件夹名称",
+                initialValue = "新建文件夹",
+                confirmText = "创建",
+                onDismiss = { activeDialog = ActiveDialog.NONE },
+                onConfirm = { name ->
+                    actions.createDirectory(name)
+                    activeDialog = ActiveDialog.NONE
+                }
+            )
+        }
+
+        ActiveDialog.NEW_FILE -> {
+            TextInputDialog(
+                title = "新建空白文件",
+                label = "文件名（含扩展名）",
+                initialValue = "新建文本文档.txt",
+                confirmText = "创建",
+                onDismiss = { activeDialog = ActiveDialog.NONE },
+                onConfirm = { name ->
+                    actions.createFile(name)
+                    activeDialog = ActiveDialog.NONE
+                }
+            )
+        }
+
+        ActiveDialog.RENAME -> {
+            val item = dialogTargetItem
+            if (item != null) {
+                TextInputDialog(
+                    title = "重命名",
+                    label = "新名称",
+                    initialValue = item.name,
+                    confirmText = "确定",
+                    onDismiss = { activeDialog = ActiveDialog.NONE },
+                    onConfirm = { newName ->
+                        actions.renameItem(item, newName)
+                        activeDialog = ActiveDialog.NONE
+                    }
+                )
+            }
+        }
+
+        ActiveDialog.DELETE_CONFIRM -> {
+            DeleteConfirmDialog(
+                selectedItems = selectedItems,
+                onDismiss = { activeDialog = ActiveDialog.NONE },
+                onConfirm = {
+                    actions.deleteSelected()
+                    activeDialog = ActiveDialog.NONE
+                }
+            )
+        }
+
+        ActiveDialog.PROPERTIES -> {
+            val item = dialogTargetItem
+            if (item != null) {
+                val summary = if (item.isDirectory && item.path == state.currentPath) {
+                    val dirs = state.items.count { it.isDirectory }
+                    val files = state.items.count { !it.isDirectory }
+                    "$dirs 个文件夹，$files 个文件"
+                } else {
+                    null
+                }
+                PropertiesDialog(
+                    item = item,
+                    onDismiss = { activeDialog = ActiveDialog.NONE },
+                    onCopyPath = actions::copyPathToClipboard,
+                    folderSummary = summary
+                )
+            }
+        }
+
+        ActiveDialog.MAP_NETWORK_DRIVE -> {
+            MapNetworkDriveDialog(
+                initialConnection = editingSmbConnection,
+                prefillHost = prefillSmbHost,
+                onDismiss = { activeDialog = ActiveDialog.NONE },
+                onTestConnection = actions::testSmbConnection,
+                onSaveConnection = { cfg ->
+                    actions.saveSmbConnection(cfg)
+                    activeDialog = ActiveDialog.NONE
+                }
+            )
+        }
+
+        ActiveDialog.SHARE_DIALOG -> {
+            FileSharingDialog(
+                targetPath = shareTargetDir,
+                selectedItems = shareTargetItems,
+                lanShareStatus = state.lanShareStatus,
+                onDismiss = { activeDialog = ActiveDialog.NONE },
+                onStartLanShare = { cfg -> actions.startLanShare(cfg) },
+                onStopLanShare = { actions.stopLanShare() },
+                onSystemShare = { files ->
+                    activeDialog = ActiveDialog.NONE
+                    actions.shareViaSystem(files)
+                },
+                onCopyText = actions::copyPathToClipboard
+            )
+        }
+
+        ActiveDialog.NONE -> Unit
+    }
+}
+
+@Composable
+private fun ShizukuStatusBanner(
+    shizukuState: ShizukuConnectionState,
+    hasAllFilesAccess: Boolean,
+    onRequestPermission: () -> Unit,
+    onRequestAllFilesAccess: () -> Unit,
+    onRefresh: () -> Unit,
+    onOpenShizuku: () -> Unit
+) {
+    val (bg, accent, message, primaryLabel, primaryAction) = when (shizukuState) {
+        ShizukuConnectionState.NOT_RUNNING -> {
+            if (hasAllFilesAccess) return
+            BannerSpec(
+                bg = Win11WarningAmber.copy(alpha = 0.12f),
+                accent = Win11WarningAmber,
+                message = "未授予「所有文件访问权限」且 Shizuku 服务未运行，部分目录无法浏览。",
+                primaryLabel = "打开 Shizuku",
+                primaryAction = onOpenShizuku
+            )
+        }
+
+        ShizukuConnectionState.PERMISSION_REQUIRED -> BannerSpec(
+            bg = Win11DocBlue.copy(alpha = 0.12f),
+            accent = Win11DocBlue,
+            message = "需要 Shizuku 授权以读写 /Android/data、/Android/obb 及外置存储卷。",
+            primaryLabel = "立即授权",
+            primaryAction = onRequestPermission
+        )
+
+        ShizukuConnectionState.BINDING,
+        ShizukuConnectionState.CONNECTED -> return
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(bg)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Default.Shield,
+            contentDescription = null,
+            tint = accent,
+            modifier = Modifier.size(18.dp)
+        )
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodySmall,
+            color = LocalWin11Colors.current.textPrimary,
+            modifier = Modifier.weight(1f),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (shizukuState == ShizukuConnectionState.NOT_RUNNING) {
+            OutlinedButton(
+                onClick = onRequestAllFilesAccess,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                shape = RoundedCornerShape(6.dp)
+            ) {
+                Text("授予所有文件访问权限", fontSize = 12.sp, maxLines = 1)
+            }
+        }
+        TextButton(
+            onClick = onRefresh,
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+        ) {
+            Text("检测", fontSize = 12.sp)
+        }
+        Button(
+            onClick = primaryAction,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            shape = RoundedCornerShape(6.dp)
+        ) {
+            Text(primaryLabel, fontSize = 12.sp, maxLines = 1)
+        }
+    }
+}
+
+private data class BannerSpec(
+    val bg: Color,
+    val accent: Color,
+    val message: String,
+    val primaryLabel: String,
+    val primaryAction: () -> Unit
+)
+
+@Composable
+private fun CommandToolbar(
+    state: ExplorerUiState,
+    hasSelection: Boolean,
+    hasSingleSelection: Boolean,
+    canPaste: Boolean,
+    isCompact: Boolean,
+    onToggleSidebar: () -> Unit,
+    onNewFolder: () -> Unit,
+    onNewFile: () -> Unit,
+    onCut: () -> Unit,
+    onCopy: () -> Unit,
+    onPaste: () -> Unit,
+    onRename: () -> Unit,
+    onShare: () -> Unit,
+    onDelete: () -> Unit,
+    onSelectAll: () -> Unit,
+    onRefresh: () -> Unit,
+    onShowProperties: () -> Unit,
+    onOpenMapNetworkDrive: () -> Unit,
+    actions: WinExplorerActions
+) {
+    val win11 = LocalWin11Colors.current
+    var newMenuExpanded by remember { mutableStateOf(false) }
+    var sortMenuExpanded by remember { mutableStateOf(false) }
+    var groupBySubMenuExpanded by remember { mutableStateOf(false) }
+    var viewMenuExpanded by remember { mutableStateOf(false) }
+    var showSubMenuExpanded by remember { mutableStateOf(false) }
+    var moreMenuExpanded by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(win11.toolbarBackground)
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        ToolbarIconButton(
+            icon = Icons.Default.Menu,
+            label = if (isCompact) "导航" else null,
+            tooltip = "切换导航窗格",
+            enabled = true,
+            onClick = onToggleSidebar
+        )
+
+        ToolbarDivider()
+
+        Box {
+            ToolbarIconButton(
+                icon = Icons.Default.Add,
+                label = "新建",
+                tooltip = "新建文件夹或文件",
+                enabled = !state.isVirtualRoot,
+                tint = if (!state.isVirtualRoot) win11.accent else null,
+                trailingChevron = true,
+                onClick = { newMenuExpanded = true }
+            )
+            DropdownMenu(
+                expanded = newMenuExpanded,
+                onDismissRequest = { newMenuExpanded = false }
+            ) {
+                DropdownMenuItem(
+                    text = { Text("新建文件夹") },
+                    leadingIcon = {
+                        Image(
+                            painter = painterResource(R.drawable.win11_ic_folder),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    onClick = {
+                        newMenuExpanded = false
+                        onNewFolder()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("新建空白文件") },
+                    leadingIcon = {
+                        Image(
+                            painter = painterResource(R.drawable.win11_ic_file_text),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    onClick = {
+                        newMenuExpanded = false
+                        onNewFile()
+                    }
+                )
+                HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
+                DropdownMenuItem(
+                    text = { Text(OfficeDocType.WORD.menuTitle) },
+                    leadingIcon = {
+                        Image(
+                            painter = painterResource(R.drawable.win11_ic_file_word),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    onClick = {
+                        newMenuExpanded = false
+                        actions.createOfficeDocumentAndOpenWps(OfficeDocType.WORD)
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text(OfficeDocType.PPT.menuTitle) },
+                    leadingIcon = {
+                        Image(
+                            painter = painterResource(R.drawable.win11_ic_file_ppt),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    onClick = {
+                        newMenuExpanded = false
+                        actions.createOfficeDocumentAndOpenWps(OfficeDocType.PPT)
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text(OfficeDocType.EXCEL.menuTitle) },
+                    leadingIcon = {
+                        Image(
+                            painter = painterResource(R.drawable.win11_ic_file_excel),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    onClick = {
+                        newMenuExpanded = false
+                        actions.createOfficeDocumentAndOpenWps(OfficeDocType.EXCEL)
+                    }
+                )
+            }
+        }
+
+        ToolbarDivider()
+
+        ToolbarIconButton(
+            icon = Icons.Default.ContentCut,
+            label = null,
+            tooltip = "剪切 (Ctrl+X)",
+            enabled = hasSelection && !state.isVirtualRoot,
+            onClick = onCut
+        )
+        ToolbarIconButton(
+            icon = Icons.Default.ContentCopy,
+            label = null,
+            tooltip = "复制 (Ctrl+C)",
+            enabled = hasSelection && !state.isVirtualRoot,
+            onClick = onCopy
+        )
+        ToolbarIconButton(
+            icon = Icons.Default.ContentPaste,
+            label = null,
+            tooltip = "粘贴 (Ctrl+V)",
+            enabled = canPaste,
+            onClick = onPaste
+        )
+        ToolbarIconButton(
+            icon = Icons.Default.DriveFileRenameOutline,
+            label = null,
+            tooltip = "重命名 (F2)",
+            enabled = hasSingleSelection && !state.isVirtualRoot,
+            onClick = onRename
+        )
+        ToolbarIconButton(
+            icon = Icons.Default.Share,
+            label = if (state.lanShareStatus.isRunning && !isCompact) "共享中" else null,
+            tooltip = "文件共享（局域网 / Windows 挂载 / 系统分享）",
+            enabled = true,
+            tint = if (state.lanShareStatus.isRunning) Win11SuccessGreen else null,
+            onClick = onShare
+        )
+        ToolbarIconButton(
+            icon = Icons.Default.DeleteOutline,
+            label = null,
+            tooltip = "删除 (Delete)",
+            enabled = hasSelection && !state.isVirtualRoot,
+            tint = if (hasSelection && !state.isVirtualRoot) Win11DangerRed else null,
+            onClick = onDelete
+        )
+
+        ToolbarDivider()
+
+        // 排序菜单（Windows 11 风格，含分组依据子菜单）
+        Box {
+            ToolbarIconButton(
+                icon = Icons.AutoMirrored.Filled.Sort,
+                label = "排序",
+                tooltip = "排序与分组方式",
+                enabled = !state.isVirtualRoot,
+                trailingChevron = true,
+                onClick = {
+                    groupBySubMenuExpanded = false
+                    sortMenuExpanded = true
+                }
+            )
+            DropdownMenu(
+                expanded = sortMenuExpanded,
+                onDismissRequest = {
+                    groupBySubMenuExpanded = false
+                    sortMenuExpanded = false
+                }
+            ) {
+                SortColumn.entries.forEach { col ->
+                    val selected = state.sortColumn == col
+                    DropdownMenuItem(
+                        text = { Text(col.label) },
+                        leadingIcon = { ActiveDotIcon(selected) },
+                        onClick = {
+                            sortMenuExpanded = false
+                            actions.setSort(col, state.sortOrder)
+                        }
+                    )
+                }
+                HorizontalDivider()
+                DropdownMenuItem(
+                    text = { Text("递增") },
+                    leadingIcon = { ActiveDotIcon(state.sortOrder == SortOrder.ASCENDING) },
+                    onClick = {
+                        sortMenuExpanded = false
+                        actions.setSort(state.sortColumn, SortOrder.ASCENDING)
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("递减") },
+                    leadingIcon = { ActiveDotIcon(state.sortOrder == SortOrder.DESCENDING) },
+                    onClick = {
+                        sortMenuExpanded = false
+                        actions.setSort(state.sortColumn, SortOrder.DESCENDING)
+                    }
+                )
+                HorizontalDivider()
+                Box {
+                    DropdownMenuItem(
+                        text = { Text("分组依据") },
+                        trailingIcon = {
+                            Icon(Icons.Default.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp))
+                        },
+                        onClick = { groupBySubMenuExpanded = !groupBySubMenuExpanded }
+                    )
+                    DropdownMenu(
+                        expanded = groupBySubMenuExpanded,
+                        onDismissRequest = { groupBySubMenuExpanded = false },
+                        offset = DpOffset(x = 160.dp, y = (-32).dp)
+                    ) {
+                        GroupByColumn.entries.forEach { col ->
+                            DropdownMenuItem(
+                                text = { Text(col.label) },
+                                leadingIcon = { ActiveDotIcon(state.groupBy == col) },
+                                onClick = {
+                                    actions.setGroupBy(col)
+                                    groupBySubMenuExpanded = false
+                                    sortMenuExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 查看菜单（1:1 复刻 Windows 11 查看 + 窗格 + 显示二级菜单）
+        Box {
+            ToolbarIconButton(
+                icon = Icons.AutoMirrored.Filled.ViewList,
+                label = "查看",
+                tooltip = "查看方式与显示选项",
+                enabled = true,
+                trailingChevron = true,
+                onClick = {
+                    showSubMenuExpanded = false
+                    viewMenuExpanded = true
+                }
+            )
+            DropdownMenu(
+                expanded = viewMenuExpanded,
+                onDismissRequest = {
+                    showSubMenuExpanded = false
+                    viewMenuExpanded = false
+                }
+            ) {
+                ViewMode.entries.forEach { mode ->
+                    val isCurrent = state.viewMode == mode
+                    DropdownMenuItem(
+                        text = { Text(mode.label, fontSize = 13.sp) },
+                        leadingIcon = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                ActiveDotIcon(isCurrent)
+                                Icon(
+                                    imageVector = viewModeIcon(mode),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        },
+                        onClick = {
+                            actions.setViewMode(mode)
+                            viewMenuExpanded = false
+                        }
+                    )
+                }
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
+
+                DropdownMenuItem(
+                    text = { Text("详细信息窗格", fontSize = 13.sp) },
+                    leadingIcon = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            ActiveDotIcon(state.rightPaneMode == RightPaneMode.DETAILS)
+                            Icon(Icons.AutoMirrored.Filled.ViewSidebar, contentDescription = null, modifier = Modifier.size(18.dp))
+                        }
+                    },
+                    onClick = {
+                        val next = if (state.rightPaneMode == RightPaneMode.DETAILS) RightPaneMode.NONE else RightPaneMode.DETAILS
+                        actions.setRightPaneMode(next)
+                        viewMenuExpanded = false
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("预览窗格", fontSize = 13.sp) },
+                    leadingIcon = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            ActiveDotIcon(state.rightPaneMode == RightPaneMode.PREVIEW)
+                            Icon(Icons.Default.Preview, contentDescription = null, modifier = Modifier.size(18.dp))
+                        }
+                    },
+                    onClick = {
+                        val next = if (state.rightPaneMode == RightPaneMode.PREVIEW) RightPaneMode.NONE else RightPaneMode.PREVIEW
+                        actions.setRightPaneMode(next)
+                        viewMenuExpanded = false
+                    }
+                )
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
+
+                // “显示 >” 项 + 级联子菜单
+                Box {
+                    DropdownMenuItem(
+                        text = { Text("显示", fontSize = 13.sp) },
+                        trailingIcon = {
+                            Icon(Icons.Default.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp))
+                        },
+                        onClick = { showSubMenuExpanded = !showSubMenuExpanded }
+                    )
+                    DropdownMenu(
+                        expanded = showSubMenuExpanded,
+                        onDismissRequest = { showSubMenuExpanded = false },
+                        offset = DpOffset(x = 180.dp, y = (-32).dp)
+                    ) {
+                        ShowSubMenuItem(
+                            label = "导航窗格",
+                            checked = state.isSidebarVisible,
+                            icon = Icons.AutoMirrored.Filled.ViewSidebar,
+                            onClick = {
+                                actions.toggleSidebar()
+                                showSubMenuExpanded = false
+                                viewMenuExpanded = false
+                            }
+                        )
+                        ShowSubMenuItem(
+                            label = "紧凑视图",
+                            checked = state.isCompactView,
+                            icon = Icons.Default.ViewCompact,
+                            onClick = {
+                                actions.toggleCompactView()
+                                showSubMenuExpanded = false
+                                viewMenuExpanded = false
+                            }
+                        )
+                        ShowSubMenuItem(
+                            label = "项目复选框",
+                            checked = state.showItemCheckBoxes,
+                            icon = Icons.Default.CheckBox,
+                            onClick = {
+                                actions.toggleItemCheckBoxes()
+                                showSubMenuExpanded = false
+                                viewMenuExpanded = false
+                            }
+                        )
+                        ShowSubMenuItem(
+                            label = "文件扩展名",
+                            checked = state.showFileExtensions,
+                            icon = Icons.Default.Description,
+                            onClick = {
+                                actions.toggleFileExtensions()
+                                showSubMenuExpanded = false
+                                viewMenuExpanded = false
+                            }
+                        )
+                        ShowSubMenuItem(
+                            label = "隐藏的项目",
+                            checked = state.showHiddenFiles,
+                            icon = Icons.Default.Visibility,
+                            onClick = {
+                                actions.toggleHiddenFiles()
+                                showSubMenuExpanded = false
+                                viewMenuExpanded = false
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
+        // “...” 更多菜单
+        Box {
+            ToolbarIconButton(
+                icon = Icons.Default.MoreHoriz,
+                label = null,
+                tooltip = "更多操作",
+                enabled = true,
+                onClick = { moreMenuExpanded = true }
+            )
+            DropdownMenu(
+                expanded = moreMenuExpanded,
+                onDismissRequest = { moreMenuExpanded = false }
+            ) {
+                DropdownMenuItem(
+                    text = { Text("映射网络驱动器...") },
+                    leadingIcon = { Icon(Icons.Default.AddLink, contentDescription = null) },
+                    onClick = {
+                        moreMenuExpanded = false
+                        onOpenMapNetworkDrive()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("打开“网络”视图") },
+                    leadingIcon = {
+                        Image(
+                            painter = painterResource(R.drawable.win11_ic_network),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    onClick = {
+                        moreMenuExpanded = false
+                        actions.navigateTo(ExplorerUiState.NETWORK_PATH)
+                    }
+                )
+                HorizontalDivider()
+                DropdownMenuItem(
+                    text = { Text("全选 (Ctrl+A)") },
+                    leadingIcon = { Icon(Icons.Default.SelectAll, contentDescription = null) },
+                    enabled = !state.isVirtualRoot,
+                    onClick = {
+                        moreMenuExpanded = false
+                        onSelectAll()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("刷新 (F5)") },
+                    leadingIcon = { Icon(Icons.Default.Refresh, contentDescription = null) },
+                    onClick = {
+                        moreMenuExpanded = false
+                        onRefresh()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("属性") },
+                    leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) },
+                    enabled = hasSingleSelection && !state.isVirtualRoot,
+                    onClick = {
+                        moreMenuExpanded = false
+                        onShowProperties()
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActiveDotIcon(active: Boolean) {
+    Box(
+        modifier = Modifier.size(12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        if (active) {
+            Box(
+                modifier = Modifier
+                    .size(5.dp)
+                    .clip(CircleShape)
+                    .background(LocalWin11Colors.current.textPrimary)
+            )
+        }
+    }
+}
+
+@Composable
+private fun ShowSubMenuItem(
+    label: String,
+    checked: Boolean,
+    icon: ImageVector,
+    onClick: () -> Unit
+) {
+    DropdownMenuItem(
+        text = { Text(label, fontSize = 13.sp) },
+        leadingIcon = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(modifier = Modifier.size(14.dp), contentAlignment = Alignment.Center) {
+                    if (checked) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+                Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(18.dp))
+            }
+        },
+        onClick = onClick
+    )
+}
+
+private fun viewModeIcon(mode: ViewMode): ImageVector = when (mode) {
+    ViewMode.EXTRA_LARGE_ICONS, ViewMode.LARGE_ICONS -> Icons.Default.GridView
+    ViewMode.MEDIUM_ICONS -> Icons.Default.ViewModule
+    ViewMode.SMALL_ICONS -> Icons.Default.Apps
+    ViewMode.LIST -> Icons.AutoMirrored.Filled.List
+    ViewMode.DETAILS -> Icons.Default.TableRows
+    ViewMode.TILES -> Icons.Default.ViewAgenda
+    ViewMode.CONTENT -> Icons.AutoMirrored.Filled.ViewList
+}
+
+@Composable
+private fun ToolbarDivider() {
+    VerticalDivider(
+        modifier = Modifier
+            .height(20.dp)
+            .padding(horizontal = 2.dp),
+        color = LocalWin11Colors.current.border
+    )
+}
+
+@Composable
+private fun ToolbarIconButton(
+    icon: ImageVector,
+    label: String?,
+    tooltip: String,
+    enabled: Boolean,
+    tint: Color? = null,
+    trailingChevron: Boolean = false,
+    onClick: () -> Unit
+) {
+    val win11 = LocalWin11Colors.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val hovered by interactionSource.collectIsHoveredAsState()
+
+    val bgColor = if (hovered && enabled) win11.hoverFill else Color.Transparent
+    val contentColor = when {
+        !enabled -> win11.textSecondary.copy(alpha = 0.4f)
+        tint != null -> tint
+        else -> win11.textPrimary
+    }
+
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(bgColor)
+            .hoverable(interactionSource)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = tooltip,
+            tint = contentColor,
+            modifier = Modifier.size(18.dp)
+        )
+        if (!label.isNullOrEmpty()) {
+            Text(
+                text = label,
+                fontSize = 12.sp,
+                color = contentColor,
+                maxLines = 1
+            )
+        }
+        if (trailingChevron) {
+            Icon(
+                imageVector = Icons.Default.ArrowDropDown,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun AddressNavigationBar(
+    currentPath: String,
+    storageVolumes: List<StorageVolumeParcel>,
+    smbConnections: List<SmbConnectionConfig>,
+    canGoBack: Boolean,
+    canGoForward: Boolean,
+    canGoUp: Boolean,
+    searchQuery: String,
+    isCompact: Boolean,
+    onBack: () -> Unit,
+    onForward: () -> Unit,
+    onUp: () -> Unit,
+    onRefresh: () -> Unit,
+    onNavigateTo: (String) -> Unit,
+    onSearchQueryChange: (String) -> Unit
+) {
+    val win11 = LocalWin11Colors.current
+    var isEditingPath by remember { mutableStateOf(false) }
+    var pathDraft by remember(currentPath) { mutableStateOf(currentPath) }
+    var searchExpanded by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(win11.contentSurface)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            NavActionIcon(
+                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                description = "后退",
+                enabled = canGoBack,
+                onClick = onBack
+            )
+            NavActionIcon(
+                icon = Icons.AutoMirrored.Filled.ArrowForward,
+                description = "前进",
+                enabled = canGoForward,
+                onClick = onForward
+            )
+            NavActionIcon(
+                icon = Icons.Default.ArrowUpward,
+                description = "上一级 (Backspace)",
+                enabled = canGoUp,
+                onClick = onUp
+            )
+            NavActionIcon(
+                icon = Icons.Default.Refresh,
+                description = "刷新 (F5)",
+                enabled = true,
+                onClick = onRefresh
+            )
+
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 38.dp),
+                shape = RoundedCornerShape(6.dp),
+                color = win11.contentSurfaceAlt,
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    if (isEditingPath) win11.accent else win11.border
+                )
+            ) {
+                if (isEditingPath) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        BasicTextField(
+                            value = pathDraft,
+                            onValueChange = { pathDraft = it },
+                            singleLine = true,
+                            textStyle = LocalTextStyle.current.copy(
+                                color = win11.textPrimary,
+                                fontSize = 13.sp
+                            ),
+                            cursorBrush = SolidColor(win11.accent),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                            keyboardActions = KeyboardActions(
+                                onGo = {
+                                    isEditingPath = false
+                                    if (pathDraft.isNotBlank()) {
+                                        onNavigateTo(pathDraft.trim())
+                                    }
+                                }
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = { isEditingPath = false },
+                            modifier = Modifier.size(24.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = "取消",
+                                tint = win11.textSecondary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                } else {
+                    BreadcrumbAddressContent(
+                        currentPath = currentPath,
+                        storageVolumes = storageVolumes,
+                        smbConnections = smbConnections,
+                        onSelectPath = onNavigateTo,
+                        onSwitchToEdit = {
+                            pathDraft = if (currentPath == ExplorerUiState.THIS_PC_PATH || currentPath == ExplorerUiState.NETWORK_PATH) {
+                                "/storage/emulated/0"
+                            } else {
+                                currentPath
+                            }
+                            isEditingPath = true
+                        }
+                    )
+                }
+            }
+
+            if (!isCompact) {
+                SearchInputBox(
+                    query = searchQuery,
+                    onQueryChange = onSearchQueryChange,
+                    modifier = Modifier.width(190.dp)
+                )
+            } else {
+                NavActionIcon(
+                    icon = Icons.Default.Search,
+                    description = "筛选当前目录",
+                    enabled = true,
+                    onClick = { searchExpanded = !searchExpanded }
+                )
+            }
+        }
+
+        if (isCompact && (searchExpanded || searchQuery.isNotEmpty())) {
+            SearchInputBox(
+                query = searchQuery,
+                onQueryChange = onSearchQueryChange,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+@Composable
+private fun NavActionIcon(
+    icon: ImageVector,
+    description: String,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    val win11 = LocalWin11Colors.current
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.size(36.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            tint = if (enabled) win11.textPrimary else win11.textSecondary.copy(alpha = 0.35f),
+            modifier = Modifier.size(18.dp)
+        )
+    }
+}
+
+@Composable
+private fun BreadcrumbAddressContent(
+    currentPath: String,
+    storageVolumes: List<StorageVolumeParcel>,
+    smbConnections: List<SmbConnectionConfig>,
+    onSelectPath: (String) -> Unit,
+    onSwitchToEdit: () -> Unit
+) {
+    val win11 = LocalWin11Colors.current
+    val segments = remember(currentPath, storageVolumes, smbConnections) {
+        buildBreadcrumbs(currentPath, storageVolumes, smbConnections)
+    }
+    val scrollState = rememberScrollState()
+
+    val normPath = currentPath.trimEnd('/')
+    val matchedExtVol = storageVolumes.firstOrNull { !it.isPrimary && (normPath == it.path.trimEnd('/') || normPath.startsWith("${it.path.trimEnd('/')}/")) }
+    val addressIconRes = when {
+        currentPath == ExplorerUiState.THIS_PC_PATH -> R.drawable.win11_ic_this_pc
+        currentPath == ExplorerUiState.NETWORK_PATH -> R.drawable.win11_ic_network
+        currentPath.startsWith(ExplorerUiState.SMB_PREFIX) -> R.drawable.win11_ic_network_drive
+        matchedExtVol != null -> {
+            val lower = matchedExtVol.label.lowercase().replace(" ", "")
+            if ("usb" in lower || "u盘" in lower || "otg" in lower) R.drawable.win11_ic_drive_usb
+            else R.drawable.win11_ic_drive_removable
+        }
+        else -> R.drawable.win11_ic_drive_primary
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 6.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Image(
+            painter = painterResource(addressIconRes),
+            contentDescription = null,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(Modifier.width(4.dp))
+
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .horizontalScroll(scrollState),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            segments.forEachIndexed { index, (label, path) ->
+                if (index > 0) {
+                    Icon(
+                        imageVector = Icons.Default.ChevronRight,
+                        contentDescription = null,
+                        tint = win11.textSecondary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+                Text(
+                    text = label,
+                    fontSize = 12.sp,
+                    color = if (index == segments.lastIndex) win11.textPrimary else win11.textSecondary,
+                    fontWeight = if (index == segments.lastIndex) FontWeight.Medium else FontWeight.Normal,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .clickable { onSelectPath(path) }
+                        .padding(horizontal = 5.dp, vertical = 4.dp)
+                )
+            }
+        }
+
+        IconButton(
+            onClick = onSwitchToEdit,
+            modifier = Modifier.size(26.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Edit,
+                contentDescription = "编辑路径",
+                tint = win11.textSecondary,
+                modifier = Modifier.size(14.dp)
+            )
+        }
+    }
+}
+
+private fun buildBreadcrumbs(
+    path: String,
+    storageVolumes: List<StorageVolumeParcel>,
+    smbConnections: List<SmbConnectionConfig>
+): List<Pair<String, String>> {
+    if (path == ExplorerUiState.THIS_PC_PATH) return listOf("此电脑" to ExplorerUiState.THIS_PC_PATH)
+    if (path == ExplorerUiState.NETWORK_PATH) return listOf("网络" to ExplorerUiState.NETWORK_PATH)
+    if (path.startsWith(ExplorerUiState.SMB_PREFIX)) {
+        val trimmed = path.removePrefix(ExplorerUiState.SMB_PREFIX).trim('/')
+        val parts = trimmed.split('/').filter { it.isNotEmpty() }
+        if (parts.isEmpty()) return listOf("网络" to ExplorerUiState.NETWORK_PATH)
+        val connId = parts[0]
+        val conn = smbConnections.firstOrNull { it.id == connId }
+        val shareName = if (parts.size >= 2) parts[1] else (conn?.shareName ?: "")
+        val rootPath = "${ExplorerUiState.SMB_PREFIX}$connId/$shareName"
+        val rootLabel = if (conn != null) "${conn.displayName} (${conn.driveLetter})" else "\\\\$connId\\$shareName"
+        val result = mutableListOf(
+            "网络" to ExplorerUiState.NETWORK_PATH,
+            rootLabel to rootPath
+        )
+        var acc = rootPath
+        parts.drop(2).forEach { seg ->
+            acc = "$acc/$seg"
+            result.add(seg to acc)
+        }
+        return result
+    }
+    if (path == "/" || path.isBlank()) return listOf("根目录 (/)" to "/")
+    val normalized = path.trimEnd('/')
+    if (normalized == "/storage/emulated/0") {
+        return listOf("此电脑" to ExplorerUiState.THIS_PC_PATH, "内部存储" to "/storage/emulated/0")
+    }
+    if (normalized.startsWith("/storage/emulated/0/")) {
+        val result = mutableListOf(
+            "此电脑" to ExplorerUiState.THIS_PC_PATH,
+            "内部存储" to "/storage/emulated/0"
+        )
+        val relative = normalized.removePrefix("/storage/emulated/0/")
+        var acc = "/storage/emulated/0"
+        relative.split('/').filter { it.isNotEmpty() }.forEach { part ->
+            acc = "$acc/$part"
+            result.add(part to acc)
+        }
+        return result
+    }
+    val matchedVolume = storageVolumes
+        .filter { !it.isPrimary && it.path.isNotBlank() }
+        .sortedByDescending { it.path.length }
+        .firstOrNull { vol ->
+            val volRoot = vol.path.trimEnd('/')
+            normalized == volRoot || normalized.startsWith("$volRoot/")
+        }
+    if (matchedVolume != null) {
+        val volRoot = matchedVolume.path.trimEnd('/')
+        val result = mutableListOf(
+            "此电脑" to ExplorerUiState.THIS_PC_PATH,
+            matchedVolume.label to volRoot
+        )
+        val relative = normalized.removePrefix(volRoot).trim('/')
+        if (relative.isNotEmpty()) {
+            var acc = volRoot
+            relative.split('/').filter { it.isNotEmpty() }.forEach { part ->
+                acc = "$acc/$part"
+                result.add(part to acc)
+            }
+        }
+        return result
+    }
+    val result = mutableListOf("此电脑" to ExplorerUiState.THIS_PC_PATH, "/" to "/")
+    var acc = ""
+    normalized.split('/').filter { it.isNotEmpty() }.forEach { part ->
+        acc = "$acc/$part"
+        result.add(part to acc)
+    }
+    return result
+}
+
+@Composable
+private fun SearchInputBox(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val win11 = LocalWin11Colors.current
+    Surface(
+        modifier = modifier.heightIn(min = 38.dp),
+        shape = RoundedCornerShape(6.dp),
+        color = win11.contentSurfaceAlt,
+        border = androidx.compose.foundation.BorderStroke(1.dp, win11.border)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Search,
+                contentDescription = null,
+                tint = win11.textSecondary,
+                modifier = Modifier.size(16.dp)
+            )
+            Box(modifier = Modifier.weight(1f)) {
+                if (query.isEmpty()) {
+                    Text(
+                        text = "筛选当前目录...",
+                        fontSize = 12.sp,
+                        color = win11.textSecondary,
+                        maxLines = 1
+                    )
+                }
+                BasicTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    singleLine = true,
+                    textStyle = LocalTextStyle.current.copy(
+                        color = win11.textPrimary,
+                        fontSize = 12.sp
+                    ),
+                    cursorBrush = SolidColor(win11.accent),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            if (query.isNotEmpty()) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "清空筛选",
+                    tint = win11.textSecondary,
+                    modifier = Modifier
+                        .size(16.dp)
+                        .clickable { onQueryChange("") }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickAccessSidebar(
+    entries: List<QuickAccessEntry>,
+    volumes: List<StorageVolumeParcel>,
+    smbConnections: List<SmbConnectionConfig>,
+    lanShareStatus: LanShareStatus,
+    currentPath: String,
+    onSelectPath: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val win11 = LocalWin11Colors.current
+    val externalVolumes = volumes.filter { !it.isPrimary }
+
+    Column(
+        modifier = modifier
+            .fillMaxHeight()
+            .background(win11.sidebarBackground)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = "快速访问",
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = win11.textSecondary,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+        )
+
+        entries.forEach { entry ->
+            val selected = currentPath.trimEnd('/') == entry.path.trimEnd('/') ||
+                (entry.path == "/" && currentPath == "/")
+            val iconRes = when (entry.iconKey) {
+                "this_pc" -> R.drawable.win11_ic_this_pc
+                "home" -> R.drawable.win11_ic_drive_primary
+                "android_data", "android_obb" -> R.drawable.win11_ic_folder_android
+                "download" -> R.drawable.win11_ic_folder_downloads
+                "pictures" -> R.drawable.win11_ic_folder_pictures
+                "documents" -> R.drawable.win11_ic_folder_documents
+                else -> R.drawable.win11_ic_drive_root
+            }
+            SidebarNavItem(
+                label = entry.label,
+                iconRes = iconRes,
+                selected = selected,
+                onClick = { onSelectPath(entry.path) }
+            )
+        }
+
+        if (externalVolumes.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "外置设备 (${externalVolumes.size})",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = win11.textSecondary,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            )
+            externalVolumes.forEach { vol ->
+                val selected = currentPath.trimEnd('/') == vol.path.trimEnd('/')
+                val lower = vol.label.lowercase().replace(" ", "")
+                val iconRes = if ("usb" in lower || "u盘" in lower || "otg" in lower) {
+                    R.drawable.win11_ic_drive_usb
+                } else {
+                    R.drawable.win11_ic_drive_removable
+                }
+                SidebarNavItem(
+                    label = vol.label,
+                    iconRes = iconRes,
+                    selected = selected,
+                    onClick = { onSelectPath(vol.path) }
+                )
+            }
+        }
+
+        // Windows 11 风格“网络”分支（网络首页 + 已映射 SMB 驱动器 + 本机共享状态）
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "网络与共享",
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = win11.textSecondary,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+        )
+        SidebarNavItem(
+            label = if (lanShareStatus.isRunning) "网络 (共享中)" else "网络",
+            iconRes = R.drawable.win11_ic_network,
+            selected = currentPath == ExplorerUiState.NETWORK_PATH,
+            onClick = { onSelectPath(ExplorerUiState.NETWORK_PATH) }
+        )
+        smbConnections.forEach { conn ->
+            val selected = currentPath.startsWith("${ExplorerUiState.SMB_PREFIX}${conn.id}/")
+            SidebarNavItem(
+                label = "${conn.displayName} (${conn.driveLetter})",
+                iconRes = R.drawable.win11_ic_network_drive,
+                selected = selected,
+                onClick = { onSelectPath(conn.rootSmbPath) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun SidebarNavItem(
+    label: String,
+    @DrawableRes iconRes: Int,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val win11 = LocalWin11Colors.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val hovered by interactionSource.collectIsHoveredAsState()
+
+    val bg = when {
+        selected -> win11.selectionFill
+        hovered -> win11.hoverFill
+        else -> Color.Transparent
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(6.dp))
+            .background(bg)
+            .hoverable(interactionSource)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height(16.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(win11.accent)
+            )
+        }
+        Image(
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            modifier = Modifier.size(18.dp)
+        )
+        Text(
+            text = label,
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = win11.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun FileViewportPane(
+    state: ExplorerUiState,
+    isCompact: Boolean,
+    actions: WinExplorerActions,
+    onRequestRename: (FileItemParcel) -> Unit,
+    onRequestDelete: (FileItemParcel) -> Unit,
+    onRequestProperties: (FileItemParcel) -> Unit,
+    onRequestCurrentDirProperties: () -> Unit,
+    onRequestNewFolder: () -> Unit,
+    onRequestNewFile: () -> Unit,
+    onRequestShareCurrentDir: () -> Unit,
+    onRequestMapNetworkDrive: () -> Unit
+) {
+    val win11 = LocalWin11Colors.current
+    val listState = rememberLazyListState()
+    var blankContextMenuExpanded by remember { mutableStateOf(false) }
+    var blankMenuAnchor by remember { mutableStateOf(IntOffset.Zero) }
+
+    val openBlankMenuAt: (Offset) -> Unit = { pos ->
+        blankMenuAnchor = IntOffset(pos.x.roundToInt(), pos.y.roundToInt())
+        blankContextMenuExpanded = true
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(win11.contentSurface)
+    ) {
+        if (state.viewMode == ViewMode.DETAILS) {
+            DetailsHeaderRow(
+                sortColumn = state.sortColumn,
+                sortOrder = state.sortOrder,
+                isCompact = isCompact,
+                showCheckBoxSpacer = state.showItemCheckBoxes,
+                onSortClick = actions::onSortHeaderClick
+            )
+            HorizontalDivider(color = win11.border, thickness = 1.dp)
+        }
+
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .blankAreaPointerHandling(
+                    key = state.currentPath,
+                    onBlankTap = { actions.clearSelection() },
+                    onBlankContextMenu = openBlankMenuAt
+                )
+        ) {
+            val visibleItems = state.visibleItems
+
+            when {
+                state.isLoading -> {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(28.dp),
+                                strokeWidth = 2.5.dp,
+                                color = win11.accent
+                            )
+                            Text("正在读取目录...", fontSize = 13.sp, color = win11.textSecondary)
+                        }
+                    }
+                }
+
+                state.errorMessage != null -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Shield,
+                                contentDescription = null,
+                                tint = Win11WarningAmber,
+                                modifier = Modifier.size(36.dp)
+                            )
+                            Text(
+                                text = state.errorMessage,
+                                color = win11.textPrimary,
+                                fontSize = 14.sp
+                            )
+                            val normErrPath = state.currentPath.trimEnd('/')
+                            val isExternalErrPath = !state.isSmbPath && (
+                                normErrPath.startsWith("/mnt/media_rw/") ||
+                                    normErrPath.startsWith("/mnt/pass_through/") ||
+                                    normErrPath.startsWith("/mnt/user/0/") ||
+                                    (normErrPath.startsWith("/storage/") &&
+                                        !normErrPath.startsWith("/storage/emulated") &&
+                                        normErrPath != "/storage/self") ||
+                                    state.storageVolumes.any { !it.isPrimary && (normErrPath == it.path.trimEnd('/') || normErrPath.startsWith("${it.path.trimEnd('/')}/")) }
+                                )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                TextButton(onClick = actions::refresh) { Text("重试") }
+                                if (isExternalErrPath) {
+                                    Button(onClick = { actions.requestSafAccess(state.currentPath) }) {
+                                        Text("授权访问外置设备 (SAF)")
+                                    }
+                                }
+                                if (!state.hasAllFilesAccess && !state.isSmbPath) {
+                                    OutlinedButton(onClick = actions::requestAllFilesAccess) {
+                                        Text("授予所有文件访问权限")
+                                    }
+                                }
+                                when (state.shizukuState) {
+                                    ShizukuConnectionState.PERMISSION_REQUIRED -> {
+                                        OutlinedButton(onClick = actions::requestShizukuPermission) {
+                                            Text("授权 Shizuku")
+                                        }
+                                    }
+                                    ShizukuConnectionState.NOT_RUNNING -> {
+                                        OutlinedButton(onClick = actions::openShizukuApp) {
+                                            Text("打开 Shizuku")
+                                        }
+                                    }
+                                    ShizukuConnectionState.BINDING,
+                                    ShizukuConnectionState.CONNECTED -> Unit
+                                }
+                            }
+                        }
+                    }
+                }
+
+                visibleItems.isEmpty() -> {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (state.searchQuery.isNotBlank()) "未找到匹配的文件" else "此文件夹为空（右键或长按空白处可新建/粘贴）",
+                            color = win11.textSecondary,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+
+                else -> {
+                    val cutPaths = if (state.clipboard.mode == ClipboardMode.CUT) {
+                        state.clipboard.items.map { it.path }.toSet()
+                    } else {
+                        emptySet()
+                    }
+                    val groups = remember(visibleItems, state.groupBy) {
+                        groupFileItems(visibleItems, state.groupBy)
+                    }
+
+                    when (state.viewMode) {
+                        ViewMode.DETAILS, ViewMode.CONTENT -> {
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(vertical = 2.dp)
+                            ) {
+                                groups.forEach { (groupTitle, groupItems) ->
+                                    if (state.groupBy != GroupByColumn.NONE) {
+                                        item(key = "__group_header_$groupTitle") {
+                                            GroupHeaderRow(title = groupTitle, count = groupItems.size)
+                                        }
+                                    }
+                                    items(groupItems, key = { it.path }) { item ->
+                                        if (state.viewMode == ViewMode.DETAILS) {
+                                            FileDetailRow(
+                                                item = item,
+                                                state = state,
+                                                isSelected = item.path in state.selectedPaths,
+                                                isCutDimmed = item.path in cutPaths,
+                                                isCompact = isCompact,
+                                                actions = actions,
+                                                onRequestRename = { onRequestRename(item) },
+                                                onRequestDelete = { onRequestDelete(item) },
+                                                onRequestProperties = { onRequestProperties(item) }
+                                            )
+                                        } else {
+                                            FileContentRow(
+                                                item = item,
+                                                state = state,
+                                                isSelected = item.path in state.selectedPaths,
+                                                isCutDimmed = item.path in cutPaths,
+                                                actions = actions,
+                                                onRequestRename = { onRequestRename(item) },
+                                                onRequestDelete = { onRequestDelete(item) },
+                                                onRequestProperties = { onRequestProperties(item) }
+                                            )
+                                        }
+                                    }
+                                }
+                                item(key = "__blank_tail__") {
+                                    Spacer(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(120.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        ViewMode.LIST -> {
+                            LazyVerticalGrid(
+                                columns = GridCells.Adaptive(minSize = 190.dp),
+                                contentPadding = PaddingValues(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                groups.forEach { (groupTitle, groupItems) ->
+                                    if (state.groupBy != GroupByColumn.NONE) {
+                                        item(
+                                            key = "__group_header_$groupTitle",
+                                            span = { GridItemSpan(maxLineSpan) }
+                                        ) {
+                                            GroupHeaderRow(title = groupTitle, count = groupItems.size)
+                                        }
+                                    }
+                                    items(groupItems, key = { it.path }) { item ->
+                                        FileCompactListTile(
+                                            item = item,
+                                            state = state,
+                                            isSelected = item.path in state.selectedPaths,
+                                            isCutDimmed = item.path in cutPaths,
+                                            actions = actions,
+                                            onRequestRename = { onRequestRename(item) },
+                                            onRequestDelete = { onRequestDelete(item) },
+                                            onRequestProperties = { onRequestProperties(item) }
+                                        )
+                                    }
+                                }
+                                item(key = "__blank_tail__", span = { GridItemSpan(maxLineSpan) }) {
+                                    Spacer(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(120.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        ViewMode.TILES -> {
+                            LazyVerticalGrid(
+                                columns = GridCells.Adaptive(minSize = 225.dp),
+                                contentPadding = PaddingValues(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                groups.forEach { (groupTitle, groupItems) ->
+                                    if (state.groupBy != GroupByColumn.NONE) {
+                                        item(
+                                            key = "__group_header_$groupTitle",
+                                            span = { GridItemSpan(maxLineSpan) }
+                                        ) {
+                                            GroupHeaderRow(title = groupTitle, count = groupItems.size)
+                                        }
+                                    }
+                                    items(groupItems, key = { it.path }) { item ->
+                                        FileTileCard(
+                                            item = item,
+                                            state = state,
+                                            isSelected = item.path in state.selectedPaths,
+                                            isCutDimmed = item.path in cutPaths,
+                                            actions = actions,
+                                            onRequestRename = { onRequestRename(item) },
+                                            onRequestDelete = { onRequestDelete(item) },
+                                            onRequestProperties = { onRequestProperties(item) }
+                                        )
+                                    }
+                                }
+                                item(key = "__blank_tail__", span = { GridItemSpan(maxLineSpan) }) {
+                                    Spacer(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(120.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        ViewMode.SMALL_ICONS, ViewMode.MEDIUM_ICONS, ViewMode.LARGE_ICONS, ViewMode.EXTRA_LARGE_ICONS -> {
+                            val (cellMinWidth, iconSize) = when (state.viewMode) {
+                                ViewMode.SMALL_ICONS -> 88.dp to 28.dp
+                                ViewMode.MEDIUM_ICONS -> 110.dp to 44.dp
+                                ViewMode.LARGE_ICONS -> 136.dp to 64.dp
+                                ViewMode.EXTRA_LARGE_ICONS -> 168.dp to 88.dp
+                                else -> 110.dp to 44.dp
+                            }
+                            LazyVerticalGrid(
+                                columns = GridCells.Adaptive(minSize = cellMinWidth),
+                                contentPadding = PaddingValues(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                groups.forEach { (groupTitle, groupItems) ->
+                                    if (state.groupBy != GroupByColumn.NONE) {
+                                        item(
+                                            key = "__group_header_$groupTitle",
+                                            span = { GridItemSpan(maxLineSpan) }
+                                        ) {
+                                            GroupHeaderRow(title = groupTitle, count = groupItems.size)
+                                        }
+                                    }
+                                    items(groupItems, key = { it.path }) { item ->
+                                        FileGridIconCard(
+                                            item = item,
+                                            iconSize = iconSize,
+                                            state = state,
+                                            isSelected = item.path in state.selectedPaths,
+                                            isCutDimmed = item.path in cutPaths,
+                                            actions = actions,
+                                            onRequestRename = { onRequestRename(item) },
+                                            onRequestDelete = { onRequestDelete(item) },
+                                            onRequestProperties = { onRequestProperties(item) }
+                                        )
+                                    }
+                                }
+                                item(key = "__blank_tail__", span = { GridItemSpan(maxLineSpan) }) {
+                                    Spacer(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(120.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            BlankAreaContextMenu(
+                expanded = blankContextMenuExpanded,
+                anchorOffset = blankMenuAnchor,
+                state = state,
+                actions = actions,
+                onDismiss = { blankContextMenuExpanded = false },
+                onRequestNewFolder = onRequestNewFolder,
+                onRequestNewFile = onRequestNewFile,
+                onRequestCurrentDirProperties = onRequestCurrentDirProperties,
+                onRequestShareCurrentDir = onRequestShareCurrentDir,
+                onRequestMapNetworkDrive = onRequestMapNetworkDrive
+            )
+        }
+    }
+}
+
+internal fun Modifier.blankAreaPointerHandling(
+    key: Any?,
+    onBlankTap: () -> Unit,
+    onBlankContextMenu: (Offset) -> Unit
+): Modifier = this.pointerInput(key) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = true, pass = PointerEventPass.Main)
+        if (currentEvent.buttons.isSecondaryPressed) {
+            down.consume()
+            onBlankContextMenu(down.position)
+            waitForUpOrCancellation(PointerEventPass.Main)
+            return@awaitEachGesture
+        }
+        val deadline = System.currentTimeMillis() + viewConfiguration.longPressTimeoutMillis
+        while (true) {
+            val remaining = (deadline - System.currentTimeMillis()).coerceAtLeast(1L)
+            val event = withTimeoutOrNull(remaining) {
+                awaitPointerEvent(PointerEventPass.Main)
+            }
+            if (event == null) {
+                val active = currentEvent.changes.firstOrNull { it.id == down.id }
+                if (active != null && active.pressed && !active.isConsumed) {
+                    active.consume()
+                    onBlankContextMenu(active.position)
+                }
+                break
+            }
+            if (event.buttons.isSecondaryPressed) {
+                val active = event.changes.firstOrNull { it.id == down.id } ?: event.changes.firstOrNull()
+                if (active != null && !active.isConsumed) {
+                    event.changes.forEach { it.consume() }
+                    onBlankContextMenu(active.position)
+                    waitForUpOrCancellation(PointerEventPass.Main)
+                }
+                break
+            }
+            val change = event.changes.firstOrNull { it.id == down.id }
+            if (change == null || change.isConsumed) {
+                break
+            }
+            if (!change.pressed) {
+                change.consume()
+                onBlankTap()
+                break
+            }
+            if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                break
+            }
+        }
+    }
+}
+
+@Composable
+private fun GroupHeaderRow(
+    title: String,
+    count: Int
+) {
+    val win11 = LocalWin11Colors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = "$title ($count)",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = win11.accent
+        )
+        HorizontalDivider(
+            modifier = Modifier.weight(1f),
+            color = win11.border,
+            thickness = 1.dp
+        )
+    }
+}
+
+@Composable
+private fun BlankAreaContextMenu(
+    expanded: Boolean,
+    anchorOffset: IntOffset,
+    state: ExplorerUiState,
+    actions: WinExplorerActions,
+    onDismiss: () -> Unit,
+    onRequestNewFolder: () -> Unit,
+    onRequestNewFile: () -> Unit,
+    onRequestCurrentDirProperties: () -> Unit,
+    onRequestShareCurrentDir: () -> Unit,
+    onRequestMapNetworkDrive: () -> Unit
+) {
+    val win11 = LocalWin11Colors.current
+    var viewSubMenuExpanded by remember { mutableStateOf(false) }
+    var showSubMenuExpanded by remember { mutableStateOf(false) }
+    var sortSubMenuExpanded by remember { mutableStateOf(false) }
+    var groupSubMenuExpanded by remember { mutableStateOf(false) }
+    var newSubMenuExpanded by remember { mutableStateOf(false) }
+
+    val closeAll = {
+        showSubMenuExpanded = false
+        viewSubMenuExpanded = false
+        sortSubMenuExpanded = false
+        groupSubMenuExpanded = false
+        newSubMenuExpanded = false
+        onDismiss()
+    }
+
+    Box(
+        modifier = Modifier
+            .offset { anchorOffset }
+            .size(1.dp)
+    ) {
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = closeAll,
+            offset = DpOffset.Zero
+        ) {
+            // 1. 查看 >
+            Box {
+                DropdownMenuItem(
+                    text = { Text("查看", fontSize = 13.sp) },
+                    leadingIcon = { Icon(Icons.Default.GridView, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    trailingIcon = { Icon(Icons.Default.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    onClick = {
+                        sortSubMenuExpanded = false
+                        groupSubMenuExpanded = false
+                        newSubMenuExpanded = false
+                        viewSubMenuExpanded = !viewSubMenuExpanded
+                    }
+                )
+                DropdownMenu(
+                    expanded = viewSubMenuExpanded,
+                    onDismissRequest = {
+                        showSubMenuExpanded = false
+                        viewSubMenuExpanded = false
+                    },
+                    offset = DpOffset(x = 180.dp, y = (-36).dp)
+                ) {
+                    ViewMode.entries.forEach { mode ->
+                        DropdownMenuItem(
+                            text = { Text(mode.label, fontSize = 13.sp) },
+                            leadingIcon = {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    ActiveDotIcon(state.viewMode == mode)
+                                    Icon(viewModeIcon(mode), contentDescription = null, modifier = Modifier.size(18.dp))
+                                }
+                            },
+                            onClick = {
+                                actions.setViewMode(mode)
+                                closeAll()
+                            }
+                        )
+                    }
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
+                    DropdownMenuItem(
+                        text = { Text("详细信息窗格", fontSize = 13.sp) },
+                        enabled = !state.isThisPc,
+                        leadingIcon = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                ActiveDotIcon(state.rightPaneMode == RightPaneMode.DETAILS)
+                                Icon(Icons.AutoMirrored.Filled.ViewSidebar, contentDescription = null, modifier = Modifier.size(18.dp))
+                            }
+                        },
+                        onClick = {
+                            val next = if (state.rightPaneMode == RightPaneMode.DETAILS) RightPaneMode.NONE else RightPaneMode.DETAILS
+                            actions.setRightPaneMode(next)
+                            closeAll()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("预览窗格", fontSize = 13.sp) },
+                        enabled = !state.isThisPc,
+                        leadingIcon = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                ActiveDotIcon(state.rightPaneMode == RightPaneMode.PREVIEW)
+                                Icon(Icons.Default.Preview, contentDescription = null, modifier = Modifier.size(18.dp))
+                            }
+                        },
+                        onClick = {
+                            val next = if (state.rightPaneMode == RightPaneMode.PREVIEW) RightPaneMode.NONE else RightPaneMode.PREVIEW
+                            actions.setRightPaneMode(next)
+                            closeAll()
+                        }
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
+                    Box {
+                        DropdownMenuItem(
+                            text = { Text("显示", fontSize = 13.sp) },
+                            trailingIcon = { Icon(Icons.Default.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            onClick = { showSubMenuExpanded = !showSubMenuExpanded }
+                        )
+                        DropdownMenu(
+                            expanded = showSubMenuExpanded,
+                            onDismissRequest = { showSubMenuExpanded = false },
+                            offset = DpOffset(x = 170.dp, y = (-36).dp)
+                        ) {
+                            ShowSubMenuItem(
+                                label = "导航窗格",
+                                checked = state.isSidebarVisible,
+                                icon = Icons.AutoMirrored.Filled.ViewSidebar,
+                                onClick = {
+                                    actions.toggleSidebar()
+                                    closeAll()
+                                }
+                            )
+                            ShowSubMenuItem(
+                                label = "紧凑视图",
+                                checked = state.isCompactView,
+                                icon = Icons.Default.ViewCompact,
+                                onClick = {
+                                    actions.toggleCompactView()
+                                    closeAll()
+                                }
+                            )
+                            ShowSubMenuItem(
+                                label = "项目复选框",
+                                checked = state.showItemCheckBoxes,
+                                icon = Icons.Default.CheckBox,
+                                onClick = {
+                                    actions.toggleItemCheckBoxes()
+                                    closeAll()
+                                }
+                            )
+                            ShowSubMenuItem(
+                                label = "文件扩展名",
+                                checked = state.showFileExtensions,
+                                icon = Icons.Default.Description,
+                                onClick = {
+                                    actions.toggleFileExtensions()
+                                    closeAll()
+                                }
+                            )
+                            ShowSubMenuItem(
+                                label = "隐藏的项目",
+                                checked = state.showHiddenFiles,
+                                icon = Icons.Default.Visibility,
+                                onClick = {
+                                    actions.toggleHiddenFiles()
+                                    closeAll()
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 2. 排序方式 >
+            Box {
+                DropdownMenuItem(
+                    text = { Text("排序方式", fontSize = 13.sp) },
+                    enabled = !state.isThisPc,
+                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    trailingIcon = { Icon(Icons.Default.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    onClick = {
+                        viewSubMenuExpanded = false
+                        groupSubMenuExpanded = false
+                        newSubMenuExpanded = false
+                        sortSubMenuExpanded = !sortSubMenuExpanded
+                    }
+                )
+                DropdownMenu(
+                    expanded = sortSubMenuExpanded,
+                    onDismissRequest = { sortSubMenuExpanded = false },
+                    offset = DpOffset(x = 180.dp, y = (-36).dp)
+                ) {
+                    SortColumn.entries.forEach { col ->
+                        DropdownMenuItem(
+                            text = { Text(col.label, fontSize = 13.sp) },
+                            leadingIcon = { ActiveDotIcon(state.sortColumn == col) },
+                            onClick = {
+                                actions.setSort(col, state.sortOrder)
+                                closeAll()
+                            }
+                        )
+                    }
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
+                    DropdownMenuItem(
+                        text = { Text("递增", fontSize = 13.sp) },
+                        leadingIcon = { ActiveDotIcon(state.sortOrder == SortOrder.ASCENDING) },
+                        onClick = {
+                            actions.setSort(state.sortColumn, SortOrder.ASCENDING)
+                            closeAll()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("递减", fontSize = 13.sp) },
+                        leadingIcon = { ActiveDotIcon(state.sortOrder == SortOrder.DESCENDING) },
+                        onClick = {
+                            actions.setSort(state.sortColumn, SortOrder.DESCENDING)
+                            closeAll()
+                        }
+                    )
+                }
+            }
+
+            // 3. 分组依据 >
+            Box {
+                DropdownMenuItem(
+                    text = { Text("分组依据", fontSize = 13.sp) },
+                    enabled = !state.isThisPc,
+                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.ViewList, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    trailingIcon = { Icon(Icons.Default.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    onClick = {
+                        viewSubMenuExpanded = false
+                        sortSubMenuExpanded = false
+                        newSubMenuExpanded = false
+                        groupSubMenuExpanded = !groupSubMenuExpanded
+                    }
+                )
+                DropdownMenu(
+                    expanded = groupSubMenuExpanded,
+                    onDismissRequest = { groupSubMenuExpanded = false },
+                    offset = DpOffset(x = 180.dp, y = (-36).dp)
+                ) {
+                    GroupByColumn.entries.forEach { col ->
+                        DropdownMenuItem(
+                            text = { Text(col.label, fontSize = 13.sp) },
+                            leadingIcon = { ActiveDotIcon(state.groupBy == col) },
+                            onClick = {
+                                actions.setGroupBy(col)
+                                closeAll()
+                            }
+                        )
+                    }
+                }
+            }
+
+            // 4. 刷新
+            DropdownMenuItem(
+                text = { Text("刷新", fontSize = 13.sp) },
+                leadingIcon = { Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                trailingIcon = { Text("F5", fontSize = 11.sp, color = win11.textSecondary) },
+                onClick = {
+                    closeAll()
+                    actions.refresh()
+                }
+            )
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
+
+            // 5. 粘贴（剪贴板为空时置灰保留，符合 Windows 11 右键菜单视觉习惯）
+            val canPaste = !state.clipboard.isEmpty && !state.isVirtualRoot
+            val pasteText = if (!state.clipboard.isEmpty) "粘贴 (${state.clipboard.items.size} 项)" else "粘贴"
+            DropdownMenuItem(
+                text = { Text(pasteText, fontSize = 13.sp) },
+                enabled = canPaste,
+                leadingIcon = { Icon(Icons.Default.ContentPaste, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                trailingIcon = { Text("Ctrl+V", fontSize = 11.sp, color = win11.textSecondary) },
+                onClick = {
+                    closeAll()
+                    actions.pasteIntoDirectory(state.currentPath)
+                }
+            )
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
+
+            // 6. 新建 >
+            Box {
+                DropdownMenuItem(
+                    text = { Text("新建", fontSize = 13.sp) },
+                    enabled = !state.isVirtualRoot,
+                    leadingIcon = { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    trailingIcon = { Icon(Icons.Default.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    onClick = {
+                        viewSubMenuExpanded = false
+                        sortSubMenuExpanded = false
+                        groupSubMenuExpanded = false
+                        newSubMenuExpanded = !newSubMenuExpanded
+                    }
+                )
+                DropdownMenu(
+                    expanded = newSubMenuExpanded,
+                    onDismissRequest = { newSubMenuExpanded = false },
+                    offset = DpOffset(x = 180.dp, y = (-36).dp)
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("文件夹", fontSize = 13.sp) },
+                        leadingIcon = {
+                            Image(
+                                painter = painterResource(R.drawable.win11_ic_folder),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            closeAll()
+                            onRequestNewFolder()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("文本文档", fontSize = 13.sp) },
+                        leadingIcon = {
+                            Image(
+                                painter = painterResource(R.drawable.win11_ic_file_text),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            closeAll()
+                            onRequestNewFile()
+                        }
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
+                    DropdownMenuItem(
+                        text = { Text(OfficeDocType.WORD.menuTitle, fontSize = 13.sp) },
+                        leadingIcon = {
+                            Image(
+                                painter = painterResource(R.drawable.win11_ic_file_word),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            closeAll()
+                            actions.createOfficeDocumentAndOpenWps(OfficeDocType.WORD)
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(OfficeDocType.PPT.menuTitle, fontSize = 13.sp) },
+                        leadingIcon = {
+                            Image(
+                                painter = painterResource(R.drawable.win11_ic_file_ppt),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            closeAll()
+                            actions.createOfficeDocumentAndOpenWps(OfficeDocType.PPT)
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(OfficeDocType.EXCEL.menuTitle, fontSize = 13.sp) },
+                        leadingIcon = {
+                            Image(
+                                painter = painterResource(R.drawable.win11_ic_file_excel),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            closeAll()
+                            actions.createOfficeDocumentAndOpenWps(OfficeDocType.EXCEL)
+                        }
+                    )
+                }
+            }
+
+            if (!state.isVirtualRoot) {
+                DropdownMenuItem(
+                    text = { Text("全选", fontSize = 13.sp) },
+                    enabled = state.visibleItems.isNotEmpty(),
+                    leadingIcon = { Icon(Icons.Default.SelectAll, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    trailingIcon = { Text("Ctrl+A", fontSize = 11.sp, color = win11.textSecondary) },
+                    onClick = {
+                        closeAll()
+                        actions.selectAll()
+                    }
+                )
+            }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
+
+            when {
+                state.isThisPc -> {
+                    DropdownMenuItem(
+                        text = { Text("扫描存储设备", fontSize = 13.sp) },
+                        leadingIcon = {
+                            Image(
+                                painter = painterResource(R.drawable.win11_ic_this_pc),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            closeAll()
+                            actions.refreshVolumes()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("映射网络驱动器...", fontSize = 13.sp) },
+                        leadingIcon = { Icon(Icons.Default.AddLink, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        onClick = {
+                            closeAll()
+                            onRequestMapNetworkDrive()
+                        }
+                    )
+                }
+
+                state.isNetwork -> {
+                    DropdownMenuItem(
+                        text = { Text("扫描局域网设备", fontSize = 13.sp) },
+                        leadingIcon = {
+                            Image(
+                                painter = painterResource(R.drawable.win11_ic_network),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            closeAll()
+                            actions.scanNetwork()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("映射网络驱动器...", fontSize = 13.sp) },
+                        leadingIcon = { Icon(Icons.Default.AddLink, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        onClick = {
+                            closeAll()
+                            onRequestMapNetworkDrive()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("开启本机文件共享...", fontSize = 13.sp) },
+                        leadingIcon = { Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        onClick = {
+                            closeAll()
+                            onRequestShareCurrentDir()
+                        }
+                    )
+                }
+
+                else -> {
+                    if (!state.isSmbPath) {
+                        DropdownMenuItem(
+                            text = { Text("共享此文件夹...", fontSize = 13.sp) },
+                            leadingIcon = { Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            onClick = {
+                                closeAll()
+                                onRequestShareCurrentDir()
+                            }
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text("复制当前路径", fontSize = 13.sp) },
+                        leadingIcon = { Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        onClick = {
+                            closeAll()
+                            actions.copyPathToClipboard(state.currentPath)
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("属性", fontSize = 13.sp) },
+                        leadingIcon = { Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        onClick = {
+                            closeAll()
+                            onRequestCurrentDirProperties()
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailsHeaderRow(
+    sortColumn: SortColumn,
+    sortOrder: SortOrder,
+    isCompact: Boolean,
+    showCheckBoxSpacer: Boolean,
+    onSortClick: (SortColumn) -> Unit
+) {
+    val win11 = LocalWin11Colors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(win11.contentSurface)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (showCheckBoxSpacer) {
+            Spacer(Modifier.width(34.dp))
+        }
+        SortableHeaderCell(
+            column = SortColumn.NAME,
+            activeColumn = sortColumn,
+            sortOrder = sortOrder,
+            onClick = { onSortClick(SortColumn.NAME) },
+            modifier = Modifier.weight(if (isCompact) 0.60f else 0.44f)
+        )
+        if (!isCompact) {
+            SortableHeaderCell(
+                column = SortColumn.DATE_MODIFIED,
+                activeColumn = sortColumn,
+                sortOrder = sortOrder,
+                onClick = { onSortClick(SortColumn.DATE_MODIFIED) },
+                modifier = Modifier.weight(0.24f)
+            )
+            SortableHeaderCell(
+                column = SortColumn.TYPE,
+                activeColumn = sortColumn,
+                sortOrder = sortOrder,
+                onClick = { onSortClick(SortColumn.TYPE) },
+                modifier = Modifier.weight(0.18f)
+            )
+            SortableHeaderCell(
+                column = SortColumn.SIZE,
+                activeColumn = sortColumn,
+                sortOrder = sortOrder,
+                alignEnd = true,
+                onClick = { onSortClick(SortColumn.SIZE) },
+                modifier = Modifier.weight(0.14f)
+            )
+        } else {
+            SortableHeaderCell(
+                column = SortColumn.DATE_MODIFIED,
+                activeColumn = sortColumn,
+                sortOrder = sortOrder,
+                onClick = { onSortClick(SortColumn.DATE_MODIFIED) },
+                modifier = Modifier.weight(0.20f)
+            )
+            SortableHeaderCell(
+                column = SortColumn.SIZE,
+                activeColumn = sortColumn,
+                sortOrder = sortOrder,
+                alignEnd = true,
+                onClick = { onSortClick(SortColumn.SIZE) },
+                modifier = Modifier.weight(0.20f)
+            )
+        }
+        Spacer(Modifier.width(28.dp))
+    }
+}
+
+@Composable
+private fun SortableHeaderCell(
+    column: SortColumn,
+    activeColumn: SortColumn,
+    sortOrder: SortOrder,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    alignEnd: Boolean = false
+) {
+    val win11 = LocalWin11Colors.current
+    val isActive = column == activeColumn
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(4.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = if (alignEnd) Arrangement.End else Arrangement.Start
+    ) {
+        Text(
+            text = column.label,
+            fontSize = 12.sp,
+            fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (isActive) win11.accent else win11.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (isActive) {
+            Spacer(Modifier.width(3.dp))
+            Icon(
+                imageVector = if (sortOrder == SortOrder.ASCENDING) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
+                contentDescription = null,
+                tint = win11.accent,
+                modifier = Modifier.size(12.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun FileDetailRow(
+    item: FileItemParcel,
+    state: ExplorerUiState,
+    isSelected: Boolean,
+    isCutDimmed: Boolean,
+    isCompact: Boolean,
+    actions: WinExplorerActions,
+    onRequestRename: () -> Unit,
+    onRequestDelete: () -> Unit,
+    onRequestProperties: () -> Unit
+) {
+    val win11 = LocalWin11Colors.current
+    val verticalPad = when {
+        state.isCompactView -> 3.dp
+        isCompact -> 8.dp
+        else -> 6.dp
+    }
+
+    ItemShellWithContextMenu(
+        item = item,
+        state = state,
+        isSelected = isSelected,
+        isCutDimmed = isCutDimmed,
+        actions = actions,
+        onRequestRename = onRequestRename,
+        onRequestDelete = onRequestDelete,
+        onRequestProperties = onRequestProperties
+    ) { openContextMenu ->
+        val secondaryTextColor = if (isSelected) win11.textPrimary else win11.textSecondary
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = verticalPad),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (state.showItemCheckBoxes) {
+                Checkbox(
+                    checked = isSelected,
+                    onCheckedChange = { actions.onItemToggleCheck(item) },
+                    modifier = Modifier.size(30.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+            }
+
+            Row(
+                modifier = Modifier.weight(if (isCompact) 0.60f else 0.44f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Win11FileIcon(
+                    item = item,
+                    modifier = Modifier.size(if (state.isCompactView) 18.dp else 20.dp),
+                    alpha = if (item.isHidden) 0.7f else 1f
+                )
+                Text(
+                    text = item.displayName(state.showFileExtensions),
+                    fontSize = 13.sp,
+                    color = win11.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            if (!isCompact) {
+                Text(
+                    text = formatTimestamp(item.lastModified),
+                    fontSize = 12.sp,
+                    color = secondaryTextColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(0.24f)
+                )
+                Text(
+                    text = describeFileType(item),
+                    fontSize = 12.sp,
+                    color = secondaryTextColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(0.18f)
+                )
+                Text(
+                    text = if (item.isDirectory) "" else formatFileSize(item.size),
+                    fontSize = 12.sp,
+                    color = secondaryTextColor,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .weight(0.14f)
+                        .padding(end = 6.dp),
+                    textAlign = TextAlign.End
+                )
+            } else {
+                Text(
+                    text = formatTimestamp(item.lastModified).substringBefore(' '),
+                    fontSize = 11.sp,
+                    color = secondaryTextColor,
+                    maxLines = 1,
+                    modifier = Modifier.weight(0.20f)
+                )
+                Text(
+                    text = if (item.isDirectory) "文件夹" else formatFileSize(item.size),
+                    fontSize = 11.sp,
+                    color = secondaryTextColor,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .weight(0.20f)
+                        .padding(end = 4.dp),
+                    textAlign = TextAlign.End
+                )
+            }
+
+            IconButton(
+                onClick = openContextMenu,
+                modifier = Modifier.size(28.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.MoreVert,
+                    contentDescription = "更多操作: ${item.name}",
+                    tint = secondaryTextColor,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FileCompactListTile(
+    item: FileItemParcel,
+    state: ExplorerUiState,
+    isSelected: Boolean,
+    isCutDimmed: Boolean,
+    actions: WinExplorerActions,
+    onRequestRename: () -> Unit,
+    onRequestDelete: () -> Unit,
+    onRequestProperties: () -> Unit
+) {
+    val win11 = LocalWin11Colors.current
+    ItemShellWithContextMenu(
+        item = item,
+        state = state,
+        isSelected = isSelected,
+        isCutDimmed = isCutDimmed,
+        actions = actions,
+        onRequestRename = onRequestRename,
+        onRequestDelete = onRequestDelete,
+        onRequestProperties = onRequestProperties
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (state.showItemCheckBoxes) {
+                Checkbox(
+                    checked = isSelected,
+                    onCheckedChange = { actions.onItemToggleCheck(item) },
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+            Win11FileIcon(
+                item = item,
+                modifier = Modifier.size(18.dp),
+                alpha = if (item.isHidden) 0.7f else 1f
+            )
+            Text(
+                text = item.displayName(state.showFileExtensions),
+                fontSize = 13.sp,
+                color = win11.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun FileTileCard(
+    item: FileItemParcel,
+    state: ExplorerUiState,
+    isSelected: Boolean,
+    isCutDimmed: Boolean,
+    actions: WinExplorerActions,
+    onRequestRename: () -> Unit,
+    onRequestDelete: () -> Unit,
+    onRequestProperties: () -> Unit
+) {
+    val win11 = LocalWin11Colors.current
+    ItemShellWithContextMenu(
+        item = item,
+        state = state,
+        isSelected = isSelected,
+        isCutDimmed = isCutDimmed,
+        actions = actions,
+        onRequestRename = onRequestRename,
+        onRequestDelete = onRequestDelete,
+        onRequestProperties = onRequestProperties
+    ) { openContextMenu ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (state.showItemCheckBoxes) {
+                Checkbox(
+                    checked = isSelected,
+                    onCheckedChange = { actions.onItemToggleCheck(item) },
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+            Win11FileIcon(
+                item = item,
+                modifier = Modifier.size(36.dp),
+                alpha = if (item.isHidden) 0.7f else 1f
+            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = item.displayName(state.showFileExtensions),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = win11.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = describeFileType(item),
+                    fontSize = 11.sp,
+                    color = win11.textSecondary,
+                    maxLines = 1
+                )
+                if (!item.isDirectory) {
+                    Text(
+                        text = formatFileSize(item.size),
+                        fontSize = 11.sp,
+                        color = win11.textSecondary
+                    )
+                }
+            }
+            IconButton(onClick = openContextMenu, modifier = Modifier.size(24.dp)) {
+                Icon(Icons.Default.MoreVert, contentDescription = "更多操作: ${item.name}", modifier = Modifier.size(15.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun FileContentRow(
+    item: FileItemParcel,
+    state: ExplorerUiState,
+    isSelected: Boolean,
+    isCutDimmed: Boolean,
+    actions: WinExplorerActions,
+    onRequestRename: () -> Unit,
+    onRequestDelete: () -> Unit,
+    onRequestProperties: () -> Unit
+) {
+    val win11 = LocalWin11Colors.current
+    ItemShellWithContextMenu(
+        item = item,
+        state = state,
+        isSelected = isSelected,
+        isCutDimmed = isCutDimmed,
+        actions = actions,
+        onRequestRename = onRequestRename,
+        onRequestDelete = onRequestDelete,
+        onRequestProperties = onRequestProperties
+    ) { openContextMenu ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (state.showItemCheckBoxes) {
+                Checkbox(
+                    checked = isSelected,
+                    onCheckedChange = { actions.onItemToggleCheck(item) },
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+            Win11FileIcon(
+                item = item,
+                modifier = Modifier.size(30.dp),
+                alpha = if (item.isHidden) 0.7f else 1f
+            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = item.displayName(state.showFileExtensions),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = win11.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "类型: ${describeFileType(item)}",
+                    fontSize = 11.sp,
+                    color = win11.textSecondary,
+                    maxLines = 1
+                )
+            }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "修改日期: ${formatTimestamp(item.lastModified)}",
+                    fontSize = 11.sp,
+                    color = win11.textSecondary
+                )
+                Text(
+                    text = if (item.isDirectory) "文件夹" else "大小: ${formatFileSize(item.size)}",
+                    fontSize = 11.sp,
+                    color = win11.textSecondary
+                )
+            }
+            IconButton(onClick = openContextMenu, modifier = Modifier.size(26.dp)) {
+                Icon(Icons.Default.MoreVert, contentDescription = "更多操作: ${item.name}", modifier = Modifier.size(16.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun FileGridIconCard(
+    item: FileItemParcel,
+    iconSize: Dp,
+    state: ExplorerUiState,
+    isSelected: Boolean,
+    isCutDimmed: Boolean,
+    actions: WinExplorerActions,
+    onRequestRename: () -> Unit,
+    onRequestDelete: () -> Unit,
+    onRequestProperties: () -> Unit
+) {
+    val win11 = LocalWin11Colors.current
+    ItemShellWithContextMenu(
+        item = item,
+        state = state,
+        isSelected = isSelected,
+        isCutDimmed = isCutDimmed,
+        actions = actions,
+        onRequestRename = onRequestRename,
+        onRequestDelete = onRequestDelete,
+        onRequestProperties = onRequestProperties
+    ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Win11FileIcon(
+                    item = item,
+                    modifier = Modifier.size(iconSize),
+                    alpha = if (item.isHidden) 0.7f else 1f
+                )
+                Text(
+                    text = item.displayName(state.showFileExtensions),
+                    fontSize = 12.sp,
+                    color = win11.textPrimary,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (state.showItemCheckBoxes) {
+                Checkbox(
+                    checked = isSelected,
+                    onCheckedChange = { actions.onItemToggleCheck(item) },
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(2.dp)
+                        .size(24.dp)
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ItemShellWithContextMenu(
+    item: FileItemParcel,
+    state: ExplorerUiState,
+    isSelected: Boolean,
+    isCutDimmed: Boolean,
+    actions: WinExplorerActions,
+    onRequestRename: () -> Unit,
+    onRequestDelete: () -> Unit,
+    onRequestProperties: () -> Unit,
+    content: @Composable (openContextMenu: () -> Unit) -> Unit
+) {
+    val win11 = LocalWin11Colors.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val hovered by interactionSource.collectIsHoveredAsState()
+    var contextMenuExpanded by remember { mutableStateOf(false) }
+
+    var lastCtrlPressed by remember { mutableStateOf(false) }
+    var lastShiftPressed by remember { mutableStateOf(false) }
+
+    val rowBg = when {
+        isSelected -> win11.selectionFill
+        hovered -> win11.hoverFill
+        else -> Color.Transparent
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = 1.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(6.dp))
+                .background(rowBg)
+                .then(
+                    if (isSelected) {
+                        Modifier.border(1.dp, win11.selectionBorder, RoundedCornerShape(6.dp))
+                    } else {
+                        Modifier
+                    }
+                )
+                .hoverable(interactionSource)
+                .pointerInput(item.path) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            if (event.type == PointerEventType.Press) {
+                                lastCtrlPressed = event.keyboardModifiers.isCtrlPressed
+                                lastShiftPressed = event.keyboardModifiers.isShiftPressed
+                                if (event.buttons.isSecondaryPressed) {
+                                    event.changes.forEach { it.consume() }
+                                    if (!isSelected) {
+                                        actions.onItemClick(item, ctrlPressed = false, shiftPressed = false)
+                                    }
+                                    contextMenuExpanded = true
+                                }
+                            }
+                        }
+                    }
+                }
+                .combinedClickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    onClick = {
+                        actions.onItemClick(
+                            item,
+                            lastCtrlPressed || state.showItemCheckBoxes,
+                            lastShiftPressed
+                        )
+                    },
+                    onDoubleClick = { actions.onItemOpen(item) },
+                    onLongClick = {
+                        if (!isSelected) {
+                            actions.onItemClick(item, ctrlPressed = false, shiftPressed = false)
+                        }
+                        contextMenuExpanded = true
+                    }
+                )
+                .alpha(if (isCutDimmed) 0.55f else 1f)
+        ) {
+            content {
+                if (!isSelected) {
+                    actions.onItemClick(item, ctrlPressed = false, shiftPressed = false)
+                }
+                contextMenuExpanded = true
+            }
+        }
+
+        // 桌面级右键 & 长按上下文菜单（含打开、打开方式、默认打开方式选择、剪切/复制/粘贴、复制路径、重命名、删除、属性）
+        DropdownMenu(
+            expanded = contextMenuExpanded,
+            onDismissRequest = { contextMenuExpanded = false }
+        ) {
+            DropdownMenuItem(
+                text = { Text(if (item.isDirectory) "打开" else "打开（使用默认方式）", fontWeight = FontWeight.Medium) },
+                leadingIcon = {
+                    Image(
+                        painter = painterResource(resolveWin11FileIconRes(item)),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                },
+                onClick = {
+                    contextMenuExpanded = false
+                    actions.onItemOpen(item)
+                }
+            )
+            if (!item.isDirectory) {
+                DropdownMenuItem(
+                    text = { Text("打开方式...") },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null) },
+                    onClick = {
+                        contextMenuExpanded = false
+                        actions.onOpenWith(item)
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("选择默认打开方式") },
+                    leadingIcon = { Icon(Icons.Default.AppSettingsAlt, contentDescription = null) },
+                    onClick = {
+                        contextMenuExpanded = false
+                        actions.onSelectDefaultApp(item)
+                    }
+                )
+            }
+            if (!state.isSmbPath) {
+                val requestShare = LocalRequestShare.current
+                DropdownMenuItem(
+                    text = { Text("共享...") },
+                    leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
+                    onClick = {
+                        contextMenuExpanded = false
+                        val targets = if (state.selectedItems.any { it.path == item.path }) {
+                            state.selectedItems
+                        } else {
+                            listOf(item)
+                        }
+                        requestShare(state.currentPath, targets)
+                    }
+                )
+            }
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text("剪切 (Ctrl+X)") },
+                leadingIcon = { Icon(Icons.Default.ContentCut, contentDescription = null) },
+                onClick = {
+                    contextMenuExpanded = false
+                    actions.cutSelected()
+                }
+            )
+            DropdownMenuItem(
+                text = { Text("复制 (Ctrl+C)") },
+                leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
+                onClick = {
+                    contextMenuExpanded = false
+                    actions.copySelected()
+                }
+            )
+            if (!state.clipboard.isEmpty) {
+                val pasteLabel = if (item.isDirectory) "粘贴到此文件夹" else "粘贴到当前目录"
+                val pasteTarget = if (item.isDirectory) item.path else state.currentPath
+                DropdownMenuItem(
+                    text = { Text("$pasteLabel (${state.clipboard.items.size} 项)") },
+                    leadingIcon = { Icon(Icons.Default.ContentPaste, contentDescription = null) },
+                    onClick = {
+                        contextMenuExpanded = false
+                        actions.pasteIntoDirectory(pasteTarget)
+                    }
+                )
+            }
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text("重命名 (F2)") },
+                leadingIcon = { Icon(Icons.Default.DriveFileRenameOutline, contentDescription = null) },
+                onClick = {
+                    contextMenuExpanded = false
+                    onRequestRename()
+                }
+            )
+            DropdownMenuItem(
+                text = { Text("删除 (Delete)", color = Win11DangerRed) },
+                leadingIcon = { Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = Win11DangerRed) },
+                onClick = {
+                    contextMenuExpanded = false
+                    onRequestDelete()
+                }
+            )
+            DropdownMenuItem(
+                text = { Text("复制路径") },
+                leadingIcon = { Icon(Icons.Default.Link, contentDescription = null) },
+                onClick = {
+                    contextMenuExpanded = false
+                    actions.copyPathToClipboard(item.path)
+                }
+            )
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text("属性") },
+                leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) },
+                onClick = {
+                    contextMenuExpanded = false
+                    onRequestProperties()
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ExplorerStatusBar(
+    totalCount: Int,
+    selectedItems: List<FileItemParcel>,
+    isThisPc: Boolean,
+    isNetwork: Boolean,
+    lanShareStatus: LanShareStatus,
+    clipboard: ClipboardState,
+    shizukuState: ShizukuConnectionState,
+    serverUid: Int,
+    isCompact: Boolean
+) {
+    val win11 = LocalWin11Colors.current
+    val unitLabel = when {
+        isThisPc -> "个驱动器"
+        isNetwork -> "个网络项目"
+        else -> "个项目"
+    }
+    val selectedFilesSize = selectedItems.filter { !it.isDirectory }.sumOf { it.size }
+    val selectedText = when {
+        isThisPc || isNetwork || selectedItems.isEmpty() -> ""
+        selectedItems.any { !it.isDirectory } ->
+            "  |  已选择 ${selectedItems.size} 个项目 (${formatFileSize(selectedFilesSize)})"
+        else -> "  |  已选择 ${selectedItems.size} 个文件夹"
+    }
+    val clipboardText = if (!clipboard.isEmpty && !isCompact) {
+        val op = if (clipboard.mode == ClipboardMode.CUT) "剪切" else "复制"
+        "  |  剪贴板: 已$op ${clipboard.items.size} 项"
+    } else {
+        ""
+    }
+
+    val shizukuBadge: Pair<Color, String>? = when (shizukuState) {
+        ShizukuConnectionState.CONNECTED -> {
+            val uidLabel = when (serverUid) {
+                0 -> "Root UID 0"
+                2000 -> "Shell UID 2000"
+                else -> "UID $serverUid"
+            }
+            Win11SuccessGreen to "Shizuku 已连接 ($uidLabel)"
+        }
+        ShizukuConnectionState.PERMISSION_REQUIRED -> Win11DocBlue to "Shizuku 待授权"
+        ShizukuConnectionState.BINDING -> null
+        ShizukuConnectionState.NOT_RUNNING -> Win11WarningAmber to "Shizuku 未运行"
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(win11.toolbarBackground)
+            .padding(horizontal = 12.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = "$totalCount $unitLabel$selectedText$clipboardText",
+            fontSize = 11.sp,
+            color = win11.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(Modifier.width(8.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (lanShareStatus.isRunning) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Win11SuccessGreen)
+                    )
+                    Text(
+                        text = if (isCompact) "共享 :${lanShareStatus.port}" else "共享中 :${lanShareStatus.port}",
+                        fontSize = 11.sp,
+                        color = Win11SuccessGreen,
+                        maxLines = 1
+                    )
+                }
+            }
+            if (shizukuBadge != null) {
+                val (badgeColor, badgeText) = shizukuBadge
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(badgeColor)
+                    )
+                    Text(
+                        text = badgeText,
+                        fontSize = 11.sp,
+                        color = win11.textSecondary,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
+private val previewSampleItems = listOf(
+    FileItemParcel("com.tencent.mm", "/storage/emulated/0/Android/data/com.tencent.mm", true, 0L, 1765000000000L),
+    FileItemParcel("com.miHoYo.Yuanshen", "/storage/emulated/0/Android/data/com.miHoYo.Yuanshen", true, 0L, 1764900000000L),
+    FileItemParcel(".nomedia", "/storage/emulated/0/Android/data/.nomedia", false, 0L, 1764800000000L, isHidden = true),
+    FileItemParcel("Shizuku-v13.5.5.apk", "/storage/emulated/0/Android/data/Shizuku-v13.5.5.apk", false, 4_250_000L, 1764700000000L),
+    FileItemParcel("crash_dump.log", "/storage/emulated/0/Android/data/crash_dump.log", false, 28_430L, 1764600000000L),
+    FileItemParcel("backup_assets.zip", "/storage/emulated/0/Android/data/backup_assets.zip", false, 152_400_000L, 1764500000000L)
+)
+
+private val previewSampleVolumes = listOf(
+    StorageVolumeParcel("primary", "内部存储", "/storage/emulated/0", 256L * 1024 * 1024 * 1024, 118L * 1024 * 1024 * 1024, true, false),
+    StorageVolumeParcel("3A91-0F4C", "External TF卡", "/storage/3A91-0F4C", 64L * 1024 * 1024 * 1024, 32L * 1024 * 1024 * 1024, false, true),
+    StorageVolumeParcel("USB-OTG", "USB 驱动器", "/storage/B411-9022", 128L * 1024 * 1024 * 1024, 94L * 1024 * 1024 * 1024, false, true)
+)
+
+private val noOpActions = object : WinExplorerActions {
+    override fun navigateTo(path: String) {}
+    override fun navigateBack() {}
+    override fun navigateForward() {}
+    override fun navigateUp() {}
+    override fun refresh() {}
+    override fun refreshVolumes() {}
+    override fun toggleSidebar() {}
+    override fun toggleCompactView() {}
+    override fun toggleItemCheckBoxes() {}
+    override fun toggleFileExtensions() {}
+    override fun toggleHiddenFiles() {}
+    override fun setViewMode(mode: ViewMode) {}
+    override fun setRightPaneMode(mode: RightPaneMode) {}
+    override fun setSort(column: SortColumn, order: SortOrder) {}
+    override fun setGroupBy(groupBy: GroupByColumn) {}
+    override fun onSortHeaderClick(column: SortColumn) {}
+    override fun onSearchQueryChange(query: String) {}
+    override fun onItemClick(item: FileItemParcel, ctrlPressed: Boolean, shiftPressed: Boolean) {}
+    override fun onItemToggleCheck(item: FileItemParcel) {}
+    override fun onItemOpen(item: FileItemParcel) {}
+    override fun onOpenWith(item: FileItemParcel) {}
+    override fun onSelectDefaultApp(item: FileItemParcel) {}
+    override fun clearSelection() {}
+    override fun selectAll() {}
+    override fun copySelected() {}
+    override fun cutSelected() {}
+    override fun pasteIntoDirectory(destDirPath: String) {}
+    override fun copyPathToClipboard(path: String) {}
+    override fun createDirectory(name: String) {}
+    override fun createFile(name: String) {}
+    override fun createOfficeDocumentAndOpenWps(type: OfficeDocType) {}
+    override fun renameItem(item: FileItemParcel, newName: String) {}
+    override fun deleteSelected() {}
+    override fun requestShizukuPermission() {}
+    override fun openShizukuApp() {}
+    override fun requestAllFilesAccess() {}
+    override fun requestSafAccess(targetPath: String) {}
+    override suspend fun loadPreviewFile(item: FileItemParcel): Result<File> =
+        Result.failure(UnsupportedOperationException())
+    override fun scanNetwork() {}
+    override suspend fun testSmbConnection(config: SmbConnectionConfig): Result<Unit> =
+        Result.success(Unit)
+    override fun saveSmbConnection(config: SmbConnectionConfig) {}
+    override fun removeSmbConnection(id: String) {}
+    override fun startLanShare(config: LanShareStatus) {}
+    override fun stopLanShare() {}
+    override fun shareViaSystem(items: List<FileItemParcel>) {}
+}
+
+@Preview(name = "Tablet Details + Inspector", device = Devices.TABLET, showSystemUi = true)
+@Composable
+private fun WinExplorerTabletLightPreview() {
+    WinExplorerTheme(darkTheme = false) {
+        WinExplorerScreen(
+            state = ExplorerUiState(
+                currentPath = "/storage/emulated/0/Android/data",
+                items = previewSampleItems,
+                storageVolumes = previewSampleVolumes,
+                selectedPaths = setOf("/storage/emulated/0/Android/data/Shizuku-v13.5.5.apk"),
+                shizukuState = ShizukuConnectionState.CONNECTED,
+                serverUid = 2000,
+                showHiddenFiles = true,
+                rightPaneMode = RightPaneMode.DETAILS
+            ),
+            actions = noOpActions
+        )
+    }
+}
+
+@Preview(name = "Phone This PC Dark", device = Devices.PHONE, showSystemUi = true)
+@Composable
+private fun WinExplorerPhoneDarkPreview() {
+    WinExplorerTheme(darkTheme = true) {
+        WinExplorerScreen(
+            state = ExplorerUiState(
+                currentPath = ExplorerUiState.THIS_PC_PATH,
+                storageVolumes = previewSampleVolumes,
+                shizukuState = ShizukuConnectionState.CONNECTED,
+                serverUid = 2000
+            ),
+            actions = noOpActions
+        )
+    }
+}
