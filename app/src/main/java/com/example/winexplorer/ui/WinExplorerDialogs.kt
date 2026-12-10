@@ -33,13 +33,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.AddLink
-import androidx.compose.material.icons.filled.Android
-import androidx.compose.material.icons.filled.AppSettingsAlt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -144,7 +139,7 @@ fun ThisPcDrivesPane(
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = onOpenMapNetworkDrive) {
                     Icon(
-                        imageVector = Icons.Default.AddLink,
+                        imageVector = AppIcons.AddLink,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
@@ -172,14 +167,22 @@ fun ThisPcDrivesPane(
             contentPadding = PaddingValues(bottom = 24.dp),
             modifier = Modifier.fillMaxSize()
         ) {
-            items(volumes, key = { it.path }) { volume ->
+            items(
+                items = volumes,
+                key = { it.path },
+                contentType = { "drive_tile" }
+            ) { volume ->
                 DriveTileCard(
                     volume = volume,
                     onClick = { onOpenVolume(volume) }
                 )
             }
             if (smbConnections.isNotEmpty()) {
-                item(key = "__network_locations_header__", span = { GridItemSpan(maxLineSpan) }) {
+                item(
+                    key = "__network_locations_header__",
+                    span = { GridItemSpan(maxLineSpan) },
+                    contentType = "section_header"
+                ) {
                     Text(
                         text = "网络位置 (${smbConnections.size})",
                         fontSize = 14.sp,
@@ -188,7 +191,11 @@ fun ThisPcDrivesPane(
                         modifier = Modifier.padding(top = 8.dp)
                     )
                 }
-                items(smbConnections, key = { "this_pc_smb_${it.id}" }) { conn ->
+                items(
+                    items = smbConnections,
+                    key = { "this_pc_smb_${it.id}" },
+                    contentType = { "smb_drive_tile" }
+                ) { conn ->
                     SmbDriveTileCard(
                         connection = conn,
                         onOpen = { onOpenSmbConnection(conn) },
@@ -197,7 +204,11 @@ fun ThisPcDrivesPane(
                     )
                 }
             }
-            item(key = "__this_pc_blank_tail__", span = { GridItemSpan(maxLineSpan) }) {
+            item(
+                key = "__this_pc_blank_tail__",
+                span = { GridItemSpan(maxLineSpan) },
+                contentType = "blank_tail"
+            ) {
                 Spacer(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -408,7 +419,7 @@ fun RightInspectorPane(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(6.dp)
                         ) {
-                            Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(AppIcons.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("打开方式...", fontSize = 12.sp)
                         }
@@ -417,7 +428,7 @@ fun RightInspectorPane(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(6.dp)
                         ) {
-                            Icon(Icons.Default.AppSettingsAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(AppIcons.AppSettingsAlt, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("默认打开方式", fontSize = 12.sp)
                         }
@@ -588,7 +599,7 @@ private fun InspectorRow(
                     horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     Icon(
-                        imageVector = if (copied) Icons.Default.Check else Icons.Default.ContentCopy,
+                        imageVector = if (copied) Icons.Default.Check else AppIcons.ContentCopy,
                         contentDescription = "复制$label",
                         tint = if (copied) Win11SuccessGreen else win11.accent,
                         modifier = Modifier.size(12.dp)
@@ -680,7 +691,11 @@ fun OpenWithDialog(
                             .heightIn(max = 280.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        items(state.apps, key = { "${it.packageName}/${it.activityName}" }) { app ->
+                        items(
+                            items = state.apps,
+                            key = { "${it.packageName}/${it.activityName}" },
+                            contentType = { "app_option" }
+                        ) { app ->
                             val isSelected = selectedApp == app
                             val appBitmap = remember(app.packageName, app.activityName) {
                                 app.icon?.toBitmap(72, 72)?.asImageBitmap()
@@ -708,7 +723,7 @@ fun OpenWithDialog(
                                     )
                                 } else {
                                     Icon(
-                                        Icons.Default.Android,
+                                        AppIcons.Android,
                                         contentDescription = null,
                                         modifier = Modifier.size(28.dp)
                                     )
@@ -905,7 +920,7 @@ fun PropertiesDialog(
                 }
             ) {
                 Icon(
-                    imageVector = if (copiedPath) Icons.Default.Check else Icons.Default.ContentCopy,
+                    imageVector = if (copiedPath) Icons.Default.Check else AppIcons.ContentCopy,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp)
                 )
@@ -978,7 +993,7 @@ private fun PropertyRow(
                     horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     Icon(
-                        imageVector = if (isCopied) Icons.Default.Check else Icons.Default.ContentCopy,
+                        imageVector = if (isCopied) Icons.Default.Check else AppIcons.ContentCopy,
                         contentDescription = "复制$label",
                         tint = if (isCopied) Win11SuccessGreen else win11.accent,
                         modifier = Modifier.size(13.dp)
@@ -1055,7 +1070,7 @@ fun OfficeCreatedPathDialog(
                     }
                 ) {
                     Icon(
-                        imageVector = if (copiedFile) Icons.Default.Check else Icons.Default.ContentCopy,
+                        imageVector = if (copiedFile) Icons.Default.Check else AppIcons.ContentCopy,
                         contentDescription = null,
                         modifier = Modifier.size(15.dp)
                     )

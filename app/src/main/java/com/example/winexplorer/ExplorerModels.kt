@@ -1,6 +1,7 @@
 package com.example.winexplorer
 
 import android.webkit.MimeTypeMap
+import androidx.compose.runtime.Immutable
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -47,6 +48,7 @@ enum class ClipboardMode {
     CUT
 }
 
+@Immutable
 data class ClipboardState(
     val items: List<FileItemParcel> = emptyList(),
     val mode: ClipboardMode = ClipboardMode.COPY
@@ -61,12 +63,14 @@ enum class ShizukuConnectionState {
     CONNECTED
 }
 
+@Immutable
 data class QuickAccessEntry(
     val label: String,
     val path: String,
     val iconKey: String
 )
 
+@Immutable
 data class SmbConnectionConfig(
     val id: String,
     val displayName: String,
@@ -86,6 +90,7 @@ data class SmbConnectionConfig(
         get() = "\\\\$host\\${shareName.trim('/')}"
 }
 
+@Immutable
 data class DiscoveredNetworkHost(
     val ip: String,
     val hostname: String,
@@ -93,6 +98,7 @@ data class DiscoveredNetworkHost(
     val httpSharePort: Int? = null
 )
 
+@Immutable
 data class LanShareStatus(
     val isRunning: Boolean = false,
     val shareName: String = "手机共享",
@@ -110,6 +116,7 @@ data class LanShareStatus(
         get() = selectedItemPaths.isNotEmpty()
 }
 
+@Immutable
 data class ExplorerUiState(
     val currentPath: String = DEFAULT_ROOT_PATH,
     val items: List<FileItemParcel> = emptyList(),
@@ -172,12 +179,16 @@ data class ExplorerUiState(
 
     val visibleItems: List<FileItemParcel>
         get() {
-            val filtered = items.asSequence()
-                .filter { showHiddenFiles || !it.isHidden }
-                .filter {
-                    searchQuery.isBlank() || it.name.contains(searchQuery.trim(), ignoreCase = true)
+            val trimmedQuery = searchQuery.trim()
+            val hasQuery = trimmedQuery.isNotEmpty()
+            val filtered = if (showHiddenFiles && !hasQuery) {
+                items
+            } else {
+                items.filter { item ->
+                    (showHiddenFiles || !item.isHidden) &&
+                        (!hasQuery || item.name.contains(trimmedQuery, ignoreCase = true))
                 }
-                .toList()
+            }
             return sortFileItems(filtered, sortColumn, sortOrder)
         }
 
@@ -196,18 +207,32 @@ fun sortFileItems(
     column: SortColumn,
     order: SortOrder
 ): List<FileItemParcel> {
+    if (items.size <= 1) return items
+    if (column == SortColumn.TYPE) {
+        val sign = if (order == SortOrder.ASCENDING) 1 else -1
+        return items
+            .map { it to describeFileType(it) }
+            .sortedWith { (a, typeA), (b, typeB) ->
+                if (a.isDirectory != b.isDirectory) {
+                    return@sortedWith if (a.isDirectory) -1 else 1
+                }
+                val raw = typeA.compareTo(typeB, ignoreCase = true) * sign
+                if (raw != 0) raw else a.name.compareTo(b.name, ignoreCase = true)
+            }
+            .map { it.first }
+    }
     val comparator = Comparator<FileItemParcel> { a, b ->
         if (a.isDirectory != b.isDirectory) {
             return@Comparator if (a.isDirectory) -1 else 1
         }
         val raw = when (column) {
-            SortColumn.NAME -> a.name.lowercase().compareTo(b.name.lowercase())
+            SortColumn.NAME -> a.name.compareTo(b.name, ignoreCase = true)
             SortColumn.DATE_MODIFIED -> a.lastModified.compareTo(b.lastModified)
-            SortColumn.TYPE -> describeFileType(a).compareTo(describeFileType(b), ignoreCase = true)
             SortColumn.SIZE -> a.size.compareTo(b.size)
+            SortColumn.TYPE -> 0
         }
         val ordered = if (order == SortOrder.ASCENDING) raw else -raw
-        if (ordered != 0) ordered else a.name.lowercase().compareTo(b.name.lowercase())
+        if (ordered != 0) ordered else a.name.compareTo(b.name, ignoreCase = true)
     }
     return items.sortedWith(comparator)
 }

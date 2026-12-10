@@ -31,7 +31,13 @@ android {
             ndk {
                 abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
             }
+            vcsInfo {
+                include = false
+            }
         }
+    }
+    androidResources {
+        localeFilters += listOf("zh", "zh-rCN", "en")
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
@@ -49,7 +55,12 @@ android {
                 "META-INF/NOTICE*",
                 "META-INF/INDEX.LIST",
                 "META-INF/*.kotlin_module",
-                "org/bouncycastle/pqc/**/*.properties"
+                "META-INF/*.version",
+                "META-INF/versions/**",
+                "META-INF/androidx/**",
+                "kotlin-tooling-metadata.json",
+                "DebugProbesKt.bin",
+                "org/bouncycastle/**/*.properties"
             )
         }
     }
@@ -73,6 +84,6 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
-    implementation("androidx.compose.material:material-icons-extended:1.7.6")
+    implementation("androidx.compose.material:material-icons-core")
     implementation("com.hierynomus:smbj:0.15.0")
 }

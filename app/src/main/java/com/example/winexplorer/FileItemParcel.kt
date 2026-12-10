@@ -2,10 +2,12 @@ package com.example.winexplorer
 
 import android.os.Parcel
 import android.os.Parcelable
+import androidx.compose.runtime.Immutable
 
 /**
  * 跨进程文件元数据模型（通过 AIDL 在 Shizuku 特权进程与 UI 进程间传递）
  */
+@Immutable
 data class FileItemParcel(
     val name: String,
     val path: String,

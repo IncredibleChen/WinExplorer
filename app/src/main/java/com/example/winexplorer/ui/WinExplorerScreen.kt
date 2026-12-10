@@ -52,45 +52,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.automirrored.filled.ViewList
-import androidx.compose.material.icons.automirrored.filled.ViewSidebar
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AddLink
-import androidx.compose.material.icons.filled.AppSettingsAlt
-import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckBox
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.ContentCut
-import androidx.compose.material.icons.filled.ContentPaste
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.DriveFileRenameOutline
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Preview
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.TableRows
-import androidx.compose.material.icons.filled.ViewAgenda
-import androidx.compose.material.icons.filled.ViewCompact
-import androidx.compose.material.icons.filled.ViewModule
-import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -108,10 +80,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -176,6 +150,7 @@ import com.example.winexplorer.ui.theme.WinExplorerTheme
 import java.io.File
 import kotlin.math.roundToInt
 
+@Stable
 interface WinExplorerActions {
     fun navigateTo(path: String)
     fun navigateBack()
@@ -255,8 +230,42 @@ fun WinExplorerScreen(
     var shareTargetItems by remember { mutableStateOf<List<FileItemParcel>>(emptyList()) }
     var compactDrawerOpen by remember { mutableStateOf(false) }
 
-    val selectedItems = state.selectedItems
+    val visibleItems = remember(
+        state.items,
+        state.showHiddenFiles,
+        state.searchQuery,
+        state.sortColumn,
+        state.sortOrder
+    ) {
+        state.visibleItems
+    }
+    val selectedItems = remember(visibleItems, state.selectedPaths) {
+        if (state.selectedPaths.isEmpty()) emptyList()
+        else visibleItems.filter { it.path in state.selectedPaths }
+    }
     val singleSelected = selectedItems.singleOrNull()
+
+    val currentSelectedPaths by rememberUpdatedState(state.selectedPaths)
+    val onRequestRenameItem: (FileItemParcel) -> Unit = remember {
+        { item ->
+            dialogTargetItem = item
+            activeDialog = ActiveDialog.RENAME
+        }
+    }
+    val onRequestDeleteItem: (FileItemParcel) -> Unit = remember(actions) {
+        { item ->
+            if (item.path !in currentSelectedPaths) {
+                actions.onItemClick(item, ctrlPressed = false, shiftPressed = false)
+            }
+            activeDialog = ActiveDialog.DELETE_CONFIRM
+        }
+    }
+    val onRequestPropertiesItem: (FileItemParcel) -> Unit = remember {
+        { item ->
+            dialogTargetItem = item
+            activeDialog = ActiveDialog.PROPERTIES
+        }
+    }
 
     val openMapDriveDialog: (SmbConnectionConfig?, String?) -> Unit = { editConn, hostPrefill ->
         editingSmbConnection = editConn
@@ -442,6 +451,7 @@ fun WinExplorerScreen(
                                                 expanded = thisPcBlankMenuExpanded,
                                                 anchorOffset = thisPcBlankMenuAnchor,
                                                 state = state,
+                                                hasItems = false,
                                                 actions = actions,
                                                 onDismiss = { thisPcBlankMenuExpanded = false },
                                                 onRequestNewFolder = { activeDialog = ActiveDialog.NEW_FOLDER },
@@ -487,6 +497,7 @@ fun WinExplorerScreen(
                                                 expanded = netBlankMenuExpanded,
                                                 anchorOffset = netBlankMenuAnchor,
                                                 state = state,
+                                                hasItems = false,
                                                 actions = actions,
                                                 onDismiss = { netBlankMenuExpanded = false },
                                                 onRequestNewFolder = { activeDialog = ActiveDialog.NEW_FOLDER },
@@ -501,22 +512,13 @@ fun WinExplorerScreen(
                                     else -> {
                                         FileViewportPane(
                                             state = state,
+                                            visibleItems = visibleItems,
+                                            selectedItems = selectedItems,
                                             isCompact = isCompact,
                                             actions = actions,
-                                            onRequestRename = { item ->
-                                                dialogTargetItem = item
-                                                activeDialog = ActiveDialog.RENAME
-                                            },
-                                            onRequestDelete = { item ->
-                                                if (item.path !in state.selectedPaths) {
-                                                    actions.onItemClick(item, ctrlPressed = false, shiftPressed = false)
-                                                }
-                                                activeDialog = ActiveDialog.DELETE_CONFIRM
-                                            },
-                                            onRequestProperties = { item ->
-                                                dialogTargetItem = item
-                                                activeDialog = ActiveDialog.PROPERTIES
-                                            },
+                                            onRequestRename = onRequestRenameItem,
+                                            onRequestDelete = onRequestDeleteItem,
+                                            onRequestProperties = onRequestPropertiesItem,
                                             onRequestCurrentDirProperties = {
                                                 val dirFile = File(state.currentPath)
                                                 val dirName = if (state.currentPath == "/") {
@@ -619,7 +621,7 @@ fun WinExplorerScreen(
                     totalCount = when {
                         state.isThisPc -> state.storageVolumes.size
                         state.isNetwork -> state.smbConnections.size + state.discoveredHosts.size
-                        else -> state.visibleItems.size
+                        else -> visibleItems.size
                     },
                     selectedItems = selectedItems,
                     isThisPc = state.isThisPc,
@@ -786,7 +788,7 @@ private fun ShizukuStatusBanner(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Icon(
-            imageVector = Icons.Default.Shield,
+            imageVector = AppIcons.Shield,
             contentDescription = null,
             tint = accent,
             modifier = Modifier.size(18.dp)
@@ -972,28 +974,28 @@ private fun CommandToolbar(
         ToolbarDivider()
 
         ToolbarIconButton(
-            icon = Icons.Default.ContentCut,
+            icon = AppIcons.ContentCut,
             label = null,
             tooltip = "剪切 (Ctrl+X)",
             enabled = hasSelection && !state.isVirtualRoot,
             onClick = onCut
         )
         ToolbarIconButton(
-            icon = Icons.Default.ContentCopy,
+            icon = AppIcons.ContentCopy,
             label = null,
             tooltip = "复制 (Ctrl+C)",
             enabled = hasSelection && !state.isVirtualRoot,
             onClick = onCopy
         )
         ToolbarIconButton(
-            icon = Icons.Default.ContentPaste,
+            icon = AppIcons.ContentPaste,
             label = null,
             tooltip = "粘贴 (Ctrl+V)",
             enabled = canPaste,
             onClick = onPaste
         )
         ToolbarIconButton(
-            icon = Icons.Default.DriveFileRenameOutline,
+            icon = AppIcons.DriveFileRenameOutline,
             label = null,
             tooltip = "重命名 (F2)",
             enabled = hasSingleSelection && !state.isVirtualRoot,
@@ -1008,7 +1010,7 @@ private fun CommandToolbar(
             onClick = onShare
         )
         ToolbarIconButton(
-            icon = Icons.Default.DeleteOutline,
+            icon = AppIcons.DeleteOutline,
             label = null,
             tooltip = "删除 (Delete)",
             enabled = hasSelection && !state.isVirtualRoot,
@@ -1021,7 +1023,7 @@ private fun CommandToolbar(
         // 排序菜单（Windows 11 风格，含分组依据子菜单）
         Box {
             ToolbarIconButton(
-                icon = Icons.AutoMirrored.Filled.Sort,
+                icon = AppIcons.Sort,
                 label = "排序",
                 tooltip = "排序与分组方式",
                 enabled = !state.isVirtualRoot,
@@ -1071,7 +1073,7 @@ private fun CommandToolbar(
                     DropdownMenuItem(
                         text = { Text("分组依据") },
                         trailingIcon = {
-                            Icon(Icons.Default.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(AppIcons.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp))
                         },
                         onClick = { groupBySubMenuExpanded = !groupBySubMenuExpanded }
                     )
@@ -1099,7 +1101,7 @@ private fun CommandToolbar(
         // 查看菜单（1:1 复刻 Windows 11 查看 + 窗格 + 显示二级菜单）
         Box {
             ToolbarIconButton(
-                icon = Icons.AutoMirrored.Filled.ViewList,
+                icon = AppIcons.ViewList,
                 label = "查看",
                 tooltip = "查看方式与显示选项",
                 enabled = true,
@@ -1150,7 +1152,7 @@ private fun CommandToolbar(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             ActiveDotIcon(state.rightPaneMode == RightPaneMode.DETAILS)
-                            Icon(Icons.AutoMirrored.Filled.ViewSidebar, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(AppIcons.ViewSidebar, contentDescription = null, modifier = Modifier.size(18.dp))
                         }
                     },
                     onClick = {
@@ -1167,7 +1169,7 @@ private fun CommandToolbar(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             ActiveDotIcon(state.rightPaneMode == RightPaneMode.PREVIEW)
-                            Icon(Icons.Default.Preview, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(AppIcons.Preview, contentDescription = null, modifier = Modifier.size(18.dp))
                         }
                     },
                     onClick = {
@@ -1184,7 +1186,7 @@ private fun CommandToolbar(
                     DropdownMenuItem(
                         text = { Text("显示", fontSize = 13.sp) },
                         trailingIcon = {
-                            Icon(Icons.Default.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(AppIcons.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp))
                         },
                         onClick = { showSubMenuExpanded = !showSubMenuExpanded }
                     )
@@ -1196,7 +1198,7 @@ private fun CommandToolbar(
                         ShowSubMenuItem(
                             label = "导航窗格",
                             checked = state.isSidebarVisible,
-                            icon = Icons.AutoMirrored.Filled.ViewSidebar,
+                            icon = AppIcons.ViewSidebar,
                             onClick = {
                                 actions.toggleSidebar()
                                 showSubMenuExpanded = false
@@ -1206,7 +1208,7 @@ private fun CommandToolbar(
                         ShowSubMenuItem(
                             label = "紧凑视图",
                             checked = state.isCompactView,
-                            icon = Icons.Default.ViewCompact,
+                            icon = AppIcons.ViewCompact,
                             onClick = {
                                 actions.toggleCompactView()
                                 showSubMenuExpanded = false
@@ -1216,7 +1218,7 @@ private fun CommandToolbar(
                         ShowSubMenuItem(
                             label = "项目复选框",
                             checked = state.showItemCheckBoxes,
-                            icon = Icons.Default.CheckBox,
+                            icon = AppIcons.CheckBox,
                             onClick = {
                                 actions.toggleItemCheckBoxes()
                                 showSubMenuExpanded = false
@@ -1226,7 +1228,7 @@ private fun CommandToolbar(
                         ShowSubMenuItem(
                             label = "文件扩展名",
                             checked = state.showFileExtensions,
-                            icon = Icons.Default.Description,
+                            icon = AppIcons.Description,
                             onClick = {
                                 actions.toggleFileExtensions()
                                 showSubMenuExpanded = false
@@ -1236,7 +1238,7 @@ private fun CommandToolbar(
                         ShowSubMenuItem(
                             label = "隐藏的项目",
                             checked = state.showHiddenFiles,
-                            icon = Icons.Default.Visibility,
+                            icon = AppIcons.Visibility,
                             onClick = {
                                 actions.toggleHiddenFiles()
                                 showSubMenuExpanded = false
@@ -1251,7 +1253,7 @@ private fun CommandToolbar(
         // “...” 更多菜单
         Box {
             ToolbarIconButton(
-                icon = Icons.Default.MoreHoriz,
+                icon = AppIcons.MoreHoriz,
                 label = null,
                 tooltip = "更多操作",
                 enabled = true,
@@ -1263,7 +1265,7 @@ private fun CommandToolbar(
             ) {
                 DropdownMenuItem(
                     text = { Text("映射网络驱动器...") },
-                    leadingIcon = { Icon(Icons.Default.AddLink, contentDescription = null) },
+                    leadingIcon = { Icon(AppIcons.AddLink, contentDescription = null) },
                     onClick = {
                         moreMenuExpanded = false
                         onOpenMapNetworkDrive()
@@ -1286,7 +1288,7 @@ private fun CommandToolbar(
                 HorizontalDivider()
                 DropdownMenuItem(
                     text = { Text("全选 (Ctrl+A)") },
-                    leadingIcon = { Icon(Icons.Default.SelectAll, contentDescription = null) },
+                    leadingIcon = { Icon(AppIcons.SelectAll, contentDescription = null) },
                     enabled = !state.isVirtualRoot,
                     onClick = {
                         moreMenuExpanded = false
@@ -1363,13 +1365,13 @@ private fun ShowSubMenuItem(
 }
 
 private fun viewModeIcon(mode: ViewMode): ImageVector = when (mode) {
-    ViewMode.EXTRA_LARGE_ICONS, ViewMode.LARGE_ICONS -> Icons.Default.GridView
-    ViewMode.MEDIUM_ICONS -> Icons.Default.ViewModule
-    ViewMode.SMALL_ICONS -> Icons.Default.Apps
+    ViewMode.EXTRA_LARGE_ICONS, ViewMode.LARGE_ICONS -> AppIcons.GridView
+    ViewMode.MEDIUM_ICONS -> AppIcons.ViewModule
+    ViewMode.SMALL_ICONS -> AppIcons.Apps
     ViewMode.LIST -> Icons.AutoMirrored.Filled.List
-    ViewMode.DETAILS -> Icons.Default.TableRows
-    ViewMode.TILES -> Icons.Default.ViewAgenda
-    ViewMode.CONTENT -> Icons.AutoMirrored.Filled.ViewList
+    ViewMode.DETAILS -> AppIcons.TableRows
+    ViewMode.TILES -> AppIcons.ViewAgenda
+    ViewMode.CONTENT -> AppIcons.ViewList
 }
 
 @Composable
@@ -1485,7 +1487,7 @@ private fun AddressNavigationBar(
                 onClick = onForward
             )
             NavActionIcon(
-                icon = Icons.Default.ArrowUpward,
+                icon = AppIcons.ArrowUpward,
                 description = "上一级 (Backspace)",
                 enabled = canGoUp,
                 onClick = onUp
@@ -1663,7 +1665,7 @@ private fun BreadcrumbAddressContent(
             segments.forEachIndexed { index, (label, path) ->
                 if (index > 0) {
                     Icon(
-                        imageVector = Icons.Default.ChevronRight,
+                        imageVector = AppIcons.ChevronRight,
                         contentDescription = null,
                         tint = win11.textSecondary,
                         modifier = Modifier.size(14.dp)
@@ -1993,6 +1995,8 @@ private fun SidebarNavItem(
 @Composable
 private fun FileViewportPane(
     state: ExplorerUiState,
+    visibleItems: List<FileItemParcel>,
+    selectedItems: List<FileItemParcel>,
     isCompact: Boolean,
     actions: WinExplorerActions,
     onRequestRename: (FileItemParcel) -> Unit,
@@ -2012,6 +2016,21 @@ private fun FileViewportPane(
     val openBlankMenuAt: (Offset) -> Unit = { pos ->
         blankMenuAnchor = IntOffset(pos.x.roundToInt(), pos.y.roundToInt())
         blankContextMenuExpanded = true
+    }
+
+    val currentRequestShare by rememberUpdatedState(LocalRequestShare.current)
+    val currentSelectedItems by rememberUpdatedState(selectedItems)
+    val currentPathState by rememberUpdatedState(state.currentPath)
+    val onShareItem: (FileItemParcel) -> Unit = remember {
+        { item ->
+            val selected = currentSelectedItems
+            val targets = if (selected.any { it.path == item.path }) {
+                selected
+            } else {
+                listOf(item)
+            }
+            currentRequestShare(currentPathState, targets)
+        }
     }
 
     Column(
@@ -2040,8 +2059,6 @@ private fun FileViewportPane(
                     onBlankContextMenu = openBlankMenuAt
                 )
         ) {
-            val visibleItems = state.visibleItems
-
             when {
                 state.isLoading -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -2071,7 +2088,7 @@ private fun FileViewportPane(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Shield,
+                                imageVector = AppIcons.Shield,
                                 contentDescription = null,
                                 tint = Win11WarningAmber,
                                 modifier = Modifier.size(36.dp)
@@ -2139,14 +2156,22 @@ private fun FileViewportPane(
                 }
 
                 else -> {
-                    val cutPaths = if (state.clipboard.mode == ClipboardMode.CUT) {
-                        state.clipboard.items.map { it.path }.toSet()
-                    } else {
-                        emptySet()
+                    val cutPaths = remember(state.clipboard) {
+                        if (state.clipboard.mode == ClipboardMode.CUT) {
+                            state.clipboard.items.mapTo(HashSet(state.clipboard.items.size)) { it.path }
+                        } else {
+                            emptySet()
+                        }
                     }
                     val groups = remember(visibleItems, state.groupBy) {
                         groupFileItems(visibleItems, state.groupBy)
                     }
+                    val isCompactView = state.isCompactView
+                    val showItemCheckBoxes = state.showItemCheckBoxes
+                    val showFileExtensions = state.showFileExtensions
+                    val isSmbPath = state.isSmbPath
+                    val pasteCount = state.clipboard.items.size
+                    val currentPath = state.currentPath
 
                     when (state.viewMode) {
                         ViewMode.DETAILS, ViewMode.CONTENT -> {
@@ -2157,38 +2182,58 @@ private fun FileViewportPane(
                             ) {
                                 groups.forEach { (groupTitle, groupItems) ->
                                     if (state.groupBy != GroupByColumn.NONE) {
-                                        item(key = "__group_header_$groupTitle") {
+                                        item(
+                                            key = "__group_header_$groupTitle",
+                                            contentType = "group_header"
+                                        ) {
                                             GroupHeaderRow(title = groupTitle, count = groupItems.size)
                                         }
                                     }
-                                    items(groupItems, key = { it.path }) { item ->
+                                    items(
+                                        items = groupItems,
+                                        key = { it.path },
+                                        contentType = {
+                                            if (state.viewMode == ViewMode.DETAILS) "detail_row" else "content_row"
+                                        }
+                                    ) { item ->
                                         if (state.viewMode == ViewMode.DETAILS) {
                                             FileDetailRow(
                                                 item = item,
-                                                state = state,
+                                                isCompactView = isCompactView,
+                                                showItemCheckBoxes = showItemCheckBoxes,
+                                                showFileExtensions = showFileExtensions,
+                                                isSmbPath = isSmbPath,
+                                                pasteCount = pasteCount,
+                                                currentPath = currentPath,
                                                 isSelected = item.path in state.selectedPaths,
                                                 isCutDimmed = item.path in cutPaths,
                                                 isCompact = isCompact,
                                                 actions = actions,
-                                                onRequestRename = { onRequestRename(item) },
-                                                onRequestDelete = { onRequestDelete(item) },
-                                                onRequestProperties = { onRequestProperties(item) }
+                                                onRequestRename = onRequestRename,
+                                                onRequestDelete = onRequestDelete,
+                                                onRequestProperties = onRequestProperties,
+                                                onShareItem = onShareItem
                                             )
                                         } else {
                                             FileContentRow(
                                                 item = item,
-                                                state = state,
+                                                showItemCheckBoxes = showItemCheckBoxes,
+                                                showFileExtensions = showFileExtensions,
+                                                isSmbPath = isSmbPath,
+                                                pasteCount = pasteCount,
+                                                currentPath = currentPath,
                                                 isSelected = item.path in state.selectedPaths,
                                                 isCutDimmed = item.path in cutPaths,
                                                 actions = actions,
-                                                onRequestRename = { onRequestRename(item) },
-                                                onRequestDelete = { onRequestDelete(item) },
-                                                onRequestProperties = { onRequestProperties(item) }
+                                                onRequestRename = onRequestRename,
+                                                onRequestDelete = onRequestDelete,
+                                                onRequestProperties = onRequestProperties,
+                                                onShareItem = onShareItem
                                             )
                                         }
                                     }
                                 }
-                                item(key = "__blank_tail__") {
+                                item(key = "__blank_tail__", contentType = "blank_tail") {
                                     Spacer(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -2210,25 +2255,39 @@ private fun FileViewportPane(
                                     if (state.groupBy != GroupByColumn.NONE) {
                                         item(
                                             key = "__group_header_$groupTitle",
-                                            span = { GridItemSpan(maxLineSpan) }
+                                            span = { GridItemSpan(maxLineSpan) },
+                                            contentType = "group_header"
                                         ) {
                                             GroupHeaderRow(title = groupTitle, count = groupItems.size)
                                         }
                                     }
-                                    items(groupItems, key = { it.path }) { item ->
+                                    items(
+                                        items = groupItems,
+                                        key = { it.path },
+                                        contentType = { "compact_list_tile" }
+                                    ) { item ->
                                         FileCompactListTile(
                                             item = item,
-                                            state = state,
+                                            showItemCheckBoxes = showItemCheckBoxes,
+                                            showFileExtensions = showFileExtensions,
+                                            isSmbPath = isSmbPath,
+                                            pasteCount = pasteCount,
+                                            currentPath = currentPath,
                                             isSelected = item.path in state.selectedPaths,
                                             isCutDimmed = item.path in cutPaths,
                                             actions = actions,
-                                            onRequestRename = { onRequestRename(item) },
-                                            onRequestDelete = { onRequestDelete(item) },
-                                            onRequestProperties = { onRequestProperties(item) }
+                                            onRequestRename = onRequestRename,
+                                            onRequestDelete = onRequestDelete,
+                                            onRequestProperties = onRequestProperties,
+                                            onShareItem = onShareItem
                                         )
                                     }
                                 }
-                                item(key = "__blank_tail__", span = { GridItemSpan(maxLineSpan) }) {
+                                item(
+                                    key = "__blank_tail__",
+                                    span = { GridItemSpan(maxLineSpan) },
+                                    contentType = "blank_tail"
+                                ) {
                                     Spacer(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -2250,25 +2309,39 @@ private fun FileViewportPane(
                                     if (state.groupBy != GroupByColumn.NONE) {
                                         item(
                                             key = "__group_header_$groupTitle",
-                                            span = { GridItemSpan(maxLineSpan) }
+                                            span = { GridItemSpan(maxLineSpan) },
+                                            contentType = "group_header"
                                         ) {
                                             GroupHeaderRow(title = groupTitle, count = groupItems.size)
                                         }
                                     }
-                                    items(groupItems, key = { it.path }) { item ->
+                                    items(
+                                        items = groupItems,
+                                        key = { it.path },
+                                        contentType = { "tile_card" }
+                                    ) { item ->
                                         FileTileCard(
                                             item = item,
-                                            state = state,
+                                            showItemCheckBoxes = showItemCheckBoxes,
+                                            showFileExtensions = showFileExtensions,
+                                            isSmbPath = isSmbPath,
+                                            pasteCount = pasteCount,
+                                            currentPath = currentPath,
                                             isSelected = item.path in state.selectedPaths,
                                             isCutDimmed = item.path in cutPaths,
                                             actions = actions,
-                                            onRequestRename = { onRequestRename(item) },
-                                            onRequestDelete = { onRequestDelete(item) },
-                                            onRequestProperties = { onRequestProperties(item) }
+                                            onRequestRename = onRequestRename,
+                                            onRequestDelete = onRequestDelete,
+                                            onRequestProperties = onRequestProperties,
+                                            onShareItem = onShareItem
                                         )
                                     }
                                 }
-                                item(key = "__blank_tail__", span = { GridItemSpan(maxLineSpan) }) {
+                                item(
+                                    key = "__blank_tail__",
+                                    span = { GridItemSpan(maxLineSpan) },
+                                    contentType = "blank_tail"
+                                ) {
                                     Spacer(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -2297,26 +2370,40 @@ private fun FileViewportPane(
                                     if (state.groupBy != GroupByColumn.NONE) {
                                         item(
                                             key = "__group_header_$groupTitle",
-                                            span = { GridItemSpan(maxLineSpan) }
+                                            span = { GridItemSpan(maxLineSpan) },
+                                            contentType = "group_header"
                                         ) {
                                             GroupHeaderRow(title = groupTitle, count = groupItems.size)
                                         }
                                     }
-                                    items(groupItems, key = { it.path }) { item ->
+                                    items(
+                                        items = groupItems,
+                                        key = { it.path },
+                                        contentType = { "grid_icon_card" }
+                                    ) { item ->
                                         FileGridIconCard(
                                             item = item,
                                             iconSize = iconSize,
-                                            state = state,
+                                            showItemCheckBoxes = showItemCheckBoxes,
+                                            showFileExtensions = showFileExtensions,
+                                            isSmbPath = isSmbPath,
+                                            pasteCount = pasteCount,
+                                            currentPath = currentPath,
                                             isSelected = item.path in state.selectedPaths,
                                             isCutDimmed = item.path in cutPaths,
                                             actions = actions,
-                                            onRequestRename = { onRequestRename(item) },
-                                            onRequestDelete = { onRequestDelete(item) },
-                                            onRequestProperties = { onRequestProperties(item) }
+                                            onRequestRename = onRequestRename,
+                                            onRequestDelete = onRequestDelete,
+                                            onRequestProperties = onRequestProperties,
+                                            onShareItem = onShareItem
                                         )
                                     }
                                 }
-                                item(key = "__blank_tail__", span = { GridItemSpan(maxLineSpan) }) {
+                                item(
+                                    key = "__blank_tail__",
+                                    span = { GridItemSpan(maxLineSpan) },
+                                    contentType = "blank_tail"
+                                ) {
                                     Spacer(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -2333,6 +2420,7 @@ private fun FileViewportPane(
                 expanded = blankContextMenuExpanded,
                 anchorOffset = blankMenuAnchor,
                 state = state,
+                hasItems = visibleItems.isNotEmpty(),
                 actions = actions,
                 onDismiss = { blankContextMenuExpanded = false },
                 onRequestNewFolder = onRequestNewFolder,
@@ -2429,6 +2517,7 @@ private fun BlankAreaContextMenu(
     expanded: Boolean,
     anchorOffset: IntOffset,
     state: ExplorerUiState,
+    hasItems: Boolean,
     actions: WinExplorerActions,
     onDismiss: () -> Unit,
     onRequestNewFolder: () -> Unit,
@@ -2437,6 +2526,7 @@ private fun BlankAreaContextMenu(
     onRequestShareCurrentDir: () -> Unit,
     onRequestMapNetworkDrive: () -> Unit
 ) {
+    if (!expanded) return
     val win11 = LocalWin11Colors.current
     var viewSubMenuExpanded by remember { mutableStateOf(false) }
     var showSubMenuExpanded by remember { mutableStateOf(false) }
@@ -2459,7 +2549,7 @@ private fun BlankAreaContextMenu(
             .size(1.dp)
     ) {
         DropdownMenu(
-            expanded = expanded,
+            expanded = true,
             onDismissRequest = closeAll,
             offset = DpOffset.Zero
         ) {
@@ -2467,8 +2557,8 @@ private fun BlankAreaContextMenu(
             Box {
                 DropdownMenuItem(
                     text = { Text("查看", fontSize = 13.sp) },
-                    leadingIcon = { Icon(Icons.Default.GridView, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    trailingIcon = { Icon(Icons.Default.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    leadingIcon = { Icon(AppIcons.GridView, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    trailingIcon = { Icon(AppIcons.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     onClick = {
                         sortSubMenuExpanded = false
                         groupSubMenuExpanded = false
@@ -2512,7 +2602,7 @@ private fun BlankAreaContextMenu(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 ActiveDotIcon(state.rightPaneMode == RightPaneMode.DETAILS)
-                                Icon(Icons.AutoMirrored.Filled.ViewSidebar, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(AppIcons.ViewSidebar, contentDescription = null, modifier = Modifier.size(18.dp))
                             }
                         },
                         onClick = {
@@ -2530,7 +2620,7 @@ private fun BlankAreaContextMenu(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 ActiveDotIcon(state.rightPaneMode == RightPaneMode.PREVIEW)
-                                Icon(Icons.Default.Preview, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(AppIcons.Preview, contentDescription = null, modifier = Modifier.size(18.dp))
                             }
                         },
                         onClick = {
@@ -2543,7 +2633,7 @@ private fun BlankAreaContextMenu(
                     Box {
                         DropdownMenuItem(
                             text = { Text("显示", fontSize = 13.sp) },
-                            trailingIcon = { Icon(Icons.Default.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            trailingIcon = { Icon(AppIcons.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp)) },
                             onClick = { showSubMenuExpanded = !showSubMenuExpanded }
                         )
                         DropdownMenu(
@@ -2554,7 +2644,7 @@ private fun BlankAreaContextMenu(
                             ShowSubMenuItem(
                                 label = "导航窗格",
                                 checked = state.isSidebarVisible,
-                                icon = Icons.AutoMirrored.Filled.ViewSidebar,
+                                icon = AppIcons.ViewSidebar,
                                 onClick = {
                                     actions.toggleSidebar()
                                     closeAll()
@@ -2563,7 +2653,7 @@ private fun BlankAreaContextMenu(
                             ShowSubMenuItem(
                                 label = "紧凑视图",
                                 checked = state.isCompactView,
-                                icon = Icons.Default.ViewCompact,
+                                icon = AppIcons.ViewCompact,
                                 onClick = {
                                     actions.toggleCompactView()
                                     closeAll()
@@ -2572,7 +2662,7 @@ private fun BlankAreaContextMenu(
                             ShowSubMenuItem(
                                 label = "项目复选框",
                                 checked = state.showItemCheckBoxes,
-                                icon = Icons.Default.CheckBox,
+                                icon = AppIcons.CheckBox,
                                 onClick = {
                                     actions.toggleItemCheckBoxes()
                                     closeAll()
@@ -2581,7 +2671,7 @@ private fun BlankAreaContextMenu(
                             ShowSubMenuItem(
                                 label = "文件扩展名",
                                 checked = state.showFileExtensions,
-                                icon = Icons.Default.Description,
+                                icon = AppIcons.Description,
                                 onClick = {
                                     actions.toggleFileExtensions()
                                     closeAll()
@@ -2590,7 +2680,7 @@ private fun BlankAreaContextMenu(
                             ShowSubMenuItem(
                                 label = "隐藏的项目",
                                 checked = state.showHiddenFiles,
-                                icon = Icons.Default.Visibility,
+                                icon = AppIcons.Visibility,
                                 onClick = {
                                     actions.toggleHiddenFiles()
                                     closeAll()
@@ -2606,8 +2696,8 @@ private fun BlankAreaContextMenu(
                 DropdownMenuItem(
                     text = { Text("排序方式", fontSize = 13.sp) },
                     enabled = !state.isThisPc,
-                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    trailingIcon = { Icon(Icons.Default.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    leadingIcon = { Icon(AppIcons.Sort, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    trailingIcon = { Icon(AppIcons.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     onClick = {
                         viewSubMenuExpanded = false
                         groupSubMenuExpanded = false
@@ -2655,8 +2745,8 @@ private fun BlankAreaContextMenu(
                 DropdownMenuItem(
                     text = { Text("分组依据", fontSize = 13.sp) },
                     enabled = !state.isThisPc,
-                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.ViewList, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    trailingIcon = { Icon(Icons.Default.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    leadingIcon = { Icon(AppIcons.ViewList, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    trailingIcon = { Icon(AppIcons.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     onClick = {
                         viewSubMenuExpanded = false
                         sortSubMenuExpanded = false
@@ -2701,7 +2791,7 @@ private fun BlankAreaContextMenu(
             DropdownMenuItem(
                 text = { Text(pasteText, fontSize = 13.sp) },
                 enabled = canPaste,
-                leadingIcon = { Icon(Icons.Default.ContentPaste, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                leadingIcon = { Icon(AppIcons.ContentPaste, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 trailingIcon = { Text("Ctrl+V", fontSize = 11.sp, color = win11.textSecondary) },
                 onClick = {
                     closeAll()
@@ -2717,7 +2807,7 @@ private fun BlankAreaContextMenu(
                     text = { Text("新建", fontSize = 13.sp) },
                     enabled = !state.isVirtualRoot,
                     leadingIcon = { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    trailingIcon = { Icon(Icons.Default.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    trailingIcon = { Icon(AppIcons.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     onClick = {
                         viewSubMenuExpanded = false
                         sortSubMenuExpanded = false
@@ -2807,8 +2897,8 @@ private fun BlankAreaContextMenu(
             if (!state.isVirtualRoot) {
                 DropdownMenuItem(
                     text = { Text("全选", fontSize = 13.sp) },
-                    enabled = state.visibleItems.isNotEmpty(),
-                    leadingIcon = { Icon(Icons.Default.SelectAll, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    enabled = hasItems,
+                    leadingIcon = { Icon(AppIcons.SelectAll, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     trailingIcon = { Text("Ctrl+A", fontSize = 11.sp, color = win11.textSecondary) },
                     onClick = {
                         closeAll()
@@ -2837,7 +2927,7 @@ private fun BlankAreaContextMenu(
                     )
                     DropdownMenuItem(
                         text = { Text("映射网络驱动器...", fontSize = 13.sp) },
-                        leadingIcon = { Icon(Icons.Default.AddLink, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        leadingIcon = { Icon(AppIcons.AddLink, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         onClick = {
                             closeAll()
                             onRequestMapNetworkDrive()
@@ -2862,7 +2952,7 @@ private fun BlankAreaContextMenu(
                     )
                     DropdownMenuItem(
                         text = { Text("映射网络驱动器...", fontSize = 13.sp) },
-                        leadingIcon = { Icon(Icons.Default.AddLink, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        leadingIcon = { Icon(AppIcons.AddLink, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         onClick = {
                             closeAll()
                             onRequestMapNetworkDrive()
@@ -2891,7 +2981,7 @@ private fun BlankAreaContextMenu(
                     }
                     DropdownMenuItem(
                         text = { Text("复制当前路径", fontSize = 13.sp) },
-                        leadingIcon = { Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        leadingIcon = { Icon(AppIcons.Link, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         onClick = {
                             closeAll()
                             actions.copyPathToClipboard(state.currentPath)
@@ -3011,7 +3101,7 @@ private fun SortableHeaderCell(
         if (isActive) {
             Spacer(Modifier.width(3.dp))
             Icon(
-                imageVector = if (sortOrder == SortOrder.ASCENDING) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
+                imageVector = if (sortOrder == SortOrder.ASCENDING) AppIcons.ArrowUpward else AppIcons.ArrowDownward,
                 contentDescription = null,
                 tint = win11.accent,
                 modifier = Modifier.size(12.dp)
@@ -3023,31 +3113,41 @@ private fun SortableHeaderCell(
 @Composable
 private fun FileDetailRow(
     item: FileItemParcel,
-    state: ExplorerUiState,
+    isCompactView: Boolean,
+    showItemCheckBoxes: Boolean,
+    showFileExtensions: Boolean,
+    isSmbPath: Boolean,
+    pasteCount: Int,
+    currentPath: String,
     isSelected: Boolean,
     isCutDimmed: Boolean,
     isCompact: Boolean,
     actions: WinExplorerActions,
-    onRequestRename: () -> Unit,
-    onRequestDelete: () -> Unit,
-    onRequestProperties: () -> Unit
+    onRequestRename: (FileItemParcel) -> Unit,
+    onRequestDelete: (FileItemParcel) -> Unit,
+    onRequestProperties: (FileItemParcel) -> Unit,
+    onShareItem: (FileItemParcel) -> Unit
 ) {
     val win11 = LocalWin11Colors.current
     val verticalPad = when {
-        state.isCompactView -> 3.dp
+        isCompactView -> 3.dp
         isCompact -> 8.dp
         else -> 6.dp
     }
 
     ItemShellWithContextMenu(
         item = item,
-        state = state,
+        showItemCheckBoxes = showItemCheckBoxes,
+        isSmbPath = isSmbPath,
+        pasteCount = pasteCount,
+        currentPath = currentPath,
         isSelected = isSelected,
         isCutDimmed = isCutDimmed,
         actions = actions,
         onRequestRename = onRequestRename,
         onRequestDelete = onRequestDelete,
-        onRequestProperties = onRequestProperties
+        onRequestProperties = onRequestProperties,
+        onShareItem = onShareItem
     ) { openContextMenu ->
         val secondaryTextColor = if (isSelected) win11.textPrimary else win11.textSecondary
         Row(
@@ -3056,7 +3156,7 @@ private fun FileDetailRow(
                 .padding(horizontal = 8.dp, vertical = verticalPad),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (state.showItemCheckBoxes) {
+            if (showItemCheckBoxes) {
                 Checkbox(
                     checked = isSelected,
                     onCheckedChange = { actions.onItemToggleCheck(item) },
@@ -3072,11 +3172,11 @@ private fun FileDetailRow(
             ) {
                 Win11FileIcon(
                     item = item,
-                    modifier = Modifier.size(if (state.isCompactView) 18.dp else 20.dp),
+                    modifier = Modifier.size(if (isCompactView) 18.dp else 20.dp),
                     alpha = if (item.isHidden) 0.7f else 1f
                 )
                 Text(
-                    text = item.displayName(state.showFileExtensions),
+                    text = item.displayName(showFileExtensions),
                     fontSize = 13.sp,
                     color = win11.textPrimary,
                     maxLines = 1,
@@ -3149,24 +3249,33 @@ private fun FileDetailRow(
 @Composable
 private fun FileCompactListTile(
     item: FileItemParcel,
-    state: ExplorerUiState,
+    showItemCheckBoxes: Boolean,
+    showFileExtensions: Boolean,
+    isSmbPath: Boolean,
+    pasteCount: Int,
+    currentPath: String,
     isSelected: Boolean,
     isCutDimmed: Boolean,
     actions: WinExplorerActions,
-    onRequestRename: () -> Unit,
-    onRequestDelete: () -> Unit,
-    onRequestProperties: () -> Unit
+    onRequestRename: (FileItemParcel) -> Unit,
+    onRequestDelete: (FileItemParcel) -> Unit,
+    onRequestProperties: (FileItemParcel) -> Unit,
+    onShareItem: (FileItemParcel) -> Unit
 ) {
     val win11 = LocalWin11Colors.current
     ItemShellWithContextMenu(
         item = item,
-        state = state,
+        showItemCheckBoxes = showItemCheckBoxes,
+        isSmbPath = isSmbPath,
+        pasteCount = pasteCount,
+        currentPath = currentPath,
         isSelected = isSelected,
         isCutDimmed = isCutDimmed,
         actions = actions,
         onRequestRename = onRequestRename,
         onRequestDelete = onRequestDelete,
-        onRequestProperties = onRequestProperties
+        onRequestProperties = onRequestProperties,
+        onShareItem = onShareItem
     ) {
         Row(
             modifier = Modifier
@@ -3175,7 +3284,7 @@ private fun FileCompactListTile(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (state.showItemCheckBoxes) {
+            if (showItemCheckBoxes) {
                 Checkbox(
                     checked = isSelected,
                     onCheckedChange = { actions.onItemToggleCheck(item) },
@@ -3188,7 +3297,7 @@ private fun FileCompactListTile(
                 alpha = if (item.isHidden) 0.7f else 1f
             )
             Text(
-                text = item.displayName(state.showFileExtensions),
+                text = item.displayName(showFileExtensions),
                 fontSize = 13.sp,
                 color = win11.textPrimary,
                 maxLines = 1,
@@ -3202,24 +3311,33 @@ private fun FileCompactListTile(
 @Composable
 private fun FileTileCard(
     item: FileItemParcel,
-    state: ExplorerUiState,
+    showItemCheckBoxes: Boolean,
+    showFileExtensions: Boolean,
+    isSmbPath: Boolean,
+    pasteCount: Int,
+    currentPath: String,
     isSelected: Boolean,
     isCutDimmed: Boolean,
     actions: WinExplorerActions,
-    onRequestRename: () -> Unit,
-    onRequestDelete: () -> Unit,
-    onRequestProperties: () -> Unit
+    onRequestRename: (FileItemParcel) -> Unit,
+    onRequestDelete: (FileItemParcel) -> Unit,
+    onRequestProperties: (FileItemParcel) -> Unit,
+    onShareItem: (FileItemParcel) -> Unit
 ) {
     val win11 = LocalWin11Colors.current
     ItemShellWithContextMenu(
         item = item,
-        state = state,
+        showItemCheckBoxes = showItemCheckBoxes,
+        isSmbPath = isSmbPath,
+        pasteCount = pasteCount,
+        currentPath = currentPath,
         isSelected = isSelected,
         isCutDimmed = isCutDimmed,
         actions = actions,
         onRequestRename = onRequestRename,
         onRequestDelete = onRequestDelete,
-        onRequestProperties = onRequestProperties
+        onRequestProperties = onRequestProperties,
+        onShareItem = onShareItem
     ) { openContextMenu ->
         Row(
             modifier = Modifier
@@ -3228,7 +3346,7 @@ private fun FileTileCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            if (state.showItemCheckBoxes) {
+            if (showItemCheckBoxes) {
                 Checkbox(
                     checked = isSelected,
                     onCheckedChange = { actions.onItemToggleCheck(item) },
@@ -3242,7 +3360,7 @@ private fun FileTileCard(
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = item.displayName(state.showFileExtensions),
+                    text = item.displayName(showFileExtensions),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
                     color = win11.textPrimary,
@@ -3273,24 +3391,33 @@ private fun FileTileCard(
 @Composable
 private fun FileContentRow(
     item: FileItemParcel,
-    state: ExplorerUiState,
+    showItemCheckBoxes: Boolean,
+    showFileExtensions: Boolean,
+    isSmbPath: Boolean,
+    pasteCount: Int,
+    currentPath: String,
     isSelected: Boolean,
     isCutDimmed: Boolean,
     actions: WinExplorerActions,
-    onRequestRename: () -> Unit,
-    onRequestDelete: () -> Unit,
-    onRequestProperties: () -> Unit
+    onRequestRename: (FileItemParcel) -> Unit,
+    onRequestDelete: (FileItemParcel) -> Unit,
+    onRequestProperties: (FileItemParcel) -> Unit,
+    onShareItem: (FileItemParcel) -> Unit
 ) {
     val win11 = LocalWin11Colors.current
     ItemShellWithContextMenu(
         item = item,
-        state = state,
+        showItemCheckBoxes = showItemCheckBoxes,
+        isSmbPath = isSmbPath,
+        pasteCount = pasteCount,
+        currentPath = currentPath,
         isSelected = isSelected,
         isCutDimmed = isCutDimmed,
         actions = actions,
         onRequestRename = onRequestRename,
         onRequestDelete = onRequestDelete,
-        onRequestProperties = onRequestProperties
+        onRequestProperties = onRequestProperties,
+        onShareItem = onShareItem
     ) { openContextMenu ->
         Row(
             modifier = Modifier
@@ -3299,7 +3426,7 @@ private fun FileContentRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (state.showItemCheckBoxes) {
+            if (showItemCheckBoxes) {
                 Checkbox(
                     checked = isSelected,
                     onCheckedChange = { actions.onItemToggleCheck(item) },
@@ -3313,7 +3440,7 @@ private fun FileContentRow(
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = item.displayName(state.showFileExtensions),
+                    text = item.displayName(showFileExtensions),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
                     color = win11.textPrimary,
@@ -3350,24 +3477,33 @@ private fun FileContentRow(
 private fun FileGridIconCard(
     item: FileItemParcel,
     iconSize: Dp,
-    state: ExplorerUiState,
+    showItemCheckBoxes: Boolean,
+    showFileExtensions: Boolean,
+    isSmbPath: Boolean,
+    pasteCount: Int,
+    currentPath: String,
     isSelected: Boolean,
     isCutDimmed: Boolean,
     actions: WinExplorerActions,
-    onRequestRename: () -> Unit,
-    onRequestDelete: () -> Unit,
-    onRequestProperties: () -> Unit
+    onRequestRename: (FileItemParcel) -> Unit,
+    onRequestDelete: (FileItemParcel) -> Unit,
+    onRequestProperties: (FileItemParcel) -> Unit,
+    onShareItem: (FileItemParcel) -> Unit
 ) {
     val win11 = LocalWin11Colors.current
     ItemShellWithContextMenu(
         item = item,
-        state = state,
+        showItemCheckBoxes = showItemCheckBoxes,
+        isSmbPath = isSmbPath,
+        pasteCount = pasteCount,
+        currentPath = currentPath,
         isSelected = isSelected,
         isCutDimmed = isCutDimmed,
         actions = actions,
         onRequestRename = onRequestRename,
         onRequestDelete = onRequestDelete,
-        onRequestProperties = onRequestProperties
+        onRequestProperties = onRequestProperties,
+        onShareItem = onShareItem
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
             Column(
@@ -3383,7 +3519,7 @@ private fun FileGridIconCard(
                     alpha = if (item.isHidden) 0.7f else 1f
                 )
                 Text(
-                    text = item.displayName(state.showFileExtensions),
+                    text = item.displayName(showFileExtensions),
                     fontSize = 12.sp,
                     color = win11.textPrimary,
                     textAlign = TextAlign.Center,
@@ -3391,7 +3527,7 @@ private fun FileGridIconCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            if (state.showItemCheckBoxes) {
+            if (showItemCheckBoxes) {
                 Checkbox(
                     checked = isSelected,
                     onCheckedChange = { actions.onItemToggleCheck(item) },
@@ -3409,13 +3545,17 @@ private fun FileGridIconCard(
 @Composable
 private fun ItemShellWithContextMenu(
     item: FileItemParcel,
-    state: ExplorerUiState,
+    showItemCheckBoxes: Boolean,
+    isSmbPath: Boolean,
+    pasteCount: Int,
+    currentPath: String,
     isSelected: Boolean,
     isCutDimmed: Boolean,
     actions: WinExplorerActions,
-    onRequestRename: () -> Unit,
-    onRequestDelete: () -> Unit,
-    onRequestProperties: () -> Unit,
+    onRequestRename: (FileItemParcel) -> Unit,
+    onRequestDelete: (FileItemParcel) -> Unit,
+    onRequestProperties: (FileItemParcel) -> Unit,
+    onShareItem: (FileItemParcel) -> Unit,
     content: @Composable (openContextMenu: () -> Unit) -> Unit
 ) {
     val win11 = LocalWin11Colors.current
@@ -3425,6 +3565,8 @@ private fun ItemShellWithContextMenu(
 
     var lastCtrlPressed by remember { mutableStateOf(false) }
     var lastShiftPressed by remember { mutableStateOf(false) }
+    val currentIsSelected by rememberUpdatedState(isSelected)
+    val currentShowCheckBoxes by rememberUpdatedState(showItemCheckBoxes)
 
     val rowBg = when {
         isSelected -> win11.selectionFill
@@ -3459,7 +3601,7 @@ private fun ItemShellWithContextMenu(
                                 lastShiftPressed = event.keyboardModifiers.isShiftPressed
                                 if (event.buttons.isSecondaryPressed) {
                                     event.changes.forEach { it.consume() }
-                                    if (!isSelected) {
+                                    if (!currentIsSelected) {
                                         actions.onItemClick(item, ctrlPressed = false, shiftPressed = false)
                                     }
                                     contextMenuExpanded = true
@@ -3474,13 +3616,13 @@ private fun ItemShellWithContextMenu(
                     onClick = {
                         actions.onItemClick(
                             item,
-                            lastCtrlPressed || state.showItemCheckBoxes,
+                            lastCtrlPressed || currentShowCheckBoxes,
                             lastShiftPressed
                         )
                     },
                     onDoubleClick = { actions.onItemOpen(item) },
                     onLongClick = {
-                        if (!isSelected) {
+                        if (!currentIsSelected) {
                             actions.onItemClick(item, ctrlPressed = false, shiftPressed = false)
                         }
                         contextMenuExpanded = true
@@ -3489,129 +3631,125 @@ private fun ItemShellWithContextMenu(
                 .alpha(if (isCutDimmed) 0.55f else 1f)
         ) {
             content {
-                if (!isSelected) {
+                if (!currentIsSelected) {
                     actions.onItemClick(item, ctrlPressed = false, shiftPressed = false)
                 }
                 contextMenuExpanded = true
             }
         }
 
-        // 桌面级右键 & 长按上下文菜单（含打开、打开方式、默认打开方式选择、剪切/复制/粘贴、复制路径、重命名、删除、属性）
-        DropdownMenu(
-            expanded = contextMenuExpanded,
-            onDismissRequest = { contextMenuExpanded = false }
-        ) {
-            DropdownMenuItem(
-                text = { Text(if (item.isDirectory) "打开" else "打开（使用默认方式）", fontWeight = FontWeight.Medium) },
-                leadingIcon = {
-                    Image(
-                        painter = painterResource(resolveWin11FileIconRes(item)),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                },
-                onClick = {
-                    contextMenuExpanded = false
-                    actions.onItemOpen(item)
-                }
-            )
-            if (!item.isDirectory) {
+        if (contextMenuExpanded) {
+            // 桌面级右键 & 长按上下文菜单（含打开、打开方式、默认打开方式选择、剪切/复制/粘贴、复制路径、重命名、删除、属性）
+            DropdownMenu(
+                expanded = true,
+                onDismissRequest = { contextMenuExpanded = false }
+            ) {
                 DropdownMenuItem(
-                    text = { Text("打开方式...") },
-                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null) },
+                    text = { Text(if (item.isDirectory) "打开" else "打开（使用默认方式）", fontWeight = FontWeight.Medium) },
+                    leadingIcon = {
+                        Image(
+                            painter = painterResource(resolveWin11FileIconRes(item)),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
                     onClick = {
                         contextMenuExpanded = false
-                        actions.onOpenWith(item)
+                        actions.onItemOpen(item)
                     }
                 )
-                DropdownMenuItem(
-                    text = { Text("选择默认打开方式") },
-                    leadingIcon = { Icon(Icons.Default.AppSettingsAlt, contentDescription = null) },
-                    onClick = {
-                        contextMenuExpanded = false
-                        actions.onSelectDefaultApp(item)
-                    }
-                )
-            }
-            if (!state.isSmbPath) {
-                val requestShare = LocalRequestShare.current
-                DropdownMenuItem(
-                    text = { Text("共享...") },
-                    leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
-                    onClick = {
-                        contextMenuExpanded = false
-                        val targets = if (state.selectedItems.any { it.path == item.path }) {
-                            state.selectedItems
-                        } else {
-                            listOf(item)
+                if (!item.isDirectory) {
+                    DropdownMenuItem(
+                        text = { Text("打开方式...") },
+                        leadingIcon = { Icon(AppIcons.OpenInNew, contentDescription = null) },
+                        onClick = {
+                            contextMenuExpanded = false
+                            actions.onOpenWith(item)
                         }
-                        requestShare(state.currentPath, targets)
-                    }
-                )
-            }
-            HorizontalDivider()
-            DropdownMenuItem(
-                text = { Text("剪切 (Ctrl+X)") },
-                leadingIcon = { Icon(Icons.Default.ContentCut, contentDescription = null) },
-                onClick = {
-                    contextMenuExpanded = false
-                    actions.cutSelected()
+                    )
+                    DropdownMenuItem(
+                        text = { Text("选择默认打开方式") },
+                        leadingIcon = { Icon(AppIcons.AppSettingsAlt, contentDescription = null) },
+                        onClick = {
+                            contextMenuExpanded = false
+                            actions.onSelectDefaultApp(item)
+                        }
+                    )
                 }
-            )
-            DropdownMenuItem(
-                text = { Text("复制 (Ctrl+C)") },
-                leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
-                onClick = {
-                    contextMenuExpanded = false
-                    actions.copySelected()
+                if (!isSmbPath) {
+                    DropdownMenuItem(
+                        text = { Text("共享...") },
+                        leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
+                        onClick = {
+                            contextMenuExpanded = false
+                            onShareItem(item)
+                        }
+                    )
                 }
-            )
-            if (!state.clipboard.isEmpty) {
-                val pasteLabel = if (item.isDirectory) "粘贴到此文件夹" else "粘贴到当前目录"
-                val pasteTarget = if (item.isDirectory) item.path else state.currentPath
+                HorizontalDivider()
                 DropdownMenuItem(
-                    text = { Text("$pasteLabel (${state.clipboard.items.size} 项)") },
-                    leadingIcon = { Icon(Icons.Default.ContentPaste, contentDescription = null) },
+                    text = { Text("剪切 (Ctrl+X)") },
+                    leadingIcon = { Icon(AppIcons.ContentCut, contentDescription = null) },
                     onClick = {
                         contextMenuExpanded = false
-                        actions.pasteIntoDirectory(pasteTarget)
+                        actions.cutSelected()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("复制 (Ctrl+C)") },
+                    leadingIcon = { Icon(AppIcons.ContentCopy, contentDescription = null) },
+                    onClick = {
+                        contextMenuExpanded = false
+                        actions.copySelected()
+                    }
+                )
+                if (pasteCount > 0) {
+                    val pasteLabel = if (item.isDirectory) "粘贴到此文件夹" else "粘贴到当前目录"
+                    val pasteTarget = if (item.isDirectory) item.path else currentPath
+                    DropdownMenuItem(
+                        text = { Text("$pasteLabel ($pasteCount 项)") },
+                        leadingIcon = { Icon(AppIcons.ContentPaste, contentDescription = null) },
+                        onClick = {
+                            contextMenuExpanded = false
+                            actions.pasteIntoDirectory(pasteTarget)
+                        }
+                    )
+                }
+                HorizontalDivider()
+                DropdownMenuItem(
+                    text = { Text("重命名 (F2)") },
+                    leadingIcon = { Icon(AppIcons.DriveFileRenameOutline, contentDescription = null) },
+                    onClick = {
+                        contextMenuExpanded = false
+                        onRequestRename(item)
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("删除 (Delete)", color = Win11DangerRed) },
+                    leadingIcon = { Icon(AppIcons.DeleteOutline, contentDescription = null, tint = Win11DangerRed) },
+                    onClick = {
+                        contextMenuExpanded = false
+                        onRequestDelete(item)
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("复制路径") },
+                    leadingIcon = { Icon(AppIcons.Link, contentDescription = null) },
+                    onClick = {
+                        contextMenuExpanded = false
+                        actions.copyPathToClipboard(item.path)
+                    }
+                )
+                HorizontalDivider()
+                DropdownMenuItem(
+                    text = { Text("属性") },
+                    leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) },
+                    onClick = {
+                        contextMenuExpanded = false
+                        onRequestProperties(item)
                     }
                 )
             }
-            HorizontalDivider()
-            DropdownMenuItem(
-                text = { Text("重命名 (F2)") },
-                leadingIcon = { Icon(Icons.Default.DriveFileRenameOutline, contentDescription = null) },
-                onClick = {
-                    contextMenuExpanded = false
-                    onRequestRename()
-                }
-            )
-            DropdownMenuItem(
-                text = { Text("删除 (Delete)", color = Win11DangerRed) },
-                leadingIcon = { Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = Win11DangerRed) },
-                onClick = {
-                    contextMenuExpanded = false
-                    onRequestDelete()
-                }
-            )
-            DropdownMenuItem(
-                text = { Text("复制路径") },
-                leadingIcon = { Icon(Icons.Default.Link, contentDescription = null) },
-                onClick = {
-                    contextMenuExpanded = false
-                    actions.copyPathToClipboard(item.path)
-                }
-            )
-            HorizontalDivider()
-            DropdownMenuItem(
-                text = { Text("属性") },
-                leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) },
-                onClick = {
-                    contextMenuExpanded = false
-                    onRequestProperties()
-                }
-            )
         }
     }
 }

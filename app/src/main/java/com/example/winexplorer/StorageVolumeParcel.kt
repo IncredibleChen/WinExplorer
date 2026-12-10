@@ -2,10 +2,12 @@ package com.example.winexplorer
 
 import android.os.Parcel
 import android.os.Parcelable
+import androidx.compose.runtime.Immutable
 
 /**
  * 跨进程存储卷信息模型（内部存储、TF/SD 卡、USB OTG 设备）
  */
+@Immutable
 data class StorageVolumeParcel(
     val id: String,
     val label: String,

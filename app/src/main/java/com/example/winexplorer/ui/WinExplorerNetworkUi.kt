@@ -24,18 +24,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddLink
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.StopCircle
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -161,7 +153,7 @@ fun NetworkPane(
                     onClick = { onOpenMapNetworkDrive(null) },
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
-                    Icon(Icons.Default.AddLink, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(AppIcons.AddLink, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("映射网络驱动器", fontSize = 12.sp)
                 }
@@ -178,7 +170,11 @@ fun NetworkPane(
             modifier = Modifier.fillMaxSize()
         ) {
             // 1. 本机共享状态横幅卡片
-            item(key = "__local_share_card__", span = { GridItemSpan(maxLineSpan) }) {
+            item(
+                key = "__local_share_card__",
+                span = { GridItemSpan(maxLineSpan) },
+                contentType = "local_share_card"
+            ) {
                 LocalShareStatusCard(
                     status = lanShareStatus,
                     onOpenShareDialog = onOpenLanShareDialog,
@@ -188,7 +184,11 @@ fun NetworkPane(
             }
 
             // 2. 已映射的网络驱动器 / 网络位置
-            item(key = "__header_mapped__", span = { GridItemSpan(maxLineSpan) }) {
+            item(
+                key = "__header_mapped__",
+                span = { GridItemSpan(maxLineSpan) },
+                contentType = "section_header"
+            ) {
                 Text(
                     text = "网络位置 / 已映射驱动器 (${smbConnections.size})",
                     fontSize = 13.sp,
@@ -199,7 +199,11 @@ fun NetworkPane(
             }
 
             if (smbConnections.isEmpty()) {
-                item(key = "__empty_mapped__", span = { GridItemSpan(maxLineSpan) }) {
+                item(
+                    key = "__empty_mapped__",
+                    span = { GridItemSpan(maxLineSpan) },
+                    contentType = "empty_hint"
+                ) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = win11.contentSurfaceAlt,
@@ -225,7 +229,11 @@ fun NetworkPane(
                     }
                 }
             } else {
-                items(smbConnections, key = { "smb_${it.id}" }) { conn ->
+                items(
+                    items = smbConnections,
+                    key = { "smb_${it.id}" },
+                    contentType = { "smb_drive_tile" }
+                ) { conn ->
                     SmbDriveTileCard(
                         connection = conn,
                         onOpen = { onOpenSmbConnection(conn) },
@@ -236,7 +244,11 @@ fun NetworkPane(
             }
 
             // 3. 局域网发现的计算机
-            item(key = "__header_hosts__", span = { GridItemSpan(maxLineSpan) }) {
+            item(
+                key = "__header_hosts__",
+                span = { GridItemSpan(maxLineSpan) },
+                contentType = "section_header"
+            ) {
                 Text(
                     text = "局域网计算机与共享 (${discoveredHosts.size})",
                     fontSize = 13.sp,
@@ -247,7 +259,11 @@ fun NetworkPane(
             }
 
             if (discoveredHosts.isEmpty()) {
-                item(key = "__empty_hosts__", span = { GridItemSpan(maxLineSpan) }) {
+                item(
+                    key = "__empty_hosts__",
+                    span = { GridItemSpan(maxLineSpan) },
+                    contentType = "empty_hint"
+                ) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = win11.contentSurfaceAlt,
@@ -267,7 +283,11 @@ fun NetworkPane(
                     }
                 }
             } else {
-                items(discoveredHosts, key = { "host_${it.ip}" }) { host ->
+                items(
+                    items = discoveredHosts,
+                    key = { "host_${it.ip}" },
+                    contentType = { "discovered_host" }
+                ) { host ->
                     DiscoveredHostCard(
                         host = host,
                         onConnectSmb = { onOpenMapNetworkDrive(host.ip) },
@@ -276,7 +296,11 @@ fun NetworkPane(
                 }
             }
 
-            item(key = "__network_blank_tail__", span = { GridItemSpan(maxLineSpan) }) {
+            item(
+                key = "__network_blank_tail__",
+                span = { GridItemSpan(maxLineSpan) },
+                contentType = "blank_tail"
+            ) {
                 Spacer(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -362,7 +386,7 @@ private fun LocalShareStatusCard(
                             colors = ButtonDefaults.buttonColors(containerColor = Win11DangerRed),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                         ) {
-                            Icon(Icons.Default.StopCircle, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Icon(AppIcons.StopCircle, contentDescription = null, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("停止共享", fontSize = 12.sp)
                         }
@@ -397,7 +421,7 @@ private fun LocalShareStatusCard(
                         onClick = { onCopyUrl(primaryUrl) },
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                     ) {
-                        Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Icon(AppIcons.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("复制地址", fontSize = 12.sp)
                     }
@@ -464,7 +488,7 @@ fun SmbDriveTileCard(
                 Icon(Icons.Default.Edit, contentDescription = "编辑", modifier = Modifier.size(16.dp), tint = win11.textSecondary)
             }
             IconButton(onClick = onDisconnect, modifier = Modifier.size(28.dp)) {
-                Icon(Icons.Default.LinkOff, contentDescription = "断开映射", modifier = Modifier.size(16.dp), tint = Win11DangerRed)
+                Icon(AppIcons.LinkOff, contentDescription = "断开映射", modifier = Modifier.size(16.dp), tint = Win11DangerRed)
             }
         }
     }
@@ -698,7 +722,7 @@ fun MapNetworkDriveDialog(
                         trailingIcon = {
                             IconButton(onClick = { passwordVisible = !passwordVisible }) {
                                 Icon(
-                                    imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                    imageVector = if (passwordVisible) AppIcons.VisibilityOff else AppIcons.Visibility,
                                     contentDescription = null
                                 )
                             }
@@ -729,7 +753,7 @@ fun MapNetworkDriveDialog(
                             .padding(8.dp)
                     ) {
                         Icon(
-                            imageVector = if (feedback.first) Icons.Default.CheckCircle else Icons.Default.ErrorOutline,
+                            imageVector = if (feedback.first) Icons.Default.CheckCircle else AppIcons.ErrorOutline,
                             contentDescription = null,
                             tint = if (feedback.first) Win11SuccessGreen else Win11DangerRed,
                             modifier = Modifier.size(16.dp)
@@ -900,7 +924,7 @@ fun FileSharingDialog(
                                         modifier = Modifier.weight(1f)
                                     )
                                     IconButton(onClick = { onCopyText(url) }, modifier = Modifier.size(28.dp)) {
-                                        Icon(Icons.Default.ContentCopy, contentDescription = "复制", modifier = Modifier.size(16.dp))
+                                        Icon(AppIcons.ContentCopy, contentDescription = "复制", modifier = Modifier.size(16.dp))
                                     }
                                 }
                             }
