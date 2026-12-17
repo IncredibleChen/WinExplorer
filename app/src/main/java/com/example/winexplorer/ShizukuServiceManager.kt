@@ -213,6 +213,29 @@ class ShizukuServiceManager(
         }
     }
 
+    /**
+     * 通过 Shizuku 特权服务卸载（弹出）外置存储卷（U 盘 / SD 卡）。
+     * 实际执行由特权进程调用系统 `sm unmount <volumeId>` 完成。
+     */
+    suspend fun unmountStorageVolume(volumeId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        val service = activeService()
+            ?: return@withContext Result.failure(IllegalStateException("弹出外置存储需要先连接 Shizuku 服务"))
+        try {
+            if (service.unmountStorageVolume(volumeId)) {
+                Result.success(Unit)
+            } else {
+                val err = try {
+                    service.lastError
+                } catch (_: Exception) {
+                    null
+                }
+                Result.failure(IllegalStateException(err?.takeIf { it.isNotBlank() } ?: "弹出外置存储失败"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun canAccessVolume(volume: StorageVolumeParcel): Boolean = withContext(Dispatchers.IO) {
         if (safManager.hasGrantForVolume(volume.id) || safManager.hasGrantForPath(volume.path)) {
             return@withContext true

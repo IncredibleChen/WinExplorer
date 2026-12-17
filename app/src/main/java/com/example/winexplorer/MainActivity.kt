@@ -18,6 +18,7 @@ import android.os.Environment
 import android.os.storage.StorageManager
 import android.os.storage.StorageVolume
 import android.provider.Settings
+import android.view.KeyEvent
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -32,17 +33,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isAltPressed
-import androidx.compose.ui.input.key.isCtrlPressed
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
@@ -66,11 +61,35 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.util.UUID
 
+private val CONTENT_SEARCH_EXTENSIONS = setOf(
+    "txt", "md", "log", "json", "xml", "csv", "ini", "cfg", "conf", "yaml", "yml",
+    "kt", "java", "js", "ts", "html", "htm", "css", "py", "sh", "bat", "properties", "gradle"
+)
+private const val CONTENT_SEARCH_MAX_BYTES = 2L * 1024 * 1024
+
+/** 新窗口启动时携带的目标文件夹路径（由「在不同窗口中打开不同的文件夹」触发） */
+private const val EXTRA_START_PATH = "com.example.winexplorer.extra.START_PATH"
+
+/** 标签页标题：与 Windows 资源管理器一致，取当前文件夹名或特殊位置名称。 */
+private fun tabTitleForPath(path: String): String = when {
+    path == ExplorerUiState.THIS_PC_PATH -> "此电脑"
+    path == ExplorerUiState.NETWORK_PATH -> "网络"
+    path.startsWith(ExplorerUiState.SMB_PREFIX) ->
+        path.trimEnd('/').substringAfterLast('/').ifBlank { "网络位置" }
+    path == "/" -> "根目录"
+    path == ExplorerUiState.DEFAULT_ROOT_PATH -> "内部存储"
+    else -> path.trimEnd('/').substringAfterLast('/').ifBlank { path }
+}
+
 class MainActivity : ComponentActivity() {
 
     private lateinit var shizukuManager: ShizukuServiceManager
     private lateinit var defaultAppManager: DefaultAppManager
     private lateinit var smbManager: SmbClientManager
+    private lateinit var fontSettingsManager: FontSettingsManager
+    private lateinit var folderOptionsManager: FolderOptionsManager
+    private var appFontFamily by mutableStateOf<FontFamily?>(null)
+    private var contentSearchJob: Job? = null
 
     private var networkScanJob: Job? = null
     private var volumeRescanJob: Job? = null
@@ -78,9 +97,40 @@ class MainActivity : ComponentActivity() {
     private var knownExternalVolumeIds: Set<String>? = null
     private val safPromptedVolumeIds = mutableSetOf<String>()
 
-    private var uiState by mutableStateOf(
+    private lateinit var actions: WinExplorerActions
+
+    /** 主窗口内是否有 Compose 文本输入框正在编辑（地址栏/搜索框），用于避免快捷键抢占文字编辑按键 */
+    private var mainTextInputFocused by mutableStateOf(false)
+    /** 由硬件快捷键触发的界面请求计数（Compose 侧监听计数变化后打开对应弹窗） */
+    private var deleteKeyTick by mutableStateOf(0)
+    private var renameKeyTick by mutableStateOf(0)
+    private var newFolderKeyTick by mutableStateOf(0)
+    private var propertiesKeyTick by mutableStateOf(0)
+
+    private data class ExplorerTab(val id: String, val state: ExplorerUiState)
+
+    private var tabs by mutableStateOf<List<ExplorerTab>>(emptyList())
+    private var activeTabId by mutableStateOf("")
+    private var tabIdCounter = 1
+    private var uiStateBacking by mutableStateOf(
         ExplorerUiState(currentPath = ExplorerUiState.THIS_PC_PATH)
     )
+
+    /** 当前激活标签页的状态；写入时同步回该标签页的快照，切换标签页时恢复 */
+    private var uiState: ExplorerUiState
+        get() = uiStateBacking
+        set(value) {
+            uiStateBacking = value
+            val id = activeTabId
+            if (id.isNotEmpty()) {
+                val idx = tabs.indexOfFirst { it.id == id }
+                if (idx >= 0) {
+                    val updated = tabs.toMutableList()
+                    updated[idx] = updated[idx].copy(state = value)
+                    tabs = updated
+                }
+            }
+        }
     private var openWithState by mutableStateOf<OpenWithDialogState?>(null)
     private var officeCreatedDialogState by mutableStateOf<OfficeCreatedDialogState?>(null)
     private var pendingPreviewUri by mutableStateOf<Uri?>(null)
@@ -214,9 +264,46 @@ class MainActivity : ComponentActivity() {
         shizukuManager = app.shizukuManager
         defaultAppManager = DefaultAppManager(applicationContext)
         smbManager = app.smbManager
+        fontSettingsManager = FontSettingsManager(applicationContext)
+        appFontFamily = runCatching {
+            fontSettingsManager.resolveFontFamily(fontSettingsManager.loadState())
+        }.getOrNull()
+
+        folderOptionsManager = FolderOptionsManager(applicationContext)
+        val folderOptions = folderOptionsManager.load()
+        val viewDefaults = folderOptionsManager.loadViewDefaults()
+        val restoredPath = if (folderOptions.restoreLastFolder) {
+            folderOptionsManager.lastPath()?.takeIf { it.isNotBlank() }
+        } else {
+            null
+        }
+        val requestedStartPath = intent?.getStringExtra(EXTRA_START_PATH)
+            ?.takeIf { it.isNotBlank() }
+        val startPath = requestedStartPath ?: restoredPath ?: when (folderOptions.startLocation) {
+            StartLocation.QUICK_ACCESS -> ExplorerUiState.DEFAULT_ROOT_PATH
+            StartLocation.THIS_PC -> ExplorerUiState.THIS_PC_PATH
+        }
+        uiState = uiState.copy(
+            currentPath = startPath,
+            folderOptions = folderOptions,
+            isCompactView = folderOptions.compactView,
+            showItemCheckBoxes = folderOptions.showItemCheckBoxes,
+            showFileExtensions = !folderOptions.hideFileExtensions,
+            showHiddenFiles = folderOptions.showHiddenFiles,
+            recentFolders = folderOptionsManager.recentFolders(),
+            viewMode = viewDefaults?.viewMode ?: ViewMode.DETAILS,
+            sortColumn = viewDefaults?.sortColumn ?: SortColumn.NAME,
+            sortOrder = viewDefaults?.sortOrder ?: SortOrder.ASCENDING,
+            groupBy = viewDefaults?.groupBy ?: GroupByColumn.NONE
+        )
 
         app.retainShizukuClient()
         retainedAppShizuku = true
+
+        // 初始化首个标签页
+        activeTabId = "tab-1"
+        tabIdCounter = 1
+        tabs = listOf(ExplorerTab("tab-1", uiState))
 
         uiState = uiState.copy(
             smbConnections = smbManager.getConnections(),
@@ -225,7 +312,7 @@ class MainActivity : ComponentActivity() {
         )
         registerStorageHotPlugListeners()
 
-        val actions = createExplorerActions()
+        actions = createExplorerActions()
 
         setContent {
             val connectionState by shizukuManager.connectionState.collectAsState()
@@ -263,6 +350,9 @@ class MainActivity : ComponentActivity() {
 
             LaunchedEffect(Unit) {
                 loadVolumes()
+                if (!uiState.isVirtualRoot) {
+                    loadDirectory(uiState.currentPath, allowAutoSafPrompt = false)
+                }
                 focusRequester.requestFocus()
             }
 
@@ -284,20 +374,34 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            WinExplorerTheme {
+            WinExplorerTheme(fontFamily = appFontFamily) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .focusable()
-                        .onKeyEvent { event ->
-                            if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
-                            handleDesktopShortcut(event.key, event.isCtrlPressed, event.isAltPressed, actions)
-                        }
                 ) {
                     WinExplorerScreen(
                         state = uiState,
                         actions = actions,
-                        focusRequester = focusRequester
+                        focusRequester = focusRequester,
+                        tabs = tabs.map { tab ->
+                            ExplorerTabUi(
+                                id = tab.id,
+                                title = tabTitleForPath(tab.state.currentPath),
+                                path = tab.state.currentPath
+                            )
+                        },
+                        activeTabId = activeTabId,
+                        onFontSettingsApplied = {
+                            appFontFamily = runCatching {
+                                fontSettingsManager.resolveFontFamily(fontSettingsManager.loadState())
+                            }.getOrNull()
+                        },
+                        onTextInputFocusChanged = { mainTextInputFocused = it },
+                        deleteKeyRequestTick = deleteKeyTick,
+                        renameKeyRequestTick = renameKeyTick,
+                        newFolderKeyRequestTick = newFolderKeyTick,
+                        propertiesKeyRequestTick = propertiesKeyTick
                     )
 
                     val picker = openWithState
@@ -507,51 +611,170 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun handleDesktopShortcut(
-        key: Key,
-        isCtrl: Boolean,
-        isAlt: Boolean,
-        actions: WinExplorerActions
-    ): Boolean {
+    /**
+     * 硬件键盘快捷键统一入口：
+     * 在 Activity 层拦截，避免 Compose 焦点变化导致快捷键失效；文本输入框聚焦时把编辑类按键让给输入框。
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && ::actions.isInitialized) {
+            if (handleHardwareKey(event)) return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    /** 文本输入框聚焦时，这些按键应交给输入框自己处理（输入、删除、光标移动、文本剪贴板） */
+    private fun isTextEditingKey(event: KeyEvent): Boolean {
+        val code = event.keyCode
+        if (event.isCtrlPressed) {
+            when (code) {
+                KeyEvent.KEYCODE_A,
+                KeyEvent.KEYCODE_C,
+                KeyEvent.KEYCODE_X,
+                KeyEvent.KEYCODE_V,
+                KeyEvent.KEYCODE_D -> return true
+            }
+        }
+        return when (code) {
+            KeyEvent.KEYCODE_DEL,
+            KeyEvent.KEYCODE_FORWARD_DEL,
+            KeyEvent.KEYCODE_ENTER,
+            KeyEvent.KEYCODE_NUMPAD_ENTER,
+            KeyEvent.KEYCODE_ESCAPE,
+            KeyEvent.KEYCODE_DPAD_LEFT,
+            KeyEvent.KEYCODE_DPAD_RIGHT,
+            KeyEvent.KEYCODE_DPAD_UP,
+            KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_MOVE_HOME,
+            KeyEvent.KEYCODE_MOVE_END -> true
+            else -> false
+        }
+    }
+
+    private fun handleHardwareKey(event: KeyEvent): Boolean {
+        if (event.repeatCount > 0) return false
+        if (mainTextInputFocused && isTextEditingKey(event)) return false
+
+        val code = event.keyCode
+        val ctrl = event.isCtrlPressed
+        val alt = event.isAltPressed
+        val shift = event.isShiftPressed
+
         return when {
-            isCtrl && key == Key.A -> {
+            ctrl && code == KeyEvent.KEYCODE_A -> {
                 actions.selectAll()
                 true
             }
-            isCtrl && key == Key.C -> {
+            ctrl && code == KeyEvent.KEYCODE_C -> {
                 actions.copySelected()
                 true
             }
-            isCtrl && key == Key.X -> {
+            ctrl && code == KeyEvent.KEYCODE_X -> {
                 actions.cutSelected()
                 true
             }
-            isCtrl && key == Key.V -> {
+            ctrl && code == KeyEvent.KEYCODE_V -> {
                 if (!uiState.isVirtualRoot) actions.pasteIntoDirectory(uiState.currentPath)
                 true
             }
-            isAlt && key == Key.DirectionLeft -> {
+            ctrl && shift && code == KeyEvent.KEYCODE_N -> {
+                requestNewFolderDialog()
+                true
+            }
+            ctrl && code == KeyEvent.KEYCODE_N -> {
+                // 打开独立窗口（多窗口 / 桌面模式下变成两个窗口），当前标签页保持不变
+                openFolderInNewWindow(uiState.currentPath)
+                showToast("已在新窗口中打开：${tabTitleForPath(uiState.currentPath)}")
+                true
+            }
+            ctrl && code == KeyEvent.KEYCODE_T -> {
+                actions.newTab()
+                true
+            }
+            ctrl && code == KeyEvent.KEYCODE_W -> {
+                actions.closeTab(activeTabId)
+                true
+            }
+            ctrl && code == KeyEvent.KEYCODE_TAB -> {
+                actions.nextTab()
+                true
+            }
+            ctrl && code == KeyEvent.KEYCODE_D -> {
+                requestDeleteConfirmation()
+                true
+            }
+            alt && code == KeyEvent.KEYCODE_DPAD_LEFT -> {
                 actions.navigateBack()
                 true
             }
-            isAlt && key == Key.DirectionRight -> {
+            alt && code == KeyEvent.KEYCODE_DPAD_RIGHT -> {
                 actions.navigateForward()
                 true
             }
-            key == Key.Backspace -> {
+            alt && code == KeyEvent.KEYCODE_DPAD_UP -> {
                 actions.navigateUp()
                 true
             }
-            key == Key.F5 -> {
+            alt && (code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER) -> {
+                requestPropertiesDialog()
+                true
+            }
+            code == KeyEvent.KEYCODE_F2 -> {
+                requestRenameDialog()
+                true
+            }
+            code == KeyEvent.KEYCODE_F5 -> {
                 actions.refresh()
                 true
             }
-            key == Key.Escape -> {
-                actions.clearSelection()
+            code == KeyEvent.KEYCODE_DEL -> {
+                // 部分键盘的 Del 键实际发送 KEYCODE_DEL（扫描码 111 = Linux KEY_DELETE），按删除处理；
+                // 普通 Backspace（扫描码 14）保持“返回上一级”
+                if (event.scanCode == 111) {
+                    requestDeleteConfirmation()
+                } else {
+                    actions.navigateUp()
+                }
+                true
+            }
+            code == KeyEvent.KEYCODE_FORWARD_DEL -> {
+                requestDeleteConfirmation()
+                true
+            }
+            code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                val item = uiState.selectedItems.singleOrNull() ?: return false
+                actions.onItemOpen(item)
+                true
+            }
+            code == KeyEvent.KEYCODE_ESCAPE -> {
+                when {
+                    uiState.searchQuery.isNotEmpty() -> actions.onSearchQueryChange("")
+                    uiState.selectedPaths.isNotEmpty() -> actions.clearSelection()
+                    else -> return false
+                }
                 true
             }
             else -> false
         }
+    }
+
+    private fun requestDeleteConfirmation() {
+        if (uiState.isVirtualRoot || uiState.selectedItems.isEmpty()) return
+        deleteKeyTick++
+    }
+
+    private fun requestRenameDialog() {
+        if (uiState.isVirtualRoot || uiState.selectedItems.size != 1) return
+        renameKeyTick++
+    }
+
+    private fun requestNewFolderDialog() {
+        if (uiState.isVirtualRoot) return
+        newFolderKeyTick++
+    }
+
+    private fun requestPropertiesDialog() {
+        if (uiState.selectedItems.size != 1) return
+        propertiesKeyTick++
     }
 
     private fun createExplorerActions(): WinExplorerActions = object : WinExplorerActions {
@@ -573,8 +796,11 @@ class MainActivity : ComponentActivity() {
                 selectedPaths = emptySet(),
                 lastSelectedAnchorPath = null,
                 searchQuery = "",
+                contentMatches = emptySet(),
                 errorMessage = null
             )
+            contentSearchJob?.cancel()
+            recordVisitedFolder(normalized)
             refreshPathContent(normalized, forceScanNetwork = uiState.discoveredHosts.isEmpty())
         }
 
@@ -588,8 +814,11 @@ class MainActivity : ComponentActivity() {
                 selectedPaths = emptySet(),
                 lastSelectedAnchorPath = null,
                 searchQuery = "",
+                contentMatches = emptySet(),
                 errorMessage = null
             )
+            contentSearchJob?.cancel()
+            recordVisitedFolder(target)
             refreshPathContent(target, forceScanNetwork = false)
         }
 
@@ -603,8 +832,11 @@ class MainActivity : ComponentActivity() {
                 selectedPaths = emptySet(),
                 lastSelectedAnchorPath = null,
                 searchQuery = "",
+                contentMatches = emptySet(),
                 errorMessage = null
             )
+            contentSearchJob?.cancel()
+            recordVisitedFolder(target)
             refreshPathContent(target, forceScanNetwork = false)
         }
 
@@ -661,19 +893,105 @@ class MainActivity : ComponentActivity() {
         }
 
         override fun toggleCompactView() {
-            uiState = uiState.copy(isCompactView = !uiState.isCompactView)
+            val next = !uiState.isCompactView
+            val options = uiState.folderOptions.copy(compactView = next)
+            folderOptionsManager.save(options)
+            uiState = uiState.copy(isCompactView = next, folderOptions = options)
         }
 
         override fun toggleItemCheckBoxes() {
-            uiState = uiState.copy(showItemCheckBoxes = !uiState.showItemCheckBoxes)
+            val next = !uiState.showItemCheckBoxes
+            val options = uiState.folderOptions.copy(showItemCheckBoxes = next)
+            folderOptionsManager.save(options)
+            uiState = uiState.copy(showItemCheckBoxes = next, folderOptions = options)
         }
 
         override fun toggleFileExtensions() {
-            uiState = uiState.copy(showFileExtensions = !uiState.showFileExtensions)
+            val next = !uiState.showFileExtensions
+            val options = uiState.folderOptions.copy(hideFileExtensions = !next)
+            folderOptionsManager.save(options)
+            uiState = uiState.copy(showFileExtensions = next, folderOptions = options)
         }
 
         override fun toggleHiddenFiles() {
-            uiState = uiState.copy(showHiddenFiles = !uiState.showHiddenFiles)
+            val next = !uiState.showHiddenFiles
+            val options = uiState.folderOptions.copy(showHiddenFiles = next)
+            folderOptionsManager.save(options)
+            uiState = uiState.copy(showHiddenFiles = next, folderOptions = options)
+        }
+
+        override fun updateFolderOptions(options: FolderOptionsState) {
+            folderOptionsManager.save(options)
+            uiState = uiState.copy(
+                folderOptions = options,
+                isCompactView = options.compactView,
+                showItemCheckBoxes = options.showItemCheckBoxes,
+                showFileExtensions = !options.hideFileExtensions,
+                showHiddenFiles = options.showHiddenFiles
+            )
+            if (options.searchContent) {
+                scheduleContentSearch(uiState.searchQuery)
+            } else if (uiState.contentMatches.isNotEmpty()) {
+                uiState = uiState.copy(contentMatches = emptySet())
+            }
+        }
+
+        override fun applyViewToAllFolders() {
+            folderOptionsManager.saveViewDefaults(
+                FolderViewDefaults(
+                    viewMode = uiState.viewMode,
+                    sortColumn = uiState.sortColumn,
+                    sortOrder = uiState.sortOrder,
+                    groupBy = uiState.groupBy
+                )
+            )
+        }
+
+        override fun resetFolderViews() {
+            folderOptionsManager.clearViewDefaults()
+            val options = uiState.folderOptions.copy(
+                compactView = false,
+                showItemCheckBoxes = false,
+                hideFileExtensions = false,
+                showHiddenFiles = false
+            )
+            folderOptionsManager.save(options)
+            uiState = uiState.copy(
+                folderOptions = options,
+                viewMode = ViewMode.DETAILS,
+                sortColumn = SortColumn.NAME,
+                sortOrder = SortOrder.ASCENDING,
+                groupBy = GroupByColumn.NONE,
+                isCompactView = false,
+                showItemCheckBoxes = false,
+                showFileExtensions = true,
+                showHiddenFiles = false
+            )
+        }
+
+        override fun clearExplorerHistory() {
+            folderOptionsManager.clearHistory()
+            uiState = uiState.copy(recentFolders = emptyList())
+        }
+
+        override fun selectTab(tabId: String) {
+            performSelectTab(tabId)
+        }
+
+        override fun newTab() {
+            performNewTab()
+        }
+
+        override fun closeTab(tabId: String) {
+            performCloseTab(tabId)
+        }
+
+        override fun popOutTab(tabId: String) {
+            performPopOutTab(tabId)
+        }
+
+        override fun nextTab() {
+            performNextTab()
         }
 
         override fun setViewMode(mode: ViewMode) {
@@ -702,7 +1020,11 @@ class MainActivity : ComponentActivity() {
         }
 
         override fun onSearchQueryChange(query: String) {
-            uiState = uiState.copy(searchQuery = query)
+            uiState = uiState.copy(
+                searchQuery = query,
+                contentMatches = if (query.isBlank()) emptySet() else uiState.contentMatches
+            )
+            scheduleContentSearch(query)
         }
 
         override fun onItemClick(item: FileItemParcel, ctrlPressed: Boolean, shiftPressed: Boolean) {
@@ -753,7 +1075,11 @@ class MainActivity : ComponentActivity() {
 
         override fun onItemOpen(item: FileItemParcel) {
             if (item.isDirectory) {
-                navigateTo(item.path)
+                if (uiState.folderOptions.openFoldersInNewWindows) {
+                    openFolderInNewWindow(item.path)
+                } else {
+                    navigateTo(item.path)
+                }
             } else {
                 openFileWithDefaultOrPicker(item)
             }
@@ -1051,6 +1377,128 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        override fun compressSelected(archiveName: String, format: ArchiveFormat) {
+            val targets = uiState.selectedItems
+            val destDir = uiState.currentPath
+            if (targets.isEmpty() || uiState.isVirtualRoot) {
+                showToast("请先选择要压缩的文件或文件夹")
+                return
+            }
+            lifecycleScope.launch {
+                uiState = uiState.copy(isLoading = true)
+                val result = ArchiveManager.createArchive(
+                    context = applicationContext,
+                    destDirPath = destDir,
+                    archiveName = archiveName,
+                    format = format,
+                    sources = targets,
+                    shizukuManager = shizukuManager,
+                    smbManager = smbManager
+                )
+                result.onSuccess { created ->
+                    showToast("已压缩为 ${created.name}")
+                    if (uiState.currentPath == destDir) {
+                        val refreshed = if (destDir.startsWith(ExplorerUiState.SMB_PREFIX)) {
+                            smbManager.listDirectory(destDir).getOrNull()
+                        } else {
+                            shizukuManager.listDirectory(destDir).getOrNull()
+                        }
+                        if (refreshed != null) {
+                            val matched = refreshed.firstOrNull {
+                                it.path == created.path || it.name == created.name
+                            } ?: created
+                            uiState = uiState.copy(
+                                items = refreshed,
+                                selectedPaths = setOf(matched.path),
+                                lastSelectedAnchorPath = matched.path,
+                                isLoading = false,
+                                errorMessage = null
+                            )
+                        } else {
+                            uiState = uiState.copy(isLoading = false)
+                            loadDirectory(destDir)
+                        }
+                    } else {
+                        uiState = uiState.copy(isLoading = false)
+                    }
+                }.onFailure { err ->
+                    uiState = uiState.copy(isLoading = false)
+                    showToast(err.message ?: "压缩失败")
+                }
+            }
+        }
+
+        override fun extractArchive(archive: FileItemParcel, targetFolderName: String) {
+            val destParent = uiState.currentPath
+            if (uiState.isVirtualRoot) {
+                showToast("请在具体目录中解压压缩包")
+                return
+            }
+            lifecycleScope.launch {
+                uiState = uiState.copy(isLoading = true)
+                val result = ArchiveManager.extractArchive(
+                    context = applicationContext,
+                    archive = archive,
+                    destParentPath = destParent,
+                    targetFolderName = targetFolderName,
+                    shizukuManager = shizukuManager,
+                    smbManager = smbManager
+                )
+                result.onSuccess { created ->
+                    showToast("已解压到 ${created.name}/")
+                    if (uiState.currentPath == destParent) {
+                        val refreshed = if (destParent.startsWith(ExplorerUiState.SMB_PREFIX)) {
+                            smbManager.listDirectory(destParent).getOrNull()
+                        } else {
+                            shizukuManager.listDirectory(destParent).getOrNull()
+                        }
+                        if (refreshed != null) {
+                            val matched = refreshed.firstOrNull {
+                                it.path == created.path || it.name == created.name
+                            } ?: created
+                            uiState = uiState.copy(
+                                items = refreshed,
+                                selectedPaths = setOf(matched.path),
+                                lastSelectedAnchorPath = matched.path,
+                                isLoading = false,
+                                errorMessage = null
+                            )
+                        } else {
+                            uiState = uiState.copy(isLoading = false)
+                            loadDirectory(destParent)
+                        }
+                    } else {
+                        uiState = uiState.copy(isLoading = false)
+                    }
+                }.onFailure { err ->
+                    uiState = uiState.copy(isLoading = false)
+                    showToast(err.message ?: "解压失败")
+                }
+            }
+        }
+
+        override fun ejectVolume(volume: StorageVolumeParcel) {
+            if (volume.isPrimary) return
+            lifecycleScope.launch {
+                uiState = uiState.copy(isLoading = true)
+                val result = shizukuManager.unmountStorageVolume(volume.id)
+                result.onSuccess {
+                    uiState = uiState.copy(isLoading = false)
+                    showToast("已弹出 ${volume.label}")
+                    val volPath = volume.path.trimEnd('/')
+                    val cur = uiState.currentPath.trimEnd('/')
+                    if (cur == volPath || cur.startsWith("$volPath/")) {
+                        navigateTo(ExplorerUiState.THIS_PC_PATH)
+                    } else {
+                        scheduleVolumeRescan(expectNewVolume = false)
+                    }
+                }.onFailure { err ->
+                    uiState = uiState.copy(isLoading = false)
+                    showToast(err.message ?: "弹出外置存储失败")
+                }
+            }
+        }
+
         override fun requestShizukuPermission() {
             shizukuManager.requestPermission()
         }
@@ -1207,6 +1655,183 @@ class MainActivity : ComponentActivity() {
                 } catch (e: Exception) {
                     showToast("系统分享失败: ${e.message}")
                 }
+            }
+        }
+    }
+
+    /**
+     * 「在不同窗口中打开不同的文件夹」：以新任务 / 独立窗口启动新的 MainActivity 实例，
+     * 新窗口拥有独立的导航栈、选中状态与加载状态；平板桌面模式 / 自由窗口（DeX、桌面窗口化）下显示为独立窗口。
+     */
+    private fun openFolderInNewWindow(path: String) {
+        recordVisitedFolder(path)
+        val intent = Intent(this, MainActivity::class.java).apply {
+            putExtra(EXTRA_START_PATH, path)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+        }
+        try {
+            startActivity(intent)
+        } catch (e: Exception) {
+            showToast("无法在新窗口中打开：${e.message ?: "未知错误"}")
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // 标签页管理
+    // ---------------------------------------------------------------------
+
+    /** 切换标签页：恢复该标签页的路径/目录内容/选中/前进后退栈，同时叠加全局显示设置。 */
+    private fun performSelectTab(tabId: String) {
+        if (tabId == activeTabId) return
+        val tab = tabs.firstOrNull { it.id == tabId } ?: return
+        contentSearchJob?.cancel()
+        val global = uiState
+        val merged = tab.state.copy(
+            folderOptions = global.folderOptions,
+            isCompactView = global.isCompactView,
+            showItemCheckBoxes = global.showItemCheckBoxes,
+            showFileExtensions = global.showFileExtensions,
+            showHiddenFiles = global.showHiddenFiles,
+            viewMode = global.viewMode,
+            sortColumn = global.sortColumn,
+            sortOrder = global.sortOrder,
+            groupBy = global.groupBy,
+            isSidebarVisible = global.isSidebarVisible,
+            clipboard = global.clipboard,
+            rightPaneMode = global.rightPaneMode,
+            recentFolders = global.recentFolders,
+            storageVolumes = global.storageVolumes,
+            smbConnections = global.smbConnections,
+            lanShareStatus = global.lanShareStatus,
+            shizukuState = global.shizukuState,
+            serverUid = global.serverUid,
+            hasAllFilesAccess = global.hasAllFilesAccess
+        )
+        activeTabId = tabId
+        uiState = merged
+    }
+
+    /** 新建标签页：默认打开「此电脑」，继承当前显示设置与权限状态。 */
+    private fun performNewTab() {
+        val global = uiState
+        val fresh = ExplorerUiState(currentPath = ExplorerUiState.THIS_PC_PATH).copy(
+            folderOptions = global.folderOptions,
+            isCompactView = global.isCompactView,
+            showItemCheckBoxes = global.showItemCheckBoxes,
+            showFileExtensions = global.showFileExtensions,
+            showHiddenFiles = global.showHiddenFiles,
+            viewMode = global.viewMode,
+            sortColumn = global.sortColumn,
+            sortOrder = global.sortOrder,
+            groupBy = global.groupBy,
+            isSidebarVisible = global.isSidebarVisible,
+            clipboard = global.clipboard,
+            rightPaneMode = global.rightPaneMode,
+            recentFolders = global.recentFolders,
+            storageVolumes = global.storageVolumes,
+            smbConnections = global.smbConnections,
+            lanShareStatus = global.lanShareStatus,
+            shizukuState = global.shizukuState,
+            serverUid = global.serverUid,
+            hasAllFilesAccess = global.hasAllFilesAccess
+        )
+        contentSearchJob?.cancel()
+        val id = "tab-${++tabIdCounter}"
+        val tab = ExplorerTab(id, fresh)
+        tabs = tabs + tab
+        activeTabId = id
+        uiStateBacking = fresh
+        loadVolumes()
+    }
+
+    /** 关闭标签页（至少保留一个标签页）；关闭激活标签时切换到相邻标签。 */
+    private fun performCloseTab(tabId: String) {
+        if (tabs.size <= 1) return
+        val idx = tabs.indexOfFirst { it.id == tabId }
+        if (idx < 0) return
+        val remaining = tabs.toMutableList().also { it.removeAt(idx) }
+        tabs = remaining
+        if (tabId == activeTabId) {
+            contentSearchJob?.cancel()
+            val next = remaining.getOrElse(idx) { remaining.last() }
+            activeTabId = next.id
+            uiStateBacking = next.state
+        }
+    }
+
+    /** 将标签页弹出为独立窗口（新任务窗口），多标签时原窗口移除该标签。 */
+    private fun performPopOutTab(tabId: String) {
+        val tab = tabs.firstOrNull { it.id == tabId } ?: return
+        val path = tab.state.currentPath
+        openFolderInNewWindow(path)
+        if (tabs.size > 1) {
+            performCloseTab(tabId)
+        }
+        showToast("已在新窗口中打开：${tabTitleForPath(path)}")
+    }
+
+    /** 切换到下一个标签页（Ctrl+Tab 循环）。 */
+    private fun performNextTab() {
+        if (tabs.size <= 1) return
+        val idx = tabs.indexOfFirst { it.id == activeTabId }
+        val next = tabs[(idx + 1) % tabs.size]
+        performSelectTab(next.id)
+    }
+
+    private fun recordVisitedFolder(path: String) {        if (path.startsWith("winexplorer://") || path.startsWith(ExplorerUiState.SMB_PREFIX)) return
+        folderOptionsManager.saveLastPath(path)
+        folderOptionsManager.addRecentFolder(path)
+        val recents = folderOptionsManager.recentFolders()
+        if (uiState.recentFolders != recents) {
+            uiState = uiState.copy(recentFolders = recents)
+        }
+    }
+
+    /**
+     * 「始终搜索文件名和内容」：在当前目录的文本类文件（≤2MB）中检索关键字。
+     * 仅匹配当前已加载的本地文件（SMB 路径与受保护无法读取的文件自动跳过）。
+     */
+    private fun scheduleContentSearch(rawQuery: String) {
+        contentSearchJob?.cancel()
+        val query = rawQuery.trim()
+        if (query.isEmpty() || !uiState.folderOptions.searchContent) {
+            if (uiState.contentMatches.isNotEmpty()) {
+                uiState = uiState.copy(contentMatches = emptySet())
+            }
+            return
+        }
+        val candidates = uiState.items.filter { item ->
+            !item.isDirectory &&
+                !item.path.startsWith(ExplorerUiState.SMB_PREFIX) &&
+                item.extension in CONTENT_SEARCH_EXTENSIONS &&
+                item.size in 1L..CONTENT_SEARCH_MAX_BYTES
+        }
+        contentSearchJob = lifecycleScope.launch {
+            delay(250)
+            val matches = withContext(Dispatchers.IO) {
+                val result = HashSet<String>()
+                for (item in candidates) {
+                    val file = File(item.path)
+                    val hit = runCatching {
+                        if (!file.isFile || !file.canRead()) return@runCatching false
+                        val bytes = file.inputStream().use { input ->
+                            val buf = ByteArray(CONTENT_SEARCH_MAX_BYTES.toInt())
+                            var total = 0
+                            while (total < buf.size) {
+                                val n = input.read(buf, total, buf.size - total)
+                                if (n <= 0) break
+                                total += n
+                            }
+                            buf.copyOf(total)
+                        }
+                        String(bytes, Charsets.UTF_8).contains(query, ignoreCase = true)
+                    }.getOrDefault(false)
+                    if (hit) result.add(item.path)
+                }
+                result
+            }
+            if (uiState.searchQuery.trim() == query) {
+                uiState = uiState.copy(contentMatches = matches)
             }
         }
     }

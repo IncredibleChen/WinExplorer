@@ -44,6 +44,60 @@ private inline fun ImageVector.Builder.materialPath(
  * 按需内联的 Material 矢量图标，替代全量 material-icons-extended 依赖，大幅减小包体并加快编译。
  */
 object AppIcons {
+    /** 「压缩为 ZIP」归档图标（Material Archive 路径） */
+    /** 字体设置：字母 T 形态 */
+    val TextFormat: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+        appIcon(name = "TextFormat") {
+            materialPath {
+                moveTo(5.0f, 4.0f)
+                verticalLineToRelative(3.0f)
+                horizontalLineToRelative(5.5f)
+                verticalLineToRelative(12.0f)
+                horizontalLineToRelative(3.0f)
+                verticalLineTo(7.0f)
+                horizontalLineTo(19.0f)
+                verticalLineTo(4.0f)
+                close()
+            }
+        }
+    }
+
+    val Archive: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+        appIcon(name = "Archive") {
+            materialPath {
+                moveTo(20.54f, 5.23f)
+                lineToRelative(-1.39f, -1.68f)
+                curveToRelative(-0.27f, -0.34f, -0.68f, -0.55f, -1.15f, -0.55f)
+                horizontalLineTo(6.0f)
+                curveToRelative(-0.47f, 0.0f, -0.88f, 0.21f, -1.16f, 0.55f)
+                lineTo(3.46f, 5.23f)
+                curveToRelative(-0.29f, 0.34f, -0.46f, 0.79f, -0.46f, 1.27f)
+                verticalLineTo(19.0f)
+                curveToRelative(0.0f, 1.1f, 0.9f, 2.0f, 2.0f, 2.0f)
+                horizontalLineToRelative(14.0f)
+                curveToRelative(1.1f, 0.0f, 2.0f, -0.9f, 2.0f, -2.0f)
+                verticalLineTo(6.5f)
+                curveToRelative(0.0f, -0.48f, -0.17f, -0.93f, -0.46f, -1.27f)
+                close()
+                moveTo(12.0f, 17.5f)
+                lineTo(6.5f, 12.0f)
+                horizontalLineTo(10.0f)
+                verticalLineToRelative(-2.0f)
+                horizontalLineToRelative(4.0f)
+                verticalLineToRelative(2.0f)
+                horizontalLineToRelative(3.5f)
+                lineTo(12.0f, 17.5f)
+                close()
+                moveTo(5.12f, 5.0f)
+                lineToRelative(0.81f, -1.0f)
+                horizontalLineToRelative(12.0f)
+                lineToRelative(0.94f, 1.0f)
+                horizontalLineTo(5.12f)
+                close()
+            }
+        }
+    }
+
     val OpenInNew: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
         appIcon(name = "OpenInNew", autoMirror = true) {
             materialPath {

@@ -59,6 +59,9 @@ interface IFileService {
     /** 通过 Shizuku 特权进程为指定包名自动授予所有文件访问权限及运行时存储/通知权限 */
     boolean grantPackageStoragePermissions(String packageName);
 
+    /** 卸载（弹出）指定卷 ID 的外置存储卷（U 盘 / SD 卡），失败原因通过 getLastError 获取 */
+    boolean unmountStorageVolume(String volumeId);
+
     /** 销毁特权服务进程 */
     void destroy();
 }

@@ -28,7 +28,6 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -573,6 +572,9 @@ fun MapNetworkDriveDialog(
     onTestConnection: suspend (SmbConnectionConfig) -> Result<Unit>,
     onSaveConnection: (SmbConnectionConfig) -> Unit
 ) {
+    val dialogController = remember { Win11DialogController() }
+    val dismissAnimated: () -> Unit = { dialogController.dismiss() }
+
     val win11 = LocalWin11Colors.current
     val scope = rememberCoroutineScope()
 
@@ -619,6 +621,7 @@ fun MapNetworkDriveDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        controller = dialogController,
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -804,6 +807,7 @@ fun MapNetworkDriveDialog(
                             return@Button
                         }
                         onSaveConnection(cfg)
+                        dismissAnimated()
                     }
                 ) {
                     Text("完成并连接")
@@ -811,7 +815,7 @@ fun MapNetworkDriveDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = dismissAnimated) { Text("取消") }
         }
     )
 }
@@ -827,6 +831,9 @@ fun FileSharingDialog(
     onSystemShare: (List<FileItemParcel>) -> Unit,
     onCopyText: (String) -> Unit
 ) {
+    val dialogController = remember { Win11DialogController() }
+    val dismissAnimated: () -> Unit = { dialogController.dismiss() }
+
     val win11 = LocalWin11Colors.current
     val isSelectedFilesMode = selectedItems.isNotEmpty()
     val defaultShareName = remember(targetPath, selectedItems) {
@@ -857,6 +864,7 @@ fun FileSharingDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        controller = dialogController,
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1016,7 +1024,10 @@ fun FileSharingDialog(
                 if (shareableFiles.isNotEmpty()) {
                     HorizontalDivider()
                     OutlinedButton(
-                        onClick = { onSystemShare(shareableFiles) },
+                        onClick = {
+                            onSystemShare(shareableFiles)
+                            dismissAnimated()
+                        },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -1059,7 +1070,7 @@ fun FileSharingDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("关闭") }
+            TextButton(onClick = dismissAnimated) { Text("关闭") }
         }
     )
 }

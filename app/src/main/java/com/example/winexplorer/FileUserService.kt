@@ -663,6 +663,99 @@ class FileUserService : IFileService.Stub() {
         }
     }
 
+    override fun unmountStorageVolume(volumeId: String?): Boolean {
+        clearError()
+        val id = volumeId?.trim().orEmpty()
+        if (id.isEmpty() || id.equals("primary", ignoreCase = true)) {
+            setError("无效的可弹出存储卷标识")
+            return false
+        }
+        val listed = runPrivCommandOutput(listOf("sm", "list-volumes", "all")).getOrElse { err ->
+            setError("无法读取系统存储卷状态: ${err.message ?: "sm 命令不可用"}")
+            return false
+        }
+        val target = resolveSmVolumeId(id, listed)
+        if (target == null) {
+            setError("系统存储服务未找到该外置存储卷（$id），可能已弹出或设备不支持")
+            return false
+        }
+        val (smId, state) = target
+        if (state.equals("unmounted", ignoreCase = true) || state.equals("ejected", ignoreCase = true)) {
+            return true
+        }
+        val unmount = runPrivCommandOutput(listOf("sm", "unmount", smId))
+        return if (unmount.isSuccess) {
+            true
+        } else {
+            val err = unmount.exceptionOrNull()
+            setError(err?.message?.takeIf { it.isNotBlank() } ?: "弹出存储卷失败")
+            false
+        }
+    }
+
+    /**
+     * 解析 `sm list-volumes all` 输出，按卷 ID / UUID 定位可卸载的系统卷标识。
+     * 示例：
+     *   private:179,ABCD-1234 unmounted null
+     *   public:179,ABCD-1234 mounted ABCD-1234
+     *   emulated;0 mounted null
+     */
+    private fun resolveSmVolumeId(volumeId: String, listVolumesOutput: String): Pair<String, String>? {
+        var fallback: Pair<String, String>? = null
+        for (rawLine in listVolumesOutput.lineSequence()) {
+            val line = rawLine.trim()
+            if (line.isEmpty()) continue
+            val tokens = line.split(Regex("\\s+"))
+            if (tokens.size < 2) continue
+            val smId = tokens[0]
+            val state = tokens[1]
+            if (smId.startsWith("emulated", ignoreCase = true)) continue
+            val matched = tokens.any { it.equals(volumeId, ignoreCase = true) } ||
+                smId.equals(volumeId, ignoreCase = true) ||
+                smId.endsWith(",$volumeId", ignoreCase = true) ||
+                smId.endsWith(";$volumeId", ignoreCase = true)
+            if (!matched) continue
+            if (state.equals("mounted", ignoreCase = true) || state.equals("mounted_ro", ignoreCase = true)) {
+                return smId to state
+            }
+            if (fallback == null) fallback = smId to state
+        }
+        return fallback
+    }
+
+    private fun runPrivCommandOutput(args: List<String>, timeoutSeconds: Long = 5L): Result<String> {
+        return try {
+            val proc = ProcessBuilder(args)
+                .redirectErrorStream(true)
+                .start()
+            val output = StringBuilder()
+            val reader = thread(name = "WinExplorer-PrivCmd", isDaemon = true) {
+                try {
+                    proc.inputStream.bufferedReader().use { br ->
+                        output.append(br.readText())
+                    }
+                } catch (_: Exception) {
+                }
+            }
+            val finished = proc.waitFor(timeoutSeconds, TimeUnit.SECONDS)
+            if (!finished) {
+                proc.destroyForcibly()
+                reader.join(500)
+                Result.failure(IllegalStateException("命令执行超时: ${args.joinToString(" ")}"))
+            } else {
+                reader.join(1000)
+                val text = output.toString().trim()
+                if (proc.exitValue() == 0) {
+                    Result.success(text)
+                } else {
+                    Result.failure(IllegalStateException(text.ifBlank { "命令执行失败 (exit=${proc.exitValue()})" }))
+                }
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     override fun destroy() {
         exitProcess(0)
     }

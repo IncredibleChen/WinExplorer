@@ -3,10 +3,17 @@ package com.example.winexplorer.ui
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.widget.MediaController
+import android.widget.VideoView
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,39 +43,55 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.drawable.toBitmap
+import com.example.winexplorer.ArchiveFormat
 import com.example.winexplorer.FileItemParcel
+import com.example.winexplorer.FontSettingsManager
+import com.example.winexplorer.FontSettingsState
+import com.example.winexplorer.OfficePreviewParser
+import com.example.winexplorer.PdfPreviewRenderer
 import com.example.winexplorer.R
 import com.example.winexplorer.ResolvedAppOption
 import com.example.winexplorer.RightPaneMode
@@ -78,9 +101,11 @@ import com.example.winexplorer.describeFileType
 import com.example.winexplorer.formatFileSize
 import com.example.winexplorer.formatTimestamp
 import com.example.winexplorer.ui.theme.LocalWin11Colors
+import com.example.winexplorer.ui.theme.Win11Colors
 import com.example.winexplorer.ui.theme.Win11DangerRed
 import com.example.winexplorer.ui.theme.Win11SuccessGreen
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -105,6 +130,7 @@ fun ThisPcDrivesPane(
     smbConnections: List<SmbConnectionConfig> = emptyList(),
     onOpenVolume: (StorageVolumeParcel) -> Unit,
     onRefreshVolumes: () -> Unit,
+    onEjectVolume: (StorageVolumeParcel) -> Unit = {},
     onOpenSmbConnection: (SmbConnectionConfig) -> Unit = {},
     onEditSmbConnection: (SmbConnectionConfig) -> Unit = {},
     onDisconnectSmbConnection: (SmbConnectionConfig) -> Unit = {},
@@ -174,7 +200,12 @@ fun ThisPcDrivesPane(
             ) { volume ->
                 DriveTileCard(
                     volume = volume,
-                    onClick = { onOpenVolume(volume) }
+                    onClick = { onOpenVolume(volume) },
+                    onEject = if (!volume.isPrimary && volume.isRemovable) {
+                        { onEjectVolume(volume) }
+                    } else {
+                        null
+                    }
                 )
             }
             if (smbConnections.isNotEmpty()) {
@@ -222,7 +253,8 @@ fun ThisPcDrivesPane(
 @Composable
 private fun DriveTileCard(
     volume: StorageVolumeParcel,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onEject: (() -> Unit)? = null
 ) {
     val win11 = LocalWin11Colors.current
     val lowerLabel = volume.label.lowercase().replace(" ", "")
@@ -302,6 +334,18 @@ private fun DriveTileCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            if (onEject != null) {
+                TextButton(
+                    onClick = onEject,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = "弹出",
+                        fontSize = 12.sp,
+                        color = win11.accent
+                    )
+                }
+            }
         }
     }
 }
@@ -315,7 +359,8 @@ fun RightInspectorPane(
     onSelectDefaultApp: (FileItemParcel) -> Unit,
     onCopyPath: (String) -> Unit,
     loadPreviewFile: suspend (FileItemParcel) -> Result<File>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onCollapse: (() -> Unit)? = null
 ) {
     val win11 = LocalWin11Colors.current
     val target = selectedItems.singleOrNull()
@@ -336,13 +381,25 @@ fun RightInspectorPane(
                 fontWeight = FontWeight.SemiBold,
                 color = win11.textPrimary
             )
-            IconButton(onClick = onClose, modifier = Modifier.size(26.dp)) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = "关闭窗格",
-                    tint = win11.textSecondary,
-                    modifier = Modifier.size(16.dp)
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onCollapse != null) {
+                    IconButton(onClick = onCollapse, modifier = Modifier.size(26.dp)) {
+                        Icon(
+                            imageVector = AppIcons.ChevronRight,
+                            contentDescription = "收起窗格",
+                            tint = win11.textSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+                IconButton(onClick = onClose, modifier = Modifier.size(26.dp)) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "关闭窗格",
+                        tint = win11.textSecondary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
             }
         }
 
@@ -447,6 +504,14 @@ fun RightInspectorPane(
     }
 }
 
+private val PREVIEW_IMAGE_EXTS = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp")
+private val PREVIEW_VIDEO_EXTS = setOf("mp4", "mkv", "mov", "avi", "webm", "m4v", "3gp")
+private val PREVIEW_TEXT_EXTS = setOf(
+    "txt", "log", "md", "json", "xml", "yaml", "yml", "ini", "cfg", "conf",
+    "kt", "java", "py", "js", "html", "css"
+)
+private val PREVIEW_LEGACY_OFFICE_EXTS = setOf("doc", "xls", "ppt")
+
 @Composable
 private fun LivePreviewBody(
     item: FileItemParcel,
@@ -454,45 +519,139 @@ private fun LivePreviewBody(
     onOpenWith: () -> Unit
 ) {
     val win11 = LocalWin11Colors.current
-    val isImage = item.extension in setOf("jpg", "jpeg", "png", "webp", "gif", "bmp")
-    val isText = item.extension in setOf("txt", "log", "md", "json", "xml", "yaml", "yml", "ini", "cfg", "conf", "kt", "java", "py", "js", "html", "css")
+    val ext = item.extension
+    val isImage = ext in PREVIEW_IMAGE_EXTS
+    val isVideo = ext in PREVIEW_VIDEO_EXTS
+    val isText = ext in PREVIEW_TEXT_EXTS
+    val isDocx = ext == "docx"
+    val isXlsx = ext == "xlsx"
+    val isPptx = ext == "pptx"
+    val isPdf = ext == "pdf"
+    val isLegacyOffice = ext in PREVIEW_LEGACY_OFFICE_EXTS
+    val isSupported = isImage || isVideo || isText || isDocx || isXlsx || isPptx || isPdf
 
     var loading by remember(item.path) { mutableStateOf(false) }
     var previewBitmap by remember(item.path) { mutableStateOf<Bitmap?>(null) }
     var previewText by remember(item.path) { mutableStateOf<String?>(null) }
+    var videoFile by remember(item.path) { mutableStateOf<File?>(null) }
+    var videoError by remember(item.path) { mutableStateOf<String?>(null) }
+    var wordPreview by remember(item.path) { mutableStateOf<OfficePreviewParser.DocPreview?>(null) }
+    var pptPreview by remember(item.path) { mutableStateOf<OfficePreviewParser.PptPreview?>(null) }
+    var sheetPreview by remember(item.path) { mutableStateOf<OfficePreviewParser.SheetPreview?>(null) }
     var previewError by remember(item.path) { mutableStateOf<String?>(null) }
+    var pdfRenderer by remember(item.path) { mutableStateOf<PdfPreviewRenderer?>(null) }
+    var pdfPageIndex by remember(item.path) { mutableStateOf(0) }
+    var pdfBitmap by remember(item.path) { mutableStateOf<Bitmap?>(null) }
+    var pdfRendering by remember(item.path) { mutableStateOf(false) }
+    val renderScope = rememberCoroutineScope()
+
+    DisposableEffect(item.path) {
+        onDispose {
+            try {
+                pdfRenderer?.close()
+            } catch (_: Exception) {
+            }
+            pdfRenderer = null
+        }
+    }
 
     LaunchedEffect(item.path) {
+        try {
+            pdfRenderer?.close()
+        } catch (_: Exception) {
+        }
+        pdfRenderer = null
+        pdfPageIndex = 0
+        pdfBitmap = null
+        pdfRendering = false
         previewBitmap = null
         previewText = null
+        videoFile = null
+        videoError = null
+        wordPreview = null
+        pptPreview = null
+        sheetPreview = null
         previewError = null
-        if (item.isDirectory || (!isImage && !isText)) return@LaunchedEffect
+        if (item.isDirectory || !isSupported) return@LaunchedEffect
 
         loading = true
         val res = loadPreviewFile(item)
         res.onSuccess { file ->
             withContext(Dispatchers.IO) {
-                if (isImage) {
-                    val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    BitmapFactory.decodeFile(file.absolutePath, opts)
-                    val maxDim = maxOf(opts.outWidth, opts.outHeight)
-                    val sample = if (maxDim > 1024) maxDim / 1024 else 1
-                    val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) }
-                    previewBitmap = BitmapFactory.decodeFile(file.absolutePath, decodeOpts)
-                    if (previewBitmap == null) previewError = "图像解码失败"
-                } else {
-                    val bytes = file.inputStream().use { input ->
-                        val buf = ByteArray(16 * 1024)
-                        val n = input.read(buf)
-                        if (n > 0) buf.copyOf(n) else ByteArray(0)
+                try {
+                    when {
+                        isImage -> {
+                            val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                            BitmapFactory.decodeFile(file.absolutePath, opts)
+                            val maxDim = maxOf(opts.outWidth, opts.outHeight)
+                            val sample = if (maxDim > 1024) maxDim / 1024 else 1
+                            val decodeOpts = BitmapFactory.Options().apply {
+                                inSampleSize = sample.coerceAtLeast(1)
+                            }
+                            previewBitmap = BitmapFactory.decodeFile(file.absolutePath, decodeOpts)
+                            if (previewBitmap == null) previewError = "图像解码失败"
+                        }
+
+                        isVideo -> videoFile = file
+
+                        isText -> {
+                            val bytes = file.inputStream().use { input ->
+                                val buf = ByteArray(16 * 1024)
+                                val n = input.read(buf)
+                                if (n > 0) buf.copyOf(n) else ByteArray(0)
+                            }
+                            previewText = String(bytes, Charsets.UTF_8)
+                        }
+
+                        isDocx -> wordPreview = OfficePreviewParser.parseDocx(file)
+                        isXlsx -> sheetPreview = OfficePreviewParser.parseXlsx(file)
+                        isPptx -> pptPreview = OfficePreviewParser.parsePptx(file)
+
+                        isPdf -> {
+                            try {
+                                val renderer = PdfPreviewRenderer.open(file)
+                                pdfRenderer = renderer
+                                val first = renderer.renderPage(0, 900)
+                                pdfBitmap = first
+                                pdfPageIndex = 0
+                                if (first == null) previewError = "PDF 页面渲染失败"
+                            } catch (e: SecurityException) {
+                                previewError = "PDF 已加密或受权限保护，暂不支持预览"
+                            } catch (e: Exception) {
+                                previewError = "无法解析 PDF：${e.message ?: "文件损坏或格式不支持"}"
+                            }
+                        }
                     }
-                    previewText = String(bytes, Charsets.UTF_8)
+                } catch (e: Exception) {
+                    previewError = e.message ?: "预览解析失败"
                 }
             }
         }.onFailure { err ->
             previewError = err.message ?: "无法加载预览"
         }
         loading = false
+    }
+
+    val goToPdfPage: (Int) -> Unit = { target ->
+        val renderer = pdfRenderer
+        if (renderer != null && !pdfRendering) {
+            val clamped = target.coerceIn(0, (renderer.pageCount - 1).coerceAtLeast(0))
+            if (clamped != pdfPageIndex) {
+                pdfRendering = true
+                renderScope.launch {
+                    val bmp = withContext(Dispatchers.IO) {
+                        runCatching { renderer.renderPage(clamped, 900) }.getOrNull()
+                    }
+                    if (bmp != null) {
+                        pdfBitmap = bmp
+                        pdfPageIndex = clamped
+                    } else {
+                        previewError = "PDF 页面渲染失败"
+                    }
+                    pdfRendering = false
+                }
+            }
+        }
     }
 
     Column(
@@ -525,11 +684,24 @@ private fun LivePreviewBody(
                 loading -> {
                     CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                 }
+                previewError != null -> {
+                    Text(previewError!!, fontSize = 12.sp, color = Win11DangerRed)
+                }
+                videoError != null -> {
+                    Text(videoError!!, fontSize = 12.sp, color = Win11DangerRed)
+                }
                 previewBitmap != null -> {
-                    Image(
-                        bitmap = previewBitmap!!.asImageBitmap(),
+                    ZoomableBitmap(
+                        bitmap = previewBitmap!!,
                         contentDescription = item.name,
-                        contentScale = ContentScale.Fit,
+                        resetKey = item.path,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                videoFile != null -> {
+                    VideoPreview(
+                        file = videoFile!!,
+                        onError = { videoError = "无法播放此视频（编码格式可能不受支持）" },
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -543,8 +715,33 @@ private fun LivePreviewBody(
                             .verticalScroll(rememberScrollState())
                     )
                 }
-                previewError != null -> {
-                    Text(previewError!!, fontSize = 12.sp, color = Win11DangerRed)
+                pdfRenderer != null -> {
+                    val renderer = pdfRenderer!!
+                    PdfPreviewBody(
+                        pageIndex = pdfPageIndex,
+                        pageCount = renderer.pageCount,
+                        bitmap = pdfBitmap,
+                        rendering = pdfRendering,
+                        onPrev = { goToPdfPage(pdfPageIndex - 1) },
+                        onNext = { goToPdfPage(pdfPageIndex + 1) },
+                        win11 = win11
+                    )
+                }
+                wordPreview != null -> WordPreviewBody(wordPreview!!, win11)
+                pptPreview != null -> PptPreviewBody(pptPreview!!, win11)
+                sheetPreview != null -> XlsxPreviewBody(sheetPreview!!, win11)
+                isLegacyOffice -> {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Win11FileIcon(item = item, modifier = Modifier.size(44.dp))
+                        Text(
+                            "旧版 Office 格式（.doc/.xls/.ppt）暂不支持内联预览，请使用外部应用打开",
+                            fontSize = 12.sp,
+                            color = win11.textSecondary
+                        )
+                    }
                 }
                 else -> {
                     Column(
@@ -566,6 +763,356 @@ private fun LivePreviewBody(
             ) {
                 Text("使用外部应用打开...", fontSize = 12.sp)
             }
+        }
+    }
+}
+
+@Composable
+private fun WordPreviewBody(
+    preview: OfficePreviewParser.DocPreview,
+    win11: Win11Colors
+) {
+    if (preview.paragraphs.isEmpty()) {
+        Text("未找到可预览的文字内容", fontSize = 12.sp, color = win11.textSecondary)
+        return
+    }
+    val paper = if (win11.isDark) Color(0xFF2A2A2A) else Color.White
+    val ink = if (win11.isDark) Color(0xFFEDEDED) else Color(0xFF1F1F1F)
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        // 模拟 Word 纸张页面的视觉预览卡片
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(4.dp),
+            color = paper,
+            border = BorderStroke(1.dp, win11.border),
+            shadowElevation = 2.dp
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                preview.paragraphs.forEach { para ->
+                    val text = para.text
+                    when {
+                        text.isBlank() -> Spacer(Modifier.height(4.dp))
+                        para.headingLevel == 1 -> Text(text, fontSize = 18.sp, fontWeight = FontWeight.Bold, lineHeight = 25.sp, color = ink)
+                        para.headingLevel == 2 -> Text(text, fontSize = 15.sp, fontWeight = FontWeight.Bold, lineHeight = 22.sp, color = ink)
+                        para.headingLevel >= 3 -> Text(text, fontSize = 13.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp, color = ink)
+                        para.bold -> Text(text, fontSize = 12.sp, fontWeight = FontWeight.Bold, lineHeight = 19.sp, color = ink)
+                        else -> Text(text, fontSize = 12.sp, lineHeight = 19.sp, color = ink)
+                    }
+                }
+            }
+        }
+        if (preview.truncated) {
+            Text("—— 内容较长，仅显示前部分 ——", fontSize = 10.sp, color = win11.textSecondary)
+        }
+    }
+}
+
+@Composable
+private fun PptPreviewBody(
+    preview: OfficePreviewParser.PptPreview,
+    win11: Win11Colors
+) {
+    val slideBg = if (win11.isDark) Color(0xFF2A2A2A) else Color.White
+    val ink = if (win11.isDark) Color(0xFFEDEDED) else Color(0xFF1F1F1F)
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        preview.slides.forEach { slide ->
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = slide.title,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = win11.textSecondary
+                )
+                // 每页幻灯片渲染为独立卡片（首个文本块作为标题）
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(4.dp),
+                    color = slideBg,
+                    border = BorderStroke(1.dp, win11.border),
+                    shadowElevation = 1.dp
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (slide.lines.isEmpty()) {
+                            Text("（本页无文字内容）", fontSize = 11.sp, color = win11.textSecondary)
+                        } else {
+                            Text(
+                                text = slide.lines.first(),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                lineHeight = 19.sp,
+                                color = ink,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            slide.lines.drop(1).take(5).forEach { line ->
+                                Text(
+                                    text = "• $line",
+                                    fontSize = 10.sp,
+                                    lineHeight = 15.sp,
+                                    color = ink,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (slide.lines.size > 6) {
+                                Text("… 本页共 ${slide.lines.size} 行文字", fontSize = 9.sp, color = win11.textSecondary)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (preview.truncated) {
+            Text("—— 幻灯片较多，仅显示前部分 ——", fontSize = 10.sp, color = win11.textSecondary)
+        }
+    }
+}
+
+@Composable
+private fun XlsxPreviewBody(
+    preview: OfficePreviewParser.SheetPreview,
+    win11: Win11Colors
+) {
+    if (preview.rows.isEmpty()) {
+        Text("工作表为空", fontSize = 12.sp, color = win11.textSecondary)
+        return
+    }
+    val colCount = preview.rows.maxOfOrNull { it.size } ?: 0
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = preview.sheetName,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = win11.accent
+        )
+        // 真实表格网格：列标 A/B/C + 行号 + 带边框单元格
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+        ) {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Row {
+                    SheetGridCell(text = "", width = 30.dp, header = true, win11 = win11)
+                    for (c in 0 until colCount) {
+                        SheetGridCell(text = columnLetter(c), width = 86.dp, header = true, win11 = win11)
+                    }
+                }
+                preview.rows.forEachIndexed { r, row ->
+                    Row {
+                        SheetGridCell(text = (r + 1).toString(), width = 30.dp, header = true, win11 = win11)
+                        for (c in 0 until colCount) {
+                            SheetGridCell(
+                                text = row.getOrNull(c).orEmpty(),
+                                width = 86.dp,
+                                header = false,
+                                win11 = win11
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (preview.truncated) {
+            Text("—— 工作表较大，仅显示前部分 ——", fontSize = 10.sp, color = win11.textSecondary)
+        }
+    }
+}
+
+@Composable
+private fun SheetGridCell(
+    text: String,
+    width: androidx.compose.ui.unit.Dp,
+    header: Boolean,
+    win11: Win11Colors
+) {
+    val bg = if (header) win11.contentSurfaceAlt else win11.contentSurface
+    Box(
+        modifier = Modifier
+            .width(width)
+            .height(26.dp)
+            .background(bg)
+            .border(0.5.dp, win11.border, RectangleShape)
+            .padding(horizontal = 5.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Text(
+            text = text,
+            fontSize = 10.sp,
+            color = if (header) win11.textSecondary else win11.textPrimary,
+            fontWeight = if (header) FontWeight.Medium else FontWeight.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+private fun columnLetter(index: Int): String {
+    var n = index
+    val sb = StringBuilder()
+    while (n >= 0) {
+        sb.insert(0, ('A' + (n % 26)))
+        n = n / 26 - 1
+    }
+    return sb.toString()
+}
+
+@Composable
+private fun VideoPreview(
+    file: File,
+    onError: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val currentOnError by rememberUpdatedState(onError)
+    var videoView by remember(file.absolutePath) { mutableStateOf<VideoView?>(null) }
+
+    DisposableEffect(file.absolutePath) {
+        onDispose {
+            try {
+                videoView?.stopPlayback()
+            } catch (_: Exception) {
+            }
+            videoView = null
+        }
+    }
+
+    AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            VideoView(ctx).apply {
+                setMediaController(MediaController(ctx))
+                setVideoPath(file.absolutePath)
+                setOnPreparedListener { mp ->
+                    mp.isLooping = false
+                    start()
+                }
+                setOnErrorListener { _, _, _ ->
+                    currentOnError()
+                    true
+                }
+                videoView = this
+            }
+        }
+    )
+}
+
+@Composable
+private fun PdfPreviewBody(
+    pageIndex: Int,
+    pageCount: Int,
+    bitmap: Bitmap?,
+    rendering: Boolean,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+    win11: Win11Colors
+) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            TextButton(onClick = onPrev, enabled = pageIndex > 0 && !rendering) {
+                Text("‹ 上一页", fontSize = 11.sp)
+            }
+            Text(
+                text = if (rendering) "渲染中… ${pageIndex + 1} / $pageCount" else "第 ${pageIndex + 1} / $pageCount 页",
+                fontSize = 11.sp,
+                color = win11.textSecondary
+            )
+            TextButton(onClick = onNext, enabled = pageIndex < pageCount - 1 && !rendering) {
+                Text("下一页 ›", fontSize = 11.sp)
+            }
+        }
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            if (bitmap != null) {
+                Image(
+                    bitmap = bitmap.asImageBitmap(),
+                    contentDescription = "PDF 第 ${pageIndex + 1} 页",
+                    contentScale = ContentScale.FillWidth,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                    Text("正在渲染 PDF 页面…", fontSize = 11.sp, color = win11.textSecondary)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 类似电脑图片查看器的图片预览：双指缩放（1x~4x）+ 拖动平移。
+ */
+@Composable
+private fun ZoomableBitmap(
+    bitmap: Bitmap,
+    contentDescription: String,
+    resetKey: Any,
+    modifier: Modifier = Modifier
+) {
+    var scale by remember(resetKey) { mutableStateOf(1f) }
+    var offset by remember(resetKey) { mutableStateOf(Offset.Zero) }
+
+    Box(
+        modifier = modifier
+            .clipToBounds()
+            .pointerInput(resetKey) {
+                detectTransformGestures { _, pan, zoom, _ ->
+                    val newScale = (scale * zoom).coerceIn(1f, 4f)
+                    scale = newScale
+                    offset = if (newScale > 1f) offset + pan else Offset.Zero
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier.graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                translationX = offset.x
+                translationY = offset.y
+            }
+        ) {
+            Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
@@ -627,6 +1174,9 @@ fun OpenWithDialog(
     onClearDefault: () -> Unit,
     onFallbackSystemChooser: () -> Unit
 ) {
+    val dialogController = remember { Win11DialogController() }
+    val dismissAnimated: () -> Unit = { dialogController.dismiss() }
+
     val win11 = LocalWin11Colors.current
     var selectedApp by remember(state) {
         mutableStateOf(state.apps.firstOrNull { it.isDefault } ?: state.apps.firstOrNull())
@@ -635,6 +1185,7 @@ fun OpenWithDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        controller = dialogController,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
@@ -762,21 +1313,34 @@ fun OpenWithDialog(
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (state.apps.isEmpty()) {
-                    Button(onClick = onFallbackSystemChooser) {
+                    Button(onClick = {
+                            onFallbackSystemChooser()
+                            dismissAnimated()
+                        }) {
                         Text("系统选择器")
                     }
                 } else {
                     val chosen = selectedApp
                     if (!state.isDefaultPickerMode) {
                         OutlinedButton(
-                            onClick = { if (chosen != null) onLaunchOnce(chosen) },
+                            onClick = {
+                                if (chosen != null) {
+                                    onLaunchOnce(chosen)
+                                    dismissAnimated()
+                                }
+                            },
                             enabled = chosen != null
                         ) {
                             Text("仅一次")
                         }
                     }
                     Button(
-                        onClick = { if (chosen != null) onLaunchAlways(chosen) },
+                        onClick = {
+                                if (chosen != null) {
+                                    onLaunchAlways(chosen)
+                                    dismissAnimated()
+                                }
+                            },
                         enabled = chosen != null
                     ) {
                         Text(if (state.isDefaultPickerMode) "设为 .$extLabel 默认" else "始终")
@@ -785,7 +1349,92 @@ fun OpenWithDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = dismissAnimated) {
+                Text("取消")
+            }
+        }
+    )
+}
+
+@Composable
+fun CompressArchiveDialog(
+    selectedCount: Int,
+    initialBaseName: String,
+    onDismiss: () -> Unit,
+    onConfirm: (archiveName: String, format: ArchiveFormat) -> Unit
+) {
+    val dialogController = remember { Win11DialogController() }
+    val dismissAnimated: () -> Unit = { dialogController.dismiss() }
+
+    val win11 = LocalWin11Colors.current
+    var format by remember { mutableStateOf(ArchiveFormat.ZIP) }
+    var name by remember {
+        mutableStateOf("${initialBaseName.ifBlank { "压缩文件" }}.${ArchiveFormat.ZIP.extension}")
+    }
+
+    fun applyFormat(newFormat: ArchiveFormat) {
+        val current = name.trim()
+        val knownExts = ArchiveFormat.entries.map { ".${it.extension}" }
+        val matched = knownExts.firstOrNull { current.lowercase().endsWith(it) }
+        val base = if (matched != null) current.dropLast(matched.length) else current
+        name = "${base.ifBlank { "压缩文件" }}.${newFormat.extension}"
+        format = newFormat
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        controller = dialogController,
+        title = { Text("压缩为压缩包") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "将选中的 $selectedCount 个项目压缩到当前目录。",
+                    fontSize = 13.sp,
+                    color = win11.textSecondary
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ArchiveFormat.createOptions.forEach { option ->
+                        FilterChip(
+                            selected = format == option,
+                            onClick = { applyFormat(option) },
+                            label = { Text(option.label, fontSize = 12.sp) }
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("压缩包文件名") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(min = 260.dp)
+                )
+                Text(
+                    text = "RAR 为专有格式，仅支持解压，不支持创建。",
+                    fontSize = 11.sp,
+                    color = win11.textSecondary
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val trimmed = name.trim()
+                    if (trimmed.isNotEmpty()) {
+                        val suffix = ".${format.extension}"
+                        val finalName = if (trimmed.lowercase().endsWith(suffix)) trimmed else trimmed + suffix
+                        onConfirm(finalName, format)
+                        dismissAnimated()
+                    }
+                },
+                enabled = name.trim().isNotEmpty()
+            ) {
+                Text("压缩")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = dismissAnimated) {
                 Text("取消")
             }
         }
@@ -798,23 +1447,37 @@ fun TextInputDialog(
     label: String,
     initialValue: String,
     confirmText: String,
+    message: String? = null,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit
 ) {
+    val dialogController = remember { Win11DialogController() }
+    val dismissAnimated: () -> Unit = { dialogController.dismiss() }
+
     var value by remember { mutableStateOf(initialValue) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        controller = dialogController,
         title = { Text(title) },
         text = {
-            OutlinedTextField(
-                value = value,
-                onValueChange = { value = it },
-                label = { Text(label) },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(min = 260.dp)
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!message.isNullOrBlank()) {
+                    Text(
+                        text = message,
+                        fontSize = 13.sp,
+                        color = LocalWin11Colors.current.textSecondary
+                    )
+                }
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = { value = it },
+                    label = { Text(label) },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(min = 260.dp)
+                )
+            }
         },
         confirmButton = {
             Button(
@@ -822,6 +1485,7 @@ fun TextInputDialog(
                     val trimmed = value.trim()
                     if (trimmed.isNotEmpty()) {
                         onConfirm(trimmed)
+                        dismissAnimated()
                     }
                 },
                 enabled = value.trim().isNotEmpty()
@@ -830,7 +1494,7 @@ fun TextInputDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = dismissAnimated) {
                 Text("取消")
             }
         }
@@ -843,6 +1507,9 @@ fun DeleteConfirmDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
+    val dialogController = remember { Win11DialogController() }
+    val dismissAnimated: () -> Unit = { dialogController.dismiss() }
+
     val count = selectedItems.size
     val targetDesc = if (count == 1) {
         "“${selectedItems.first().name}”"
@@ -851,18 +1518,57 @@ fun DeleteConfirmDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
+        controller = dialogController,
         title = { Text("确认删除") },
         text = { Text("确定要永久删除 $targetDesc 吗？此操作直接作用于文件系统，无法撤销。") },
         confirmButton = {
             Button(
-                onClick = onConfirm,
+                onClick = {
+                    onConfirm()
+                    dismissAnimated()
+                },
                 colors = ButtonDefaults.buttonColors(containerColor = Win11DangerRed)
             ) {
                 Text("删除", color = Color.White)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = dismissAnimated) {
+                Text("取消")
+            }
+        }
+    )
+}
+
+@Composable
+fun EjectVolumeConfirmDialog(
+    volume: StorageVolumeParcel,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    val dialogController = remember { Win11DialogController() }
+    val dismissAnimated: () -> Unit = { dialogController.dismiss() }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        controller = dialogController,
+        title = { Text("弹出外置存储") },
+        text = {
+            Text(
+                "确定要弹出“${volume.label}”吗？\n\n" +
+                    "弹出将通过 Shizuku 特权服务安全卸载该存储卷。请确保没有正在进行的文件写入或传输，弹出成功后即可拔出设备。"
+            )
+        },
+        confirmButton = {
+            Button(onClick = {
+                onConfirm()
+                dismissAnimated()
+            }) {
+                Text("弹出")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = dismissAnimated) {
                 Text("取消")
             }
         }
@@ -876,11 +1582,15 @@ fun PropertiesDialog(
     onCopyPath: (String) -> Unit,
     folderSummary: String? = null
 ) {
+    val dialogController = remember { Win11DialogController() }
+    val dismissAnimated: () -> Unit = { dialogController.dismiss() }
+
     val parentLocation = item.path.trimEnd('/').substringBeforeLast('/', "").ifEmpty { "/" }
     var copiedPath by remember(item.path) { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        controller = dialogController,
         title = { Text("属性 - ${item.name}", maxLines = 2, overflow = TextOverflow.Ellipsis) },
         text = {
             Column(
@@ -929,7 +1639,7 @@ fun PropertiesDialog(
             }
         },
         confirmButton = {
-            Button(onClick = onDismiss) {
+            Button(onClick = dismissAnimated) {
                 Text("确定")
             }
         }
@@ -1027,11 +1737,15 @@ fun OfficeCreatedPathDialog(
     onCopyPath: (String) -> Unit,
     onOpenWithWps: () -> Unit
 ) {
+    val dialogController = remember { Win11DialogController() }
+    val dismissAnimated: () -> Unit = { dialogController.dismiss() }
+
     val win11 = LocalWin11Colors.current
     var copiedFile by remember(state.item.path) { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        controller = dialogController,
         title = { Text("已就地创建 ${state.item.name}", maxLines = 2, overflow = TextOverflow.Ellipsis) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1057,7 +1771,7 @@ fun OfficeCreatedPathDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = dismissAnimated) {
                 Text("关闭")
             }
         },
@@ -1078,7 +1792,10 @@ fun OfficeCreatedPathDialog(
                     Text(if (copiedFile) "已复制" else "复制地址")
                 }
                 if (state.fallbackUri != null) {
-                    Button(onClick = onOpenWithWps) {
+                    Button(onClick = {
+                        onOpenWithWps()
+                        dismissAnimated()
+                    }) {
                         Text("打开文档")
                     }
                 }

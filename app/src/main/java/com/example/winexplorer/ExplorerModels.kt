@@ -43,6 +43,13 @@ enum class RightPaneMode {
     PREVIEW
 }
 
+/** 主界面标签页的轻量展示信息（完整状态由 MainActivity 持有） */
+data class ExplorerTabUi(
+    val id: String,
+    val title: String,
+    val path: String
+)
+
 enum class ClipboardMode {
     COPY,
     CUT
@@ -137,6 +144,9 @@ data class ExplorerUiState(
     val showItemCheckBoxes: Boolean = false,
     val showFileExtensions: Boolean = true,
     val showHiddenFiles: Boolean = false,
+    val folderOptions: FolderOptionsState = FolderOptionsState(),
+    val contentMatches: Set<String> = emptySet(),
+    val recentFolders: List<String> = emptyList(),
     val searchQuery: String = "",
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
@@ -181,12 +191,15 @@ data class ExplorerUiState(
         get() {
             val trimmedQuery = searchQuery.trim()
             val hasQuery = trimmedQuery.isNotEmpty()
-            val filtered = if (showHiddenFiles && !hasQuery) {
-                items
+            val filtered = if (!hasQuery) {
+                if (showHiddenFiles) items else items.filter { !it.isHidden }
             } else {
+                val includeHidden = showHiddenFiles || folderOptions.searchIncludeHidden
                 items.filter { item ->
-                    (showHiddenFiles || !item.isHidden) &&
-                        (!hasQuery || item.name.contains(trimmedQuery, ignoreCase = true))
+                    if (item.isHidden && !includeHidden) return@filter false
+                    val nameMatch = item.name.contains(trimmedQuery, ignoreCase = true)
+                    val contentMatch = contentMatches.isNotEmpty() && item.path in contentMatches
+                    nameMatch || contentMatch
                 }
             }
             return sortFileItems(filtered, sortColumn, sortOrder)

@@ -2,6 +2,16 @@ package com.example.winexplorer.ui
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -66,8 +76,6 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -80,19 +88,25 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -100,7 +114,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -108,6 +122,12 @@ import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -118,11 +138,19 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.winexplorer.ArchiveFormat
+import com.example.winexplorer.ArchiveManager
+import com.example.winexplorer.FontSettingsManager
+import com.example.winexplorer.FolderOptionsState
+import com.example.winexplorer.ItemClickMode
+import com.example.winexplorer.DetailsColumnStore
 import com.example.winexplorer.ClipboardMode
 import com.example.winexplorer.ClipboardState
 import com.example.winexplorer.ExplorerUiState
+import com.example.winexplorer.ExplorerTabUi
 import com.example.winexplorer.FileItemParcel
 import com.example.winexplorer.GroupByColumn
 import com.example.winexplorer.LanShareStatus
@@ -149,6 +177,12 @@ import com.example.winexplorer.ui.theme.Win11WarningAmber
 import com.example.winexplorer.ui.theme.WinExplorerTheme
 import java.io.File
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+
+/** 列宽适配过渡曲线：Fluent 减速（与浮层/对话框一致） */
+private val ColumnFitEasing = CubicBezierEasing(0.10f, 0.90f, 0.20f, 1.0f)
 
 @Stable
 interface WinExplorerActions {
@@ -163,6 +197,15 @@ interface WinExplorerActions {
     fun toggleItemCheckBoxes()
     fun toggleFileExtensions()
     fun toggleHiddenFiles()
+    fun updateFolderOptions(options: FolderOptionsState)
+    fun applyViewToAllFolders()
+    fun resetFolderViews()
+    fun clearExplorerHistory()
+    fun selectTab(tabId: String)
+    fun newTab()
+    fun closeTab(tabId: String)
+    fun popOutTab(tabId: String)
+    fun nextTab()
     fun setViewMode(mode: ViewMode)
     fun setRightPaneMode(mode: RightPaneMode)
     fun setSort(column: SortColumn, order: SortOrder)
@@ -185,6 +228,9 @@ interface WinExplorerActions {
     fun createOfficeDocumentAndOpenWps(type: OfficeDocType)
     fun renameItem(item: FileItemParcel, newName: String)
     fun deleteSelected()
+    fun compressSelected(archiveName: String, format: ArchiveFormat)
+    fun extractArchive(archive: FileItemParcel, targetFolderName: String)
+    fun ejectVolume(volume: StorageVolumeParcel)
     fun requestShizukuPermission()
     fun openShizukuApp()
     fun requestAllFilesAccess()
@@ -207,21 +253,57 @@ private enum class ActiveDialog {
     DELETE_CONFIRM,
     PROPERTIES,
     MAP_NETWORK_DRIVE,
-    SHARE_DIALOG
+    SHARE_DIALOG,
+    COMPRESS_ARCHIVE,
+    EJECT_VOLUME,
+    EXTRACT_ARCHIVE,
+    FONT_SETTINGS,
+    FOLDER_OPTIONS
+}
+
+/** 「通过单击打开项目」模式（文件夹选项 · 常规） */
+private val LocalSingleClickOpen = compositionLocalOf { false }
+
+/** 按「文件夹选项」过滤后的侧栏快速访问条目 */
+private fun filteredQuickAccessEntries(options: FolderOptionsState): List<QuickAccessEntry> {
+    return ExplorerUiState.defaultQuickAccess.filter { entry ->
+        when (entry.iconKey) {
+            "this_pc" -> options.showThisPc
+            "download", "pictures", "documents" -> options.showCommonFolders
+            else -> true
+        }
+    }
 }
 
 private val LocalRequestShare = compositionLocalOf<(String, List<FileItemParcel>) -> Unit> {
     { _, _ -> }
 }
 
+private val LocalRequestCompress = compositionLocalOf<() -> Unit> { {} }
+
+private val LocalRequestExtract = compositionLocalOf<(FileItemParcel) -> Unit> { {} }
+
+/** 地址栏/搜索框等主窗口文本输入框的焦点变化回调（供 Activity 键盘分发判断是否让出发编辑按键） */
+private val LocalTextInputFocusListener = compositionLocalOf<((Boolean) -> Unit)?> { null }
+
 @Composable
 fun WinExplorerScreen(
     state: ExplorerUiState,
     actions: WinExplorerActions,
     modifier: Modifier = Modifier,
-    focusRequester: FocusRequester = remember { FocusRequester() }
+    focusRequester: FocusRequester = remember { FocusRequester() },
+    onFontSettingsApplied: () -> Unit = {},
+    tabs: List<ExplorerTabUi> = emptyList(),
+    activeTabId: String = "",
+    onTextInputFocusChanged: (Boolean) -> Unit = {},
+    deleteKeyRequestTick: Int = 0,
+    renameKeyRequestTick: Int = 0,
+    newFolderKeyRequestTick: Int = 0,
+    propertiesKeyRequestTick: Int = 0
 ) {
     val win11 = LocalWin11Colors.current
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val fontSettingsManager = remember(appContext) { FontSettingsManager(appContext) }
     var activeDialog by remember { mutableStateOf(ActiveDialog.NONE) }
     var dialogTargetItem by remember { mutableStateOf<FileItemParcel?>(null) }
     var editingSmbConnection by remember { mutableStateOf<SmbConnectionConfig?>(null) }
@@ -229,6 +311,12 @@ fun WinExplorerScreen(
     var shareTargetDir by remember { mutableStateOf(ExplorerUiState.DEFAULT_ROOT_PATH) }
     var shareTargetItems by remember { mutableStateOf<List<FileItemParcel>>(emptyList()) }
     var compactDrawerOpen by remember { mutableStateOf(false) }
+    var ejectTargetVolume by remember { mutableStateOf<StorageVolumeParcel?>(null) }
+    var rightPaneCollapsed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(state.rightPaneMode) {
+        rightPaneCollapsed = false
+    }
 
     val visibleItems = remember(
         state.items,
@@ -244,6 +332,50 @@ fun WinExplorerScreen(
         else visibleItems.filter { it.path in state.selectedPaths }
     }
     val singleSelected = selectedItems.singleOrNull()
+
+    // 硬件键盘快捷键（Activity.dispatchKeyEvent）触发的弹窗请求
+    var handledDeleteTick by remember { mutableStateOf(deleteKeyRequestTick) }
+    var handledRenameTick by remember { mutableStateOf(renameKeyRequestTick) }
+    var handledNewFolderTick by remember { mutableStateOf(newFolderKeyRequestTick) }
+    var handledPropertiesTick by remember { mutableStateOf(propertiesKeyRequestTick) }
+    LaunchedEffect(deleteKeyRequestTick) {
+        if (deleteKeyRequestTick > handledDeleteTick) {
+            handledDeleteTick = deleteKeyRequestTick
+            if (activeDialog == ActiveDialog.NONE && selectedItems.isNotEmpty() && !state.isVirtualRoot) {
+                activeDialog = ActiveDialog.DELETE_CONFIRM
+            }
+        }
+    }
+    LaunchedEffect(renameKeyRequestTick) {
+        if (renameKeyRequestTick > handledRenameTick) {
+            handledRenameTick = renameKeyRequestTick
+            val item = singleSelected
+            if (activeDialog == ActiveDialog.NONE && item != null && !state.isVirtualRoot) {
+                dialogTargetItem = item
+                activeDialog = ActiveDialog.RENAME
+            }
+        }
+    }
+    LaunchedEffect(newFolderKeyRequestTick) {
+        if (newFolderKeyRequestTick > handledNewFolderTick) {
+            handledNewFolderTick = newFolderKeyRequestTick
+            if (activeDialog == ActiveDialog.NONE && !state.isVirtualRoot) {
+                activeDialog = ActiveDialog.NEW_FOLDER
+            }
+        }
+    }
+    LaunchedEffect(propertiesKeyRequestTick) {
+        if (propertiesKeyRequestTick > handledPropertiesTick) {
+            handledPropertiesTick = propertiesKeyRequestTick
+            val item = singleSelected
+            if (activeDialog == ActiveDialog.NONE && item != null && !state.isVirtualRoot) {
+                dialogTargetItem = item
+                activeDialog = ActiveDialog.PROPERTIES
+            }
+        }
+    }
+
+    val localFocusManager = LocalFocusManager.current
 
     val currentSelectedPaths by rememberUpdatedState(state.selectedPaths)
     val onRequestRenameItem: (FileItemParcel) -> Unit = remember {
@@ -279,36 +411,41 @@ fun WinExplorerScreen(
         activeDialog = ActiveDialog.SHARE_DIALOG
     }
 
-    CompositionLocalProvider(LocalRequestShare provides openShareDialog) {
+    val openCompressDialog: () -> Unit = { activeDialog = ActiveDialog.COMPRESS_ARCHIVE }
+    val openExtractDialog: (FileItemParcel) -> Unit = { item ->
+        dialogTargetItem = item
+        activeDialog = ActiveDialog.EXTRACT_ARCHIVE
+    }
+
+    CompositionLocalProvider(
+        LocalRequestShare provides openShareDialog,
+        LocalRequestCompress provides openCompressDialog,
+        LocalRequestExtract provides openExtractDialog,
+        LocalSingleClickOpen provides (state.folderOptions.clickMode == ItemClickMode.SINGLE),
+        LocalTextInputFocusListener provides onTextInputFocusChanged
+    ) {
         BoxWithConstraints(
             modifier = modifier
                 .fillMaxSize()
                 .background(win11.windowBackground)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .focusRequester(focusRequester)
-                .onKeyEvent { event ->
-                    if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
-                    when (event.key) {
-                        Key.F2 -> {
-                            if (singleSelected != null && !state.isVirtualRoot) {
-                                dialogTargetItem = singleSelected
-                                activeDialog = ActiveDialog.RENAME
-                                true
-                            } else false
-                        }
-                        Key.Delete -> {
-                            if (selectedItems.isNotEmpty() && !state.isVirtualRoot) {
-                                activeDialog = ActiveDialog.DELETE_CONFIRM
-                                true
-                            } else false
-                        }
-                        else -> false
-                    }
-                }
         ) {
             val isCompact = maxWidth < 720.dp
 
             Column(modifier = Modifier.fillMaxSize()) {
+                // 0. 标签页栏（新建标签页 / 切换 / 关闭 / 拖出为独立窗口）
+                if (tabs.isNotEmpty()) {
+                    ExplorerTabBar(
+                        tabs = tabs,
+                        activeTabId = activeTabId,
+                        onSelectTab = actions::selectTab,
+                        onNewTab = actions::newTab,
+                        onCloseTab = actions::closeTab,
+                        onPopOutTab = actions::popOutTab
+                    )
+                }
+
                 // 1. Shizuku 与存储权限异常提示条（仅在确实存在权限问题时显示，绑定/后台切换全程静默）
                 val showAuthBanner = state.shizukuState == ShizukuConnectionState.PERMISSION_REQUIRED ||
                     (state.shizukuState == ShizukuConnectionState.NOT_RUNNING && !state.hasAllFilesAccess)
@@ -359,6 +496,11 @@ fun WinExplorerScreen(
                             activeDialog = ActiveDialog.DELETE_CONFIRM
                         }
                     },
+                    onCompress = {
+                        if (selectedItems.isNotEmpty() && !state.isVirtualRoot) {
+                            activeDialog = ActiveDialog.COMPRESS_ARCHIVE
+                        }
+                    },
                     onSelectAll = actions::selectAll,
                     onRefresh = actions::refresh,
                     onShowProperties = {
@@ -368,6 +510,8 @@ fun WinExplorerScreen(
                         }
                     },
                     onOpenMapNetworkDrive = { openMapDriveDialog(null, null) },
+                    onOpenFontSettings = { activeDialog = ActiveDialog.FONT_SETTINGS },
+                    onOpenFolderOptions = { activeDialog = ActiveDialog.FOLDER_OPTIONS },
                     actions = actions
                 )
 
@@ -404,11 +548,14 @@ fun WinExplorerScreen(
                             AnimatedVisibility(visible = state.isSidebarVisible) {
                                 Row(modifier = Modifier.fillMaxHeight()) {
                                     QuickAccessSidebar(
-                                        entries = ExplorerUiState.defaultQuickAccess,
+                                        entries = filteredQuickAccessEntries(state.folderOptions),
                                         volumes = state.storageVolumes,
                                         smbConnections = state.smbConnections,
                                         lanShareStatus = state.lanShareStatus,
                                         currentPath = state.currentPath,
+                                        recentFolders = state.recentFolders,
+                                        showRecentFiles = state.folderOptions.showRecentFiles,
+                                        showNetwork = state.folderOptions.showNetwork,
                                         onSelectPath = actions::navigateTo,
                                         modifier = Modifier.width(216.dp)
                                     )
@@ -438,6 +585,10 @@ fun WinExplorerScreen(
                                                 smbConnections = state.smbConnections,
                                                 onOpenVolume = { vol -> actions.navigateTo(vol.path) },
                                                 onRefreshVolumes = actions::refreshVolumes,
+                                                onEjectVolume = { vol ->
+                                                    ejectTargetVolume = vol
+                                                    activeDialog = ActiveDialog.EJECT_VOLUME
+                                                },
                                                 onOpenSmbConnection = { conn -> actions.navigateTo(conn.rootSmbPath) },
                                                 onEditSmbConnection = { conn -> openMapDriveDialog(conn, null) },
                                                 onDisconnectSmbConnection = { conn -> actions.removeSmbConnection(conn.id) },
@@ -567,26 +718,70 @@ fun WinExplorerScreen(
                             }
                         }
 
-                        // 平板/桌面宽屏下的右侧详细信息/预览窗格
+                        // 平板/桌面宽屏下的右侧详细信息/预览窗格（可收起为窄条，点击窄条重新展开）
                         if (!isCompact && state.rightPaneMode != RightPaneMode.NONE && !state.isVirtualRoot) {
                             VerticalDivider(color = win11.border, thickness = 1.dp)
-                            RightInspectorPane(
-                                mode = state.rightPaneMode,
-                                selectedItems = selectedItems,
-                                onClose = { actions.setRightPaneMode(RightPaneMode.NONE) },
-                                onOpenWith = actions::onOpenWith,
-                                onSelectDefaultApp = actions::onSelectDefaultApp,
-                                onCopyPath = actions::copyPathToClipboard,
-                                loadPreviewFile = actions::loadPreviewFile,
-                                modifier = Modifier
-                                    .width(270.dp)
-                                    .fillMaxHeight()
-                            )
+                            if (rightPaneCollapsed) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(34.dp)
+                                        .fillMaxHeight()
+                                        .background(win11.contentSurfaceAlt)
+                                        .clickable { rightPaneCollapsed = false },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = AppIcons.ChevronRight,
+                                            contentDescription = "展开预览窗格",
+                                            tint = win11.accent,
+                                            modifier = Modifier
+                                                .size(18.dp)
+                                                .rotate(180f)
+                                        )
+                                        Text(
+                                            text = "预览",
+                                            fontSize = 11.sp,
+                                            color = win11.textSecondary
+                                        )
+                                    }
+                                }
+                            } else {
+                                RightInspectorPane(
+                                    mode = state.rightPaneMode,
+                                    selectedItems = selectedItems,
+                                    onClose = { actions.setRightPaneMode(RightPaneMode.NONE) },
+                                    onCollapse = { rightPaneCollapsed = true },
+                                    onOpenWith = actions::onOpenWith,
+                                    onSelectDefaultApp = actions::onSelectDefaultApp,
+                                    onCopyPath = actions::copyPathToClipboard,
+                                    loadPreviewFile = actions::loadPreviewFile,
+                                    modifier = Modifier
+                                        .width(270.dp)
+                                        .fillMaxHeight()
+                                )
+                            }
                         }
                     }
 
-                    // 手机窄屏滑出快速访问抽屉
-                    if (isCompact && compactDrawerOpen) {
+                    // 手机窄屏滑出快速访问抽屉（淡入 + 自左滑入）
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = isCompact && compactDrawerOpen,
+                        enter = fadeIn(tween(140, easing = LinearOutSlowInEasing)) +
+                            slideInHorizontally(
+                                animationSpec = tween(200, easing = FastOutSlowInEasing),
+                                initialOffsetX = { -it }
+                            ),
+                        exit = fadeOut(tween(100, easing = FastOutLinearInEasing)) +
+                            slideOutHorizontally(
+                                animationSpec = tween(150, easing = FastOutLinearInEasing),
+                                targetOffsetX = { -it }
+                            ),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -595,11 +790,14 @@ fun WinExplorerScreen(
                         ) {
                             Row(modifier = Modifier.fillMaxHeight()) {
                                 QuickAccessSidebar(
-                                    entries = ExplorerUiState.defaultQuickAccess,
+                                    entries = filteredQuickAccessEntries(state.folderOptions),
                                     volumes = state.storageVolumes,
                                     smbConnections = state.smbConnections,
                                     lanShareStatus = state.lanShareStatus,
                                     currentPath = state.currentPath,
+                                    recentFolders = state.recentFolders,
+                                    showRecentFiles = state.folderOptions.showRecentFiles,
+                                    showNetwork = state.folderOptions.showNetwork,
                                     onSelectPath = { path ->
                                         compactDrawerOpen = false
                                         actions.navigateTo(path)
@@ -647,7 +845,6 @@ fun WinExplorerScreen(
                 onDismiss = { activeDialog = ActiveDialog.NONE },
                 onConfirm = { name ->
                     actions.createDirectory(name)
-                    activeDialog = ActiveDialog.NONE
                 }
             )
         }
@@ -661,7 +858,6 @@ fun WinExplorerScreen(
                 onDismiss = { activeDialog = ActiveDialog.NONE },
                 onConfirm = { name ->
                     actions.createFile(name)
-                    activeDialog = ActiveDialog.NONE
                 }
             )
         }
@@ -677,7 +873,6 @@ fun WinExplorerScreen(
                     onDismiss = { activeDialog = ActiveDialog.NONE },
                     onConfirm = { newName ->
                         actions.renameItem(item, newName)
-                        activeDialog = ActiveDialog.NONE
                     }
                 )
             }
@@ -689,7 +884,6 @@ fun WinExplorerScreen(
                 onDismiss = { activeDialog = ActiveDialog.NONE },
                 onConfirm = {
                     actions.deleteSelected()
-                    activeDialog = ActiveDialog.NONE
                 }
             )
         }
@@ -717,11 +911,14 @@ fun WinExplorerScreen(
             MapNetworkDriveDialog(
                 initialConnection = editingSmbConnection,
                 prefillHost = prefillSmbHost,
-                onDismiss = { activeDialog = ActiveDialog.NONE },
+                onDismiss = {
+                    activeDialog = ActiveDialog.NONE
+                    editingSmbConnection = null
+                    prefillSmbHost = null
+                },
                 onTestConnection = actions::testSmbConnection,
                 onSaveConnection = { cfg ->
                     actions.saveSmbConnection(cfg)
-                    activeDialog = ActiveDialog.NONE
                 }
             )
         }
@@ -735,10 +932,79 @@ fun WinExplorerScreen(
                 onStartLanShare = { cfg -> actions.startLanShare(cfg) },
                 onStopLanShare = { actions.stopLanShare() },
                 onSystemShare = { files ->
-                    activeDialog = ActiveDialog.NONE
                     actions.shareViaSystem(files)
                 },
                 onCopyText = actions::copyPathToClipboard
+            )
+        }
+
+        ActiveDialog.COMPRESS_ARCHIVE -> {
+            val targets = selectedItems
+            if (targets.isNotEmpty()) {
+                CompressArchiveDialog(
+                    selectedCount = targets.size,
+                    initialBaseName = ArchiveManager.defaultArchiveBaseName(targets, state.currentPath),
+                    onDismiss = { activeDialog = ActiveDialog.NONE },
+                    onConfirm = { name, format ->
+                        actions.compressSelected(name, format)
+                    }
+                )
+            }
+        }
+
+        ActiveDialog.EXTRACT_ARCHIVE -> {
+            val item = dialogTargetItem
+            if (item != null && ArchiveFormat.fromFileName(item.name) != null) {
+                val defaultFolder = item.name.substringBeforeLast('.', item.name).ifBlank { "解压文件" }
+                TextInputDialog(
+                    title = "解压压缩包",
+                    label = "目标文件夹名称",
+                    initialValue = defaultFolder,
+                    confirmText = "解压",
+                    message = "将“${item.name}”解压到当前目录下的该文件夹中。",
+                    onDismiss = {
+                        activeDialog = ActiveDialog.NONE
+                        dialogTargetItem = null
+                    },
+                    onConfirm = { name ->
+                        actions.extractArchive(item, name)
+                    }
+                )
+            }
+        }
+
+        ActiveDialog.EJECT_VOLUME -> {
+            val vol = ejectTargetVolume
+            if (vol != null) {
+                EjectVolumeConfirmDialog(
+                    volume = vol,
+                    onDismiss = {
+                        activeDialog = ActiveDialog.NONE
+                        ejectTargetVolume = null
+                    },
+                    onConfirm = {
+                        actions.ejectVolume(vol)
+                    }
+                )
+            }
+        }
+
+        ActiveDialog.FONT_SETTINGS -> {
+            FontSettingsDialog(
+                manager = fontSettingsManager,
+                onDismiss = { activeDialog = ActiveDialog.NONE },
+                onApplied = onFontSettingsApplied
+            )
+        }
+
+        ActiveDialog.FOLDER_OPTIONS -> {
+            FolderOptionsDialog(
+                options = state.folderOptions,
+                onDismiss = { activeDialog = ActiveDialog.NONE },
+                onApply = { options -> actions.updateFolderOptions(options) },
+                onApplyViewToFolders = { actions.applyViewToAllFolders() },
+                onResetFolders = { actions.resetFolderViews() },
+                onClearHistory = { actions.clearExplorerHistory() }
             )
         }
 
@@ -850,10 +1116,13 @@ private fun CommandToolbar(
     onRename: () -> Unit,
     onShare: () -> Unit,
     onDelete: () -> Unit,
+    onCompress: () -> Unit,
     onSelectAll: () -> Unit,
     onRefresh: () -> Unit,
     onShowProperties: () -> Unit,
     onOpenMapNetworkDrive: () -> Unit,
+    onOpenFontSettings: () -> Unit,
+    onOpenFolderOptions: () -> Unit,
     actions: WinExplorerActions
 ) {
     val win11 = LocalWin11Colors.current
@@ -1017,6 +1286,13 @@ private fun CommandToolbar(
             tint = if (hasSelection && !state.isVirtualRoot) Win11DangerRed else null,
             onClick = onDelete
         )
+        ToolbarIconButton(
+            icon = AppIcons.Archive,
+            label = null,
+            tooltip = "压缩为 ZIP",
+            enabled = hasSelection && !state.isVirtualRoot,
+            onClick = onCompress
+        )
 
         ToolbarDivider()
 
@@ -1080,7 +1356,7 @@ private fun CommandToolbar(
                     DropdownMenu(
                         expanded = groupBySubMenuExpanded,
                         onDismissRequest = { groupBySubMenuExpanded = false },
-                        offset = DpOffset(x = 160.dp, y = (-32).dp)
+                        submenu = true
                     ) {
                         GroupByColumn.entries.forEach { col ->
                             DropdownMenuItem(
@@ -1193,7 +1469,7 @@ private fun CommandToolbar(
                     DropdownMenu(
                         expanded = showSubMenuExpanded,
                         onDismissRequest = { showSubMenuExpanded = false },
-                        offset = DpOffset(x = 180.dp, y = (-32).dp)
+                        submenu = true
                     ) {
                         ShowSubMenuItem(
                             label = "导航窗格",
@@ -1250,8 +1526,19 @@ private fun CommandToolbar(
             }
         }
 
-        // “...” 更多菜单
-        Box {
+        // “...” 更多菜单（Windows 风格向下滑出浮层）
+        var moreAnchorBounds by remember { mutableStateOf<androidx.compose.ui.unit.IntRect?>(null) }
+        Box(
+            modifier = Modifier.onGloballyPositioned { coords ->
+                val rect = coords.boundsInWindow()
+                moreAnchorBounds = androidx.compose.ui.unit.IntRect(
+                    left = rect.left.roundToInt(),
+                    top = rect.top.roundToInt(),
+                    right = rect.right.roundToInt(),
+                    bottom = rect.bottom.roundToInt()
+                )
+            }
+        ) {
             ToolbarIconButton(
                 icon = AppIcons.MoreHoriz,
                 label = null,
@@ -1259,25 +1546,28 @@ private fun CommandToolbar(
                 enabled = true,
                 onClick = { moreMenuExpanded = true }
             )
-            DropdownMenu(
+            Win11FlyoutMenu(
                 expanded = moreMenuExpanded,
-                onDismissRequest = { moreMenuExpanded = false }
+                onDismissRequest = { moreMenuExpanded = false },
+                anchorBounds = moreAnchorBounds
             ) {
-                DropdownMenuItem(
-                    text = { Text("映射网络驱动器...") },
-                    leadingIcon = { Icon(AppIcons.AddLink, contentDescription = null) },
+                Win11FlyoutMenuItem(
+                    text = "映射网络驱动器...",
+                    leadingIcon = {
+                        Icon(AppIcons.AddLink, contentDescription = null, modifier = Modifier.size(16.dp))
+                    },
                     onClick = {
                         moreMenuExpanded = false
                         onOpenMapNetworkDrive()
                     }
                 )
-                DropdownMenuItem(
-                    text = { Text("打开“网络”视图") },
+                Win11FlyoutMenuItem(
+                    text = "打开“网络”视图",
                     leadingIcon = {
                         Image(
                             painter = painterResource(R.drawable.win11_ic_network),
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                     },
                     onClick = {
@@ -1285,31 +1575,58 @@ private fun CommandToolbar(
                         actions.navigateTo(ExplorerUiState.NETWORK_PATH)
                     }
                 )
-                HorizontalDivider()
-                DropdownMenuItem(
-                    text = { Text("全选 (Ctrl+A)") },
-                    leadingIcon = { Icon(AppIcons.SelectAll, contentDescription = null) },
+                Win11FlyoutDivider()
+                Win11FlyoutMenuItem(
+                    text = "全选 (Ctrl+A)",
                     enabled = !state.isVirtualRoot,
+                    leadingIcon = {
+                        Icon(AppIcons.SelectAll, contentDescription = null, modifier = Modifier.size(16.dp))
+                    },
                     onClick = {
                         moreMenuExpanded = false
                         onSelectAll()
                     }
                 )
-                DropdownMenuItem(
-                    text = { Text("刷新 (F5)") },
-                    leadingIcon = { Icon(Icons.Default.Refresh, contentDescription = null) },
+                Win11FlyoutMenuItem(
+                    text = "刷新 (F5)",
+                    leadingIcon = {
+                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    },
                     onClick = {
                         moreMenuExpanded = false
                         onRefresh()
                     }
                 )
-                DropdownMenuItem(
-                    text = { Text("属性") },
-                    leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) },
+                Win11FlyoutMenuItem(
+                    text = "属性",
                     enabled = hasSingleSelection && !state.isVirtualRoot,
+                    leadingIcon = {
+                        Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(16.dp))
+                    },
                     onClick = {
                         moreMenuExpanded = false
                         onShowProperties()
+                    }
+                )
+                Win11FlyoutDivider()
+                Win11FlyoutMenuItem(
+                    text = "字体设置...",
+                    leadingIcon = {
+                        Icon(AppIcons.TextFormat, contentDescription = null, modifier = Modifier.size(16.dp))
+                    },
+                    onClick = {
+                        moreMenuExpanded = false
+                        onOpenFontSettings()
+                    }
+                )
+                Win11FlyoutMenuItem(
+                    text = "文件夹选项...",
+                    leadingIcon = {
+                        Icon(AppIcons.Description, contentDescription = null, modifier = Modifier.size(16.dp))
+                    },
+                    onClick = {
+                        moreMenuExpanded = false
+                        onOpenFolderOptions()
                     }
                 )
             }
@@ -1458,9 +1775,15 @@ private fun AddressNavigationBar(
     onSearchQueryChange: (String) -> Unit
 ) {
     val win11 = LocalWin11Colors.current
+    val textFocusListener = LocalTextInputFocusListener.current
     var isEditingPath by remember { mutableStateOf(false) }
     var pathDraft by remember(currentPath) { mutableStateOf(currentPath) }
     var searchExpanded by remember { mutableStateOf(false) }
+
+    // 编辑框离开组合（提交/取消/切换布局）时复位焦点标记，避免快捷键一直被让出
+    DisposableEffect(isEditingPath) {
+        onDispose { if (isEditingPath) textFocusListener?.invoke(false) }
+    }
 
     Column(
         modifier = Modifier
@@ -1535,7 +1858,16 @@ private fun AddressNavigationBar(
                                     }
                                 }
                             ),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .onFocusChanged { textFocusListener?.invoke(it.isFocused) }
+                                .onPreviewKeyEvent { e ->
+                                    if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) {
+                                        isEditingPath = false
+                                        textFocusListener?.invoke(false)
+                                        true
+                                    } else false
+                                }
                         )
                         IconButton(
                             onClick = { isEditingPath = false },
@@ -1783,6 +2115,11 @@ private fun SearchInputBox(
     modifier: Modifier = Modifier
 ) {
     val win11 = LocalWin11Colors.current
+    val textFocusListener = LocalTextInputFocusListener.current
+    val localFocusManager = LocalFocusManager.current
+    DisposableEffect(Unit) {
+        onDispose { textFocusListener?.invoke(false) }
+    }
     Surface(
         modifier = modifier.heightIn(min = 38.dp),
         shape = RoundedCornerShape(6.dp),
@@ -1820,7 +2157,15 @@ private fun SearchInputBox(
                         fontSize = 12.sp
                     ),
                     cursorBrush = SolidColor(win11.accent),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { textFocusListener?.invoke(it.isFocused) }
+                        .onPreviewKeyEvent { e ->
+                            if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) {
+                                if (query.isNotEmpty()) onQueryChange("") else localFocusManager.clearFocus()
+                                true
+                            } else false
+                        }
                 )
             }
             if (query.isNotEmpty()) {
@@ -1845,7 +2190,10 @@ private fun QuickAccessSidebar(
     lanShareStatus: LanShareStatus,
     currentPath: String,
     onSelectPath: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    recentFolders: List<String> = emptyList(),
+    showRecentFiles: Boolean = true,
+    showNetwork: Boolean = true
 ) {
     val win11 = LocalWin11Colors.current
     val externalVolumes = volumes.filter { !it.isPrimary }
@@ -1912,29 +2260,52 @@ private fun QuickAccessSidebar(
             }
         }
 
-        // Windows 11 风格“网络”分支（网络首页 + 已映射 SMB 驱动器 + 本机共享状态）
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = "网络与共享",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = win11.textSecondary,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-        )
-        SidebarNavItem(
-            label = if (lanShareStatus.isRunning) "网络 (共享中)" else "网络",
-            iconRes = R.drawable.win11_ic_network,
-            selected = currentPath == ExplorerUiState.NETWORK_PATH,
-            onClick = { onSelectPath(ExplorerUiState.NETWORK_PATH) }
-        )
-        smbConnections.forEach { conn ->
-            val selected = currentPath.startsWith("${ExplorerUiState.SMB_PREFIX}${conn.id}/")
-            SidebarNavItem(
-                label = "${conn.displayName} (${conn.driveLetter})",
-                iconRes = R.drawable.win11_ic_network_drive,
-                selected = selected,
-                onClick = { onSelectPath(conn.rootSmbPath) }
+        if (showRecentFiles && recentFolders.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "最近访问",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = win11.textSecondary,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
             )
+            recentFolders.take(6).forEach { path ->
+                val selected = currentPath.trimEnd('/') == path.trimEnd('/')
+                val label = path.trimEnd('/').substringAfterLast('/').ifBlank { path }
+                SidebarNavItem(
+                    label = label,
+                    iconRes = R.drawable.win11_ic_folder_documents,
+                    selected = selected,
+                    onClick = { onSelectPath(path) }
+                )
+            }
+        }
+
+        // Windows 11 风格“网络”分支（网络首页 + 已映射 SMB 驱动器 + 本机共享状态）
+        if (showNetwork) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "网络与共享",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = win11.textSecondary,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            )
+            SidebarNavItem(
+                label = if (lanShareStatus.isRunning) "网络 (共享中)" else "网络",
+                iconRes = R.drawable.win11_ic_network,
+                selected = currentPath == ExplorerUiState.NETWORK_PATH,
+                onClick = { onSelectPath(ExplorerUiState.NETWORK_PATH) }
+            )
+            smbConnections.forEach { conn ->
+                val selected = currentPath.startsWith("${ExplorerUiState.SMB_PREFIX}${conn.id}/")
+                SidebarNavItem(
+                    label = "${conn.displayName} (${conn.driveLetter})",
+                    iconRes = R.drawable.win11_ic_network_drive,
+                    selected = selected,
+                    onClick = { onSelectPath(conn.rootSmbPath) }
+                )
+            }
         }
     }
 }
@@ -2009,6 +2380,7 @@ private fun FileViewportPane(
     onRequestMapNetworkDrive: () -> Unit
 ) {
     val win11 = LocalWin11Colors.current
+    val localFocusManager = LocalFocusManager.current
     val listState = rememberLazyListState()
     var blankContextMenuExpanded by remember { mutableStateOf(false) }
     var blankMenuAnchor by remember { mutableStateOf(IntOffset.Zero) }
@@ -2033,18 +2405,201 @@ private fun FileViewportPane(
         }
     }
 
-    Column(
+    val density = LocalDensity.current
+    val appContext = LocalContext.current.applicationContext
+    val columnStore = remember(appContext) { DetailsColumnStore(appContext) }
+    var visibleColumnSet by remember { mutableStateOf(columnStore.loadVisibleColumns()) }
+    var savedFractions by remember { mutableStateOf(columnStore.loadFractions()) }
+    var showColumnChooser by remember { mutableStateOf(false) }
+
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(win11.contentSurface)
+    ) {
+        val effectiveColumns = remember(visibleColumnSet, isCompact) {
+            val base = SortColumn.entries.filter { it in visibleColumnSet }
+            val filtered = if (isCompact) base.filter { it != SortColumn.TYPE } else base
+            when {
+                filtered.isEmpty() -> listOf(SortColumn.NAME)
+                SortColumn.NAME in filtered -> filtered
+                else -> listOf(SortColumn.NAME) + filtered
+            }
+        }
+        val handleCount = (effectiveColumns.size - 1).coerceAtLeast(0)
+        val extraBeforeColumns = (if (state.showItemCheckBoxes) 34.dp else 0.dp) + 28.dp + COLUMN_HANDLE_WIDTH * handleCount
+        val columnsTotalDp = (maxWidth - 16.dp - extraBeforeColumns).coerceAtLeast(120.dp)
+        val columnsTotalPx = with(density) { columnsTotalDp.toPx() }
+        val minWidthsPx = COLUMN_MIN_WIDTHS.mapValues { with(density) { it.value.toPx() } }
+        val visibleFractions = remember(savedFractions, effectiveColumns) {
+            normalizedVisibleFractions(savedFractions, effectiveColumns)
+        }
+
+        // 布局用列宽比例：拖拽时直接吸附跟随手指；适配列宽、列显隐切换时做平滑过渡
+        val layoutFractions = remember {
+            val stored = columnStore.loadFractions()
+            mutableStateMapOf<SortColumn, Float>().apply {
+                SortColumn.entries.forEach { col ->
+                    put(col, stored[col] ?: DetailsColumnStore.DEFAULT_FRACTIONS.getValue(col))
+                }
+            }
+        }
+        val columnAnimScope = rememberCoroutineScope()
+        var columnAnimJob by remember { mutableStateOf<Job?>(null) }
+        var layoutFractionsInitialized by remember { mutableStateOf(false) }
+
+        fun snapColumnFractions(target: Map<SortColumn, Float>) {
+            columnAnimJob?.cancel()
+            columnAnimJob = null
+            SortColumn.entries.forEach { col ->
+                layoutFractions[col] = if (col in effectiveColumns) target[col] ?: 0f else 0f
+            }
+        }
+
+        fun animateColumnFractions(target: Map<SortColumn, Float>) {
+            columnAnimJob?.cancel()
+            val starts = SortColumn.entries.associateWith { col ->
+                layoutFractions[col] ?: DetailsColumnStore.DEFAULT_FRACTIONS.getValue(col)
+            }
+            val goals = SortColumn.entries.associateWith { col ->
+                if (col in effectiveColumns) target[col] ?: 0f else 0f
+            }
+            columnAnimJob = columnAnimScope.launch {
+                coroutineScope {
+                    SortColumn.entries.forEach { col ->
+                        val start = starts.getValue(col)
+                        val goal = goals.getValue(col)
+                        if (kotlin.math.abs(goal - start) < 0.0005f) {
+                            layoutFractions[col] = goal
+                        } else {
+                            launch {
+                                animate(
+                                    initialValue = start,
+                                    targetValue = goal,
+                                    animationSpec = tween(durationMillis = 240, easing = ColumnFitEasing)
+                                ) { value, _ ->
+                                    layoutFractions[col] = value
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        LaunchedEffect(effectiveColumns) {
+            val target = normalizedVisibleFractions(savedFractions, effectiveColumns)
+            if (!layoutFractionsInitialized) {
+                layoutFractionsInitialized = true
+                snapColumnFractions(target)
+            } else {
+                animateColumnFractions(target)
+            }
+        }
+
+        val animatedFractions = effectiveColumns.associateWith { col ->
+            layoutFractions[col] ?: (visibleFractions[col] ?: 0f)
+        }
+        val animatedFractionSum = animatedFractions.values.sum().takeIf { it > 0f } ?: 1f
+        val columnWidthsDp: Map<SortColumn, androidx.compose.ui.unit.Dp> =
+            animatedFractions.mapValues { (_, f) ->
+                with(density) { ((f / animatedFractionSum) * columnsTotalPx).toDp() }
+            }
+
+        fun applyResize(left: SortColumn, right: SortColumn, deltaPx: Float) {
+            val frac = normalizedVisibleFractions(savedFractions, effectiveColumns)
+            val leftW = columnsTotalPx * frac.getValue(left)
+            val rightW = columnsTotalPx * frac.getValue(right)
+            val minL = minWidthsPx.getValue(left)
+            val minR = minWidthsPx.getValue(right)
+            val delta = deltaPx.coerceIn(minL - leftW, rightW - minR)
+            if (kotlin.math.abs(delta) < 0.01f) return
+            val updated = frac.toMutableMap()
+            updated[left] = (leftW + delta) / columnsTotalPx
+            updated[right] = (rightW - delta) / columnsTotalPx
+            val merged = savedFractions.toMutableMap()
+            merged.putAll(updated)
+            savedFractions = merged
+            snapColumnFractions(updated)
+        }
+
+        fun commitFractions() {
+            columnStore.saveFractions(savedFractions)
+        }
+
+        fun fitColumn(col: SortColumn) {
+            if (col !in effectiveColumns) return
+            val fitted = computeFittedColumnPx(col, visibleItems, state.showFileExtensions, isCompact, density)
+            val currentPx = normalizedVisibleFractions(savedFractions, effectiveColumns)
+                .mapValues { (_, f) -> f * columnsTotalPx }
+            val others = effectiveColumns.filter { it != col }
+            val sumMinOthers = others.sumOf { (minWidthsPx[it] ?: 0f).toDouble() }.toFloat()
+            val maxTarget = (columnsTotalPx - sumMinOthers).coerceAtLeast(minWidthsPx.getValue(col))
+            val target = fitted.coerceIn(minWidthsPx.getValue(col), maxTarget)
+            val remaining = (columnsTotalPx - target).coerceAtLeast(0f)
+            val newWidths = mutableMapOf<SortColumn, Float>()
+            newWidths[col] = target
+            others.forEach { c -> newWidths[c] = (minWidthsPx[c] ?: 0f).coerceAtMost(remaining) }
+            val usedByOthers = others.sumOf { (newWidths[it] ?: 0f).toDouble() }.toFloat()
+            val leftover = (remaining - usedByOthers).coerceAtLeast(0f)
+            val currentOtherSum = others.sumOf { (currentPx[it] ?: 0f).toDouble() }.toFloat()
+            if (leftover > 0f && others.isNotEmpty()) {
+                if (currentOtherSum > 0f) {
+                    others.forEach { c ->
+                        newWidths[c] = newWidths.getValue(c) + leftover * (currentPx[c] ?: 0f) / currentOtherSum
+                    }
+                } else {
+                    others.forEach { c -> newWidths[c] = newWidths.getValue(c) + leftover / others.size }
+                }
+            }
+            val sum = newWidths.values.sum().takeIf { it > 0f } ?: 1f
+            val normalized = newWidths.mapValues { (_, v) -> v / sum }
+            val merged = savedFractions.toMutableMap()
+            merged.putAll(normalized)
+            savedFractions = merged
+            columnStore.saveFractions(merged)
+            animateColumnFractions(normalized)
+        }
+
+        fun fitAllColumns() {
+            val desired = effectiveColumns.associateWith { col ->
+                computeFittedColumnPx(col, visibleItems, state.showFileExtensions, isCompact, density)
+            }
+            val result = distributeFractions(desired, minWidthsPx, columnsTotalPx)
+            if (result.isEmpty()) return
+            val merged = savedFractions.toMutableMap()
+            merged.putAll(result)
+            savedFractions = merged
+            columnStore.saveFractions(merged)
+            animateColumnFractions(result)
+        }
+
+        fun toggleColumn(col: SortColumn) {
+            if (col == SortColumn.NAME) return
+            val next = if (col in visibleColumnSet) visibleColumnSet - col else visibleColumnSet + col
+            visibleColumnSet = next
+            columnStore.saveVisibleColumns(next)
+        }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
     ) {
         if (state.viewMode == ViewMode.DETAILS) {
             DetailsHeaderRow(
                 sortColumn = state.sortColumn,
                 sortOrder = state.sortOrder,
-                isCompact = isCompact,
                 showCheckBoxSpacer = state.showItemCheckBoxes,
-                onSortClick = actions::onSortHeaderClick
+                columns = effectiveColumns,
+                columnWidths = columnWidthsDp,
+                visibleColumns = visibleColumnSet + SortColumn.NAME,
+                onSortClick = actions::onSortHeaderClick,
+                onResize = { left, right, delta -> applyResize(left, right, delta) },
+                onResizeEnd = { commitFractions() },
+                onFitColumn = { col -> fitColumn(col) },
+                onFitAll = { fitAllColumns() },
+                onToggleColumn = { col -> toggleColumn(col) },
+                onShowColumnChooser = { showColumnChooser = true }
             )
             HorizontalDivider(color = win11.border, thickness = 1.dp)
         }
@@ -2055,7 +2610,10 @@ private fun FileViewportPane(
                 .fillMaxWidth()
                 .blankAreaPointerHandling(
                     key = state.currentPath,
-                    onBlankTap = { actions.clearSelection() },
+                    onBlankTap = {
+                        localFocusManager.clearFocus()
+                        actions.clearSelection()
+                    },
                     onBlankContextMenu = openBlankMenuAt
                 )
         ) {
@@ -2199,6 +2757,8 @@ private fun FileViewportPane(
                                         if (state.viewMode == ViewMode.DETAILS) {
                                             FileDetailRow(
                                                 item = item,
+                                                columns = effectiveColumns,
+                                                columnWidths = columnWidthsDp,
                                                 isCompactView = isCompactView,
                                                 showItemCheckBoxes = showItemCheckBoxes,
                                                 showFileExtensions = showFileExtensions,
@@ -2431,6 +2991,18 @@ private fun FileViewportPane(
             )
         }
     }
+
+        if (showColumnChooser) {
+            ChooseColumnsDialog(
+                initialVisible = visibleColumnSet,
+                onDismiss = { showColumnChooser = false },
+                onConfirm = { next ->
+                    visibleColumnSet = next
+                    columnStore.saveVisibleColumns(next)
+                }
+            )
+        }
+    }
 }
 
 internal fun Modifier.blankAreaPointerHandling(
@@ -2526,7 +3098,6 @@ private fun BlankAreaContextMenu(
     onRequestShareCurrentDir: () -> Unit,
     onRequestMapNetworkDrive: () -> Unit
 ) {
-    if (!expanded) return
     val win11 = LocalWin11Colors.current
     var viewSubMenuExpanded by remember { mutableStateOf(false) }
     var showSubMenuExpanded by remember { mutableStateOf(false) }
@@ -2549,7 +3120,7 @@ private fun BlankAreaContextMenu(
             .size(1.dp)
     ) {
         DropdownMenu(
-            expanded = true,
+            expanded = expanded,
             onDismissRequest = closeAll,
             offset = DpOffset.Zero
         ) {
@@ -2572,7 +3143,7 @@ private fun BlankAreaContextMenu(
                         showSubMenuExpanded = false
                         viewSubMenuExpanded = false
                     },
-                    offset = DpOffset(x = 180.dp, y = (-36).dp)
+                    submenu = true
                 ) {
                     ViewMode.entries.forEach { mode ->
                         DropdownMenuItem(
@@ -2639,7 +3210,7 @@ private fun BlankAreaContextMenu(
                         DropdownMenu(
                             expanded = showSubMenuExpanded,
                             onDismissRequest = { showSubMenuExpanded = false },
-                            offset = DpOffset(x = 170.dp, y = (-36).dp)
+                            submenu = true
                         ) {
                             ShowSubMenuItem(
                                 label = "导航窗格",
@@ -2708,7 +3279,7 @@ private fun BlankAreaContextMenu(
                 DropdownMenu(
                     expanded = sortSubMenuExpanded,
                     onDismissRequest = { sortSubMenuExpanded = false },
-                    offset = DpOffset(x = 180.dp, y = (-36).dp)
+                    submenu = true
                 ) {
                     SortColumn.entries.forEach { col ->
                         DropdownMenuItem(
@@ -2757,7 +3328,7 @@ private fun BlankAreaContextMenu(
                 DropdownMenu(
                     expanded = groupSubMenuExpanded,
                     onDismissRequest = { groupSubMenuExpanded = false },
-                    offset = DpOffset(x = 180.dp, y = (-36).dp)
+                    submenu = true
                 ) {
                     GroupByColumn.entries.forEach { col ->
                         DropdownMenuItem(
@@ -2818,7 +3389,7 @@ private fun BlankAreaContextMenu(
                 DropdownMenu(
                     expanded = newSubMenuExpanded,
                     onDismissRequest = { newSubMenuExpanded = false },
-                    offset = DpOffset(x = 180.dp, y = (-36).dp)
+                    submenu = true
                 ) {
                     DropdownMenuItem(
                         text = { Text("文件夹", fontSize = 13.sp) },
@@ -3001,94 +3572,164 @@ private fun BlankAreaContextMenu(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DetailsHeaderRow(
     sortColumn: SortColumn,
     sortOrder: SortOrder,
-    isCompact: Boolean,
     showCheckBoxSpacer: Boolean,
-    onSortClick: (SortColumn) -> Unit
+    columns: List<SortColumn>,
+    columnWidths: Map<SortColumn, Dp>,
+    visibleColumns: Set<SortColumn>,
+    onSortClick: (SortColumn) -> Unit,
+    onResize: (SortColumn, SortColumn, Float) -> Unit,
+    onResizeEnd: () -> Unit,
+    onFitColumn: (SortColumn) -> Unit,
+    onFitAll: () -> Unit,
+    onToggleColumn: (SortColumn) -> Unit,
+    onShowColumnChooser: () -> Unit
 ) {
     val win11 = LocalWin11Colors.current
+    val density = LocalDensity.current
+    var menuOpen by remember { mutableStateOf(false) }
+    var menuColumn by remember { mutableStateOf(SortColumn.NAME) }
+    var menuAnchor by remember { mutableStateOf<IntRect?>(null) }
+    var rowCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val checkboxPx = with(density) { (if (showCheckBoxSpacer) 34.dp else 0.dp).toPx() }
+    val handlePx = with(density) { COLUMN_HANDLE_WIDTH.toPx() }
+    val widthsPx = columnWidths.mapValues { with(density) { it.value.toPx() } }
+    val currentColumns by rememberUpdatedState(columns)
+    val currentWidthsPx by rememberUpdatedState(widthsPx)
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .height(34.dp)
             .background(win11.contentSurface)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 8.dp)
+            .onGloballyPositioned { rowCoordinates = it }
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                            val change = event.changes.firstOrNull() ?: continue
+                            val pos = change.position
+                            change.consume()
+                            var cursor = checkboxPx
+                            var target = SortColumn.NAME
+                            currentColumns.forEach { col ->
+                                val w = currentWidthsPx[col] ?: 0f
+                                if (pos.x >= cursor && pos.x <= cursor + w) target = col
+                                cursor += w + handlePx
+                            }
+                            val coords = rowCoordinates
+                            if (coords != null) {
+                                val winPos = coords.localToWindow(pos)
+                                menuColumn = target
+                                menuAnchor = IntRect(
+                                    winPos.x.roundToInt(),
+                                    winPos.y.roundToInt(),
+                                    winPos.x.roundToInt(),
+                                    winPos.y.roundToInt()
+                                )
+                                menuOpen = true
+                            }
+                        }
+                    }
+                }
+            },
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (showCheckBoxSpacer) {
             Spacer(Modifier.width(34.dp))
         }
-        SortableHeaderCell(
-            column = SortColumn.NAME,
-            activeColumn = sortColumn,
-            sortOrder = sortOrder,
-            onClick = { onSortClick(SortColumn.NAME) },
-            modifier = Modifier.weight(if (isCompact) 0.60f else 0.44f)
-        )
-        if (!isCompact) {
+        columns.forEachIndexed { index, col ->
             SortableHeaderCell(
-                column = SortColumn.DATE_MODIFIED,
+                column = col,
                 activeColumn = sortColumn,
                 sortOrder = sortOrder,
-                onClick = { onSortClick(SortColumn.DATE_MODIFIED) },
-                modifier = Modifier.weight(0.24f)
+                alignEnd = col == SortColumn.SIZE,
+                width = columnWidths[col] ?: 0.dp,
+                onClick = { onSortClick(col) },
+                onRequestMenu = { anchor ->
+                    menuColumn = col
+                    menuAnchor = anchor
+                    menuOpen = true
+                }
             )
-            SortableHeaderCell(
-                column = SortColumn.TYPE,
-                activeColumn = sortColumn,
-                sortOrder = sortOrder,
-                onClick = { onSortClick(SortColumn.TYPE) },
-                modifier = Modifier.weight(0.18f)
-            )
-            SortableHeaderCell(
-                column = SortColumn.SIZE,
-                activeColumn = sortColumn,
-                sortOrder = sortOrder,
-                alignEnd = true,
-                onClick = { onSortClick(SortColumn.SIZE) },
-                modifier = Modifier.weight(0.14f)
-            )
-        } else {
-            SortableHeaderCell(
-                column = SortColumn.DATE_MODIFIED,
-                activeColumn = sortColumn,
-                sortOrder = sortOrder,
-                onClick = { onSortClick(SortColumn.DATE_MODIFIED) },
-                modifier = Modifier.weight(0.20f)
-            )
-            SortableHeaderCell(
-                column = SortColumn.SIZE,
-                activeColumn = sortColumn,
-                sortOrder = sortOrder,
-                alignEnd = true,
-                onClick = { onSortClick(SortColumn.SIZE) },
-                modifier = Modifier.weight(0.20f)
-            )
+            if (index < columns.lastIndex) {
+                val nextCol = columns[index + 1]
+                ColumnResizeHandle(
+                    win11 = win11,
+                    onDrag = { delta -> onResize(col, nextCol, delta) },
+                    onDragEnd = onResizeEnd,
+                    onDoubleTap = { onFitColumn(col) }
+                )
+            }
         }
         Spacer(Modifier.width(28.dp))
     }
+
+    DetailsHeaderMenu(
+        expanded = menuOpen,
+        onDismissRequest = { menuOpen = false },
+        anchorBounds = menuAnchor,
+        targetColumn = menuColumn,
+        visibleColumns = visibleColumns,
+        onFitColumn = { col ->
+            menuOpen = false
+            onFitColumn(col)
+        },
+        onFitAll = {
+            menuOpen = false
+            onFitAll()
+        },
+        onToggleColumn = { col -> onToggleColumn(col) },
+        onOtherColumns = {
+            menuOpen = false
+            onShowColumnChooser()
+        }
+    )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SortableHeaderCell(
     column: SortColumn,
     activeColumn: SortColumn,
     sortOrder: SortOrder,
     onClick: () -> Unit,
+    onRequestMenu: (IntRect?) -> Unit,
     modifier: Modifier = Modifier,
+    width: Dp? = null,
     alignEnd: Boolean = false
 ) {
     val win11 = LocalWin11Colors.current
     val isActive = column == activeColumn
+    var cellCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     Row(
         modifier = modifier
+            .then(if (width != null) Modifier.width(width) else Modifier)
+            .fillMaxHeight()
+            .onGloballyPositioned { cellCoordinates = it }
             .clip(RoundedCornerShape(4.dp))
-            .clickable(onClick = onClick)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = {
+                    val rect = cellCoordinates?.boundsInWindow()?.let { r ->
+                        IntRect(
+                            r.left.roundToInt(),
+                            r.top.roundToInt(),
+                            r.right.roundToInt(),
+                            r.bottom.roundToInt()
+                        )
+                    }
+                    onRequestMenu(rect)
+                }
+            )
             .padding(horizontal = 4.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = if (alignEnd) Arrangement.End else Arrangement.Start
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = column.label,
@@ -3096,7 +3737,9 @@ private fun SortableHeaderCell(
             fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
             color = if (isActive) win11.accent else win11.textSecondary,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
+            modifier = Modifier.weight(1f)
         )
         if (isActive) {
             Spacer(Modifier.width(3.dp))
@@ -3113,6 +3756,8 @@ private fun SortableHeaderCell(
 @Composable
 private fun FileDetailRow(
     item: FileItemParcel,
+    columns: List<SortColumn>,
+    columnWidths: Map<SortColumn, Dp>,
     isCompactView: Boolean,
     showItemCheckBoxes: Boolean,
     showFileExtensions: Boolean,
@@ -3165,70 +3810,66 @@ private fun FileDetailRow(
                 Spacer(Modifier.width(4.dp))
             }
 
-            Row(
-                modifier = Modifier.weight(if (isCompact) 0.60f else 0.44f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Win11FileIcon(
-                    item = item,
-                    modifier = Modifier.size(if (isCompactView) 18.dp else 20.dp),
-                    alpha = if (item.isHidden) 0.7f else 1f
-                )
-                Text(
-                    text = item.displayName(showFileExtensions),
-                    fontSize = 13.sp,
-                    color = win11.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            columns.forEachIndexed { index, col ->
+                val colWidth = columnWidths[col] ?: 0.dp
+                when (col) {
+                    SortColumn.NAME -> Row(
+                        modifier = Modifier.width(colWidth),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else 8.dp)
+                    ) {
+                        Win11FileIcon(
+                            item = item,
+                            modifier = Modifier.size(if (isCompactView) 18.dp else 20.dp),
+                            alpha = if (item.isHidden) 0.7f else 1f
+                        )
+                        Text(
+                            text = item.displayName(showFileExtensions),
+                            fontSize = if (isCompact) 12.sp else 13.sp,
+                            color = win11.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
 
-            if (!isCompact) {
-                Text(
-                    text = formatTimestamp(item.lastModified),
-                    fontSize = 12.sp,
-                    color = secondaryTextColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(0.24f)
-                )
-                Text(
-                    text = describeFileType(item),
-                    fontSize = 12.sp,
-                    color = secondaryTextColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(0.18f)
-                )
-                Text(
-                    text = if (item.isDirectory) "" else formatFileSize(item.size),
-                    fontSize = 12.sp,
-                    color = secondaryTextColor,
-                    maxLines = 1,
-                    modifier = Modifier
-                        .weight(0.14f)
-                        .padding(end = 6.dp),
-                    textAlign = TextAlign.End
-                )
-            } else {
-                Text(
-                    text = formatTimestamp(item.lastModified).substringBefore(' '),
-                    fontSize = 11.sp,
-                    color = secondaryTextColor,
-                    maxLines = 1,
-                    modifier = Modifier.weight(0.20f)
-                )
-                Text(
-                    text = if (item.isDirectory) "文件夹" else formatFileSize(item.size),
-                    fontSize = 11.sp,
-                    color = secondaryTextColor,
-                    maxLines = 1,
-                    modifier = Modifier
-                        .weight(0.20f)
-                        .padding(end = 4.dp),
-                    textAlign = TextAlign.End
-                )
+                    SortColumn.DATE_MODIFIED -> Text(
+                        text = if (isCompact) {
+                            formatTimestamp(item.lastModified).substringBefore(' ')
+                        } else {
+                            formatTimestamp(item.lastModified)
+                        },
+                        fontSize = if (isCompact) 11.sp else 12.sp,
+                        color = secondaryTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.width(colWidth)
+                    )
+
+                    SortColumn.TYPE -> Text(
+                        text = describeFileType(item),
+                        fontSize = 12.sp,
+                        color = secondaryTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.width(colWidth)
+                    )
+
+                    SortColumn.SIZE -> Text(
+                        text = if (item.isDirectory) "" else formatFileSize(item.size),
+                        fontSize = 12.sp,
+                        color = secondaryTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier
+                            .width(colWidth)
+                            .padding(end = 4.dp)
+                    )
+                }
+                if (index < columns.lastIndex) {
+                    Spacer(Modifier.width(COLUMN_HANDLE_WIDTH))
+                }
             }
 
             IconButton(
@@ -3559,14 +4200,21 @@ private fun ItemShellWithContextMenu(
     content: @Composable (openContextMenu: () -> Unit) -> Unit
 ) {
     val win11 = LocalWin11Colors.current
+    val localFocusManager = LocalFocusManager.current
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     var contextMenuExpanded by remember { mutableStateOf(false) }
+    var contextAnchorBounds by remember { mutableStateOf<IntRect?>(null) }
+    var rowCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
     var lastCtrlPressed by remember { mutableStateOf(false) }
     var lastShiftPressed by remember { mutableStateOf(false) }
     val currentIsSelected by rememberUpdatedState(isSelected)
     val currentShowCheckBoxes by rememberUpdatedState(showItemCheckBoxes)
+    val currentRequestCompress by rememberUpdatedState(LocalRequestCompress.current)
+    val currentRequestExtract by rememberUpdatedState(LocalRequestExtract.current)
+
+    val singleClickOpen = LocalSingleClickOpen.current
 
     val rowBg = when {
         isSelected -> win11.selectionFill
@@ -3592,15 +4240,28 @@ private fun ItemShellWithContextMenu(
                     }
                 )
                 .hoverable(interactionSource)
+                .onGloballyPositioned { rowCoordinates = it }
                 .pointerInput(item.path) {
                     awaitPointerEventScope {
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             if (event.type == PointerEventType.Press) {
+                                val pressChange = event.changes.firstOrNull()
+                                val coords = rowCoordinates
+                                if (pressChange != null && coords != null) {
+                                    val winPos = coords.localToWindow(pressChange.position)
+                                    contextAnchorBounds = IntRect(
+                                        winPos.x.roundToInt(),
+                                        winPos.y.roundToInt(),
+                                        winPos.x.roundToInt(),
+                                        winPos.y.roundToInt()
+                                    )
+                                }
                                 lastCtrlPressed = event.keyboardModifiers.isCtrlPressed
                                 lastShiftPressed = event.keyboardModifiers.isShiftPressed
                                 if (event.buttons.isSecondaryPressed) {
                                     event.changes.forEach { it.consume() }
+                                    localFocusManager.clearFocus()
                                     if (!currentIsSelected) {
                                         actions.onItemClick(item, ctrlPressed = false, shiftPressed = false)
                                     }
@@ -3614,14 +4275,23 @@ private fun ItemShellWithContextMenu(
                     interactionSource = interactionSource,
                     indication = null,
                     onClick = {
-                        actions.onItemClick(
-                            item,
-                            lastCtrlPressed || currentShowCheckBoxes,
-                            lastShiftPressed
-                        )
+                        localFocusManager.clearFocus()
+                        if (singleClickOpen) {
+                            actions.onItemOpen(item)
+                        } else {
+                            actions.onItemClick(
+                                item,
+                                lastCtrlPressed || currentShowCheckBoxes,
+                                lastShiftPressed
+                            )
+                        }
                     },
-                    onDoubleClick = { actions.onItemOpen(item) },
+                    onDoubleClick = {
+                        localFocusManager.clearFocus()
+                        actions.onItemOpen(item)
+                    },
                     onLongClick = {
+                        localFocusManager.clearFocus()
                         if (!currentIsSelected) {
                             actions.onItemClick(item, ctrlPressed = false, shiftPressed = false)
                         }
@@ -3631,6 +4301,7 @@ private fun ItemShellWithContextMenu(
                 .alpha(if (isCutDimmed) 0.55f else 1f)
         ) {
             content {
+                localFocusManager.clearFocus()
                 if (!currentIsSelected) {
                     actions.onItemClick(item, ctrlPressed = false, shiftPressed = false)
                 }
@@ -3638,12 +4309,12 @@ private fun ItemShellWithContextMenu(
             }
         }
 
-        if (contextMenuExpanded) {
-            // 桌面级右键 & 长按上下文菜单（含打开、打开方式、默认打开方式选择、剪切/复制/粘贴、复制路径、重命名、删除、属性）
-            DropdownMenu(
-                expanded = true,
-                onDismissRequest = { contextMenuExpanded = false }
-            ) {
+        // 桌面级右键 & 长按上下文菜单（含打开、打开方式、默认打开方式选择、剪切/复制/粘贴、复制路径、重命名、删除、属性）
+        DropdownMenu(
+            expanded = contextMenuExpanded,
+            onDismissRequest = { contextMenuExpanded = false },
+            anchorBounds = contextAnchorBounds
+        ) {
                 DropdownMenuItem(
                     text = { Text(if (item.isDirectory) "打开" else "打开（使用默认方式）", fontWeight = FontWeight.Medium) },
                     leadingIcon = {
@@ -3686,6 +4357,36 @@ private fun ItemShellWithContextMenu(
                         }
                     )
                 }
+                if (!item.isDirectory && ArchiveFormat.fromFileName(item.name) != null) {
+                    DropdownMenuItem(
+                        text = { Text("解压到...") },
+                        leadingIcon = {
+                            Image(
+                                painter = painterResource(R.drawable.win11_ic_file_zip),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            contextMenuExpanded = false
+                            currentRequestExtract(item)
+                        }
+                    )
+                }
+                DropdownMenuItem(
+                    text = { Text("压缩为 ZIP 压缩包") },
+                    leadingIcon = {
+                        Image(
+                            painter = painterResource(R.drawable.win11_ic_file_zip),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    onClick = {
+                        contextMenuExpanded = false
+                        currentRequestCompress()
+                    }
+                )
                 HorizontalDivider()
                 DropdownMenuItem(
                     text = { Text("剪切 (Ctrl+X)") },
@@ -3750,7 +4451,6 @@ private fun ItemShellWithContextMenu(
                     }
                 )
             }
-        }
     }
 }
 
@@ -3891,6 +4591,15 @@ private val noOpActions = object : WinExplorerActions {
     override fun toggleItemCheckBoxes() {}
     override fun toggleFileExtensions() {}
     override fun toggleHiddenFiles() {}
+    override fun updateFolderOptions(options: FolderOptionsState) {}
+    override fun applyViewToAllFolders() {}
+    override fun resetFolderViews() {}
+    override fun clearExplorerHistory() {}
+    override fun selectTab(tabId: String) {}
+    override fun newTab() {}
+    override fun closeTab(tabId: String) {}
+    override fun popOutTab(tabId: String) {}
+    override fun nextTab() {}
     override fun setViewMode(mode: ViewMode) {}
     override fun setRightPaneMode(mode: RightPaneMode) {}
     override fun setSort(column: SortColumn, order: SortOrder) {}
@@ -3913,6 +4622,9 @@ private val noOpActions = object : WinExplorerActions {
     override fun createOfficeDocumentAndOpenWps(type: OfficeDocType) {}
     override fun renameItem(item: FileItemParcel, newName: String) {}
     override fun deleteSelected() {}
+    override fun compressSelected(archiveName: String, format: ArchiveFormat) {}
+    override fun extractArchive(archive: FileItemParcel, targetFolderName: String) {}
+    override fun ejectVolume(volume: StorageVolumeParcel) {}
     override fun requestShizukuPermission() {}
     override fun openShizukuApp() {}
     override fun requestAllFilesAccess() {}
