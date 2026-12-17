@@ -539,9 +539,10 @@
       <section class="hero" id="hero">
         <h1>WinExplorer — Android 端 Windows 11 风格文件资源管理器</h1>
         <p>
-          基于 <strong>Jetpack Compose + Material 3</strong> 构建，还原 Windows 11 资源管理器的 Fluent 图标、中文楷体 + 英文 Times New Roman 排版、键鼠右键菜单，并整合 <strong>Shizuku 特权服务</strong>、<strong>SMB2/SMB3 映射网络驱动器</strong> 与 <strong>HTTP/WebDAV 局域网文件共享</strong>。
+          基于 <strong>Kotlin + Jetpack Compose + Material 3</strong> 构建，还原 Windows 11 资源管理器的 Fluent 图标、Win11 浮层与对话框动效、桌面级键鼠快捷键，并整合 <strong>Shizuku 特权服务</strong>、<strong>SMB2/SMB3 映射网络驱动器</strong>、<strong>压缩解压 / Office 与 PDF 预览</strong> 与 <strong>HTTP/WebDAV 局域网文件共享</strong>。
         </p>
         <div class="pill-row">
+          <span class="pill">v2.1 · versionCode 12</span>
           <span class="pill">Android 8.0+ (minSdk 26)</span>
           <span class="pill">Kotlin 2.2.10 · AGP 9.5.3</span>
           <span class="pill">Shizuku 13.1.5</span>
@@ -557,8 +558,8 @@
         </div>
         <div class="feature-grid">
           <div class="feature-item">
-            <h4>Windows 11 视觉与字体</h4>
-            <p>内置 Fluent 矢量图标（含 Word / Excel / PowerPoint / PDF / 驱动器 / 网络 PC 图标），中文楷体与英文 Times New Roman 混排，自适应浅色与深色模式。</p>
+            <h4>Windows 11 视觉与自定义字体</h4>
+            <p>内置 Fluent 矢量图标，统一 8dp 圆角浮层、1dp 细边与 Fluent 减速曲线进出场动效，自适应浅色与深色模式；支持导入 ttf / otf / ttc 并分别设置中文与英文字体，应用于界面与下拉菜单。</p>
           </div>
           <div class="feature-item">
             <h4>「此电脑」与外置存储</h4>
@@ -569,8 +570,20 @@
             <p>无需 Root，通过 AIDL + <code>ParcelFileDescriptor</code> 流式读写 <code>Android/data</code>、<code>Android/obb</code> 与系统目录，避免大目录 Binder 溢出。</p>
           </div>
           <div class="feature-item">
-            <h4>8 种视图与右窗格</h4>
-            <p>支持超大/大/中/小图标、列表、详细信息、平铺、内容视图，支持按名称/日期/类型/大小排序分组，支持详细信息窗格与图片/文本预览窗格。</p>
+            <h4>8 种视图与列宽管理</h4>
+            <p>支持超大/大/中/小图标、列表、详细信息、平铺、内容视图，支持排序分组、列宽拖拽与双击自适应、列显隐；「将列调整为合适的大小」带平滑过渡动效。</p>
+          </div>
+          <div class="feature-item">
+            <h4>标签页与多窗口</h4>
+            <p>支持应用内新建 / 切换 / 关闭标签页，拖拽标签向下可弹出为独立窗口，<code>Ctrl + N</code> 以新窗口打开当前文件夹。</p>
+          </div>
+          <div class="feature-item">
+            <h4>压缩解压与右侧预览</h4>
+            <p>支持创建 ZIP / 7Z / TAR，解压 ZIP / 7Z / TAR / RAR（含 Zip Slip 防护）；右侧窗格支持图片缩放、文本、视频、PDF 翻页以及 docx / xlsx / pptx 原生解析预览。</p>
+          </div>
+          <div class="feature-item">
+            <h4>文件夹选项与键盘快捷键</h4>
+            <p>提供常规 / 查看 / 搜索三页签的文件夹选项与持久化偏好；硬件快捷键统一在 Activity 层分发，支持 Delete 删除、F2 重命名、Enter 打开、Alt+Enter 属性等。</p>
           </div>
           <div class="feature-item">
             <h4>SMB2/SMB3 网络驱动器</h4>
@@ -591,7 +604,7 @@
         <ul>
           <li><strong>IDE</strong>：Android Studio（支持 AGP <code>9.5.3</code>），JDK <code>11+</code></li>
           <li><strong>编译 SDK</strong>：<code>compileSdk = 37</code>，<code>targetSdk = 37</code>，<code>minSdk = 26</code></li>
-          <li><strong>核心库</strong>：Compose BOM <code>2026.02.01</code>、Shizuku <code>13.1.5</code>、<code>com.hierynomus:smbj:0.15.0</code></li>
+          <li><strong>核心库</strong>：Compose BOM <code>2026.02.01</code>、Shizuku <code>13.1.5</code>、<code>com.hierynomus:smbj:0.15.0</code>、<code>commons-compress:1.27.1</code>、<code>junrar:8.1.2</code></li>
         </ul>
         <p>在 Android Studio 中等待 Gradle Sync 完成后点击 <strong>Run <code>app</code></strong>，或在项目根目录执行命令编译 Debug APK：</p>
         <div class="code-wrap">
@@ -709,14 +722,17 @@
             </tr>
           </thead>
           <tbody>
-            <tr><td><code>鼠标右键</code>（文件/文件夹）</td><td>打开文件上下文菜单</td><td>打开方式、默认打开方式、复制/剪切/共享/重命名/删除/属性</td></tr>
+            <tr><td><code>鼠标右键</code>（文件/文件夹）</td><td>打开文件上下文菜单</td><td>打开方式、默认打开方式、复制/剪切/共享/压缩/解压/重命名/删除/属性</td></tr>
             <tr><td><code>鼠标右键</code>（目录空白处）</td><td>打开空白区域上下文菜单</td><td>查看模式、排序/分组、刷新、粘贴、新建文件夹/文件、共享当前目录</td></tr>
-            <tr><td><code>Ctrl + Click</code> / <code>Shift + Click</code></td><td>多选 / 连续区间选择</td><td>批量复制、剪切、删除、共享文件</td></tr>
+            <tr><td><code>Ctrl + Click</code> / <code>Shift + Click</code></td><td>多选 / 连续区间选择</td><td>批量复制、剪切、删除、压缩、共享文件</td></tr>
+            <tr><td><code>Delete</code> / <code>Ctrl + D</code> / <code>Shift + Delete</code></td><td>删除选中项（弹确认框）</td><td>批量删除文件或文件夹</td></tr>
+            <tr><td><code>F2</code> / <code>Enter</code> / <code>Alt + Enter</code></td><td>重命名 / 打开 / 属性（单选）</td><td>键盘管理选中项目</td></tr>
             <tr><td><code>Ctrl + A</code></td><td>全选当前目录可见项目</td><td>目录视图下快速全选</td></tr>
             <tr><td><code>Ctrl + C</code> / <code>Ctrl + X</code> / <code>Ctrl + V</code></td><td>复制 / 剪切 / 粘贴</td><td>支持本地 ↔ SMB 跨端传输</td></tr>
-            <tr><td><code>Alt + ←</code> / <code>Alt + →</code></td><td>后退 / 前进</td><td>历史路径导航</td></tr>
-            <tr><td><code>Backspace</code></td><td>返回上一级目录</td><td>进入此电脑或网络根视图</td></tr>
-            <tr><td><code>F5</code> / <code>Esc</code></td><td>刷新当前视图 / 取消选中</td><td>快速重载目录、重新扫描局域网或清空选择</td></tr>
+            <tr><td><code>Ctrl + T</code> / <code>Ctrl + W</code> / <code>Ctrl + Tab</code> / <code>Ctrl + N</code></td><td>新建 / 关闭 / 下一个标签，新窗口打开当前目录</td><td>多标签与多窗口操作</td></tr>
+            <tr><td><code>Ctrl + Shift + N</code></td><td>新建文件夹</td><td>快速在当前目录创建文件夹</td></tr>
+            <tr><td><code>Alt + ←</code> / <code>Alt + →</code> / <code>Alt + ↑</code></td><td>后退 / 前进 / 上一级</td><td>历史路径与目录导航</td></tr>
+            <tr><td><code>Backspace</code> / <code>F5</code> / <code>Esc</code></td><td>上一级 / 刷新 / 清空搜索或取消选中</td><td>快速导航、重载目录或清空状态</td></tr>
           </tbody>
         </table>
       </section>
@@ -730,24 +746,38 @@
 ├── AndroidManifest.xml                  # 网络/前台服务权限、FileProvider、ShizukuProvider、LanShareService
 ├── aidl/com/example/winexplorer/        # IFileService.aidl、FileItemParcel.aidl、StorageVolumeParcel.aidl
 ├── java/com/example/winexplorer/
-│   ├── MainActivity.kt                  # 主入口：状态管理、快捷键、SMB/本地/共享统一调度
-│   ├── ExplorerModels.kt                # ExplorerUiState、排序/分组、MIME 推断、SMB/共享模型
+│   ├── MainActivity.kt                  # 主入口：状态管理、标签/多窗口、键盘分发、SMB/本地/共享统一调度
+│   ├── WinExplorerApp.kt                # Application：单例管理器与 Shizuku 引用计数
+│   ├── ExplorerModels.kt                # ExplorerUiState、排序/分组、枚举、SMB/共享模型
 │   ├── ShizukuServiceManager.kt         # Shizuku Binder 生命周期、存储卷发现与流式读写封装
 │   ├── FileUserService.kt               # 运行在 Shizuku 特权进程中的文件服务实现
+│   ├── SafVolumeManager.kt              # SAF 存储授权与访问
 │   ├── DefaultAppManager.kt             # “打开方式”与扩展名默认应用记忆
+│   ├── FolderOptionsManager.kt          # 文件夹选项持久化与列宽/列可见性存储
+│   ├── FontSettingsManager.kt           # 自定义字体导入、持久化与字体族回退
+│   ├── ArchiveManager.kt                # ZIP/7Z/TAR 压缩与 ZIP/7Z/TAR/RAR 解压
+│   ├── OfficePreviewParser.kt           # docx / xlsx / pptx 解析
+│   ├── OfficeTemplateHelper.kt          # 新建 Office 模板文档并交 WPS 打开
+│   ├── PdfPreviewRenderer.kt            # PDF 逐页位图渲染
 │   ├── network/
 │   │   ├── LanDiscoveryManager.kt       # NSD/mDNS + 局域网 445/5280 端口并发扫描
 │   │   ├── SmbClientManager.kt          # SMB2/SMB3 客户端与网络驱动器配置存储
 │   │   ├── LanShareServer.kt            # 多线程 HTTP/1.1 + WebDAV 共享服务器
 │   │   └── LanShareService.kt           # 共享前台保活服务与状态协调器
 │   └── ui/
-│       ├── WinExplorerScreen.kt         # 资源管理器主界面（工具栏、导航栏、视图、右键菜单、窗格）
-│       ├── WinExplorerDialogs.kt        # 此电脑视图、新建/重命名/删除/属性/打开方式弹窗
+│       ├── WinExplorerScreen.kt         # 资源管理器主界面（工具栏、导航栏、视图、列头、右键菜单）
+│       ├── WinExplorerDialogs.kt        # 预览窗格与新建/重命名/删除/属性/打开方式/归档弹窗
 │       ├── WinExplorerNetworkUi.kt      # 网络视图、映射网络驱动器弹窗、文件共享弹窗
-│       └── theme/                       # Win11 主题配色、楷体 + Times New Roman 字体定义
+│       ├── ExplorerTabBar.kt            # 标签栏（新建/切换/关闭动画/拖出为窗口）
+│       ├── DetailsColumns.kt            # 列宽模型、拖拽手柄、列头菜单、选择详细信息
+│       ├── Win11Flyout.kt / Win11Menus.kt  # Win11 浮层菜单、兼容层与对话框动画
+│       ├── FontSettingsDialog.kt        # 字体设置对话框与公共 Win11 对话框组件
+│       ├── FolderOptionsDialog.kt       # 文件夹选项对话框
+│       ├── AppIcons.kt                  # 自绘 ImageVector 图标
+│       └── theme/                       # Win11 配色与排版主题（Color / Theme / Type）
 └── res/
     ├── drawable/                        # Win11 Fluent 矢量图标（含 Office 与网络图标）
-    └── font/                            # kaiti.ttf、times_*.ttf 字体资源</code></pre>
+    └── xml/file_paths.xml               # FileProvider 分享缓存路径</code></pre>
       </section>
 
       <section class="section-card" id="faq">
@@ -774,6 +804,16 @@
         <details>
           <summary>4. Windows 登录使用的是微软账号，SMB 账号密码怎么填？</summary>
           <p>如果 Windows 10/11 使用 Microsoft 账号（PIN 登录），SMB 认证可能无法直接使用 PIN 码。建议填写微软账号邮箱与对应密码，或在 Windows 中创建一个本地管理员/标准账户专门用于局域网共享。</p>
+        </details>
+
+        <details>
+          <summary>5. 按 Delete 没有删除文件？</summary>
+          <p>请先选中文件或文件夹；按 <code>Delete</code> 后会弹出确认框，确认后才会真正删除。在搜索框或地址栏中输入文字时，<code>Delete</code> 作为文本编辑键使用，点击文件列表或空白处即可恢复快捷键。</p>
+        </details>
+
+        <details>
+          <summary>6. 自定义字体导入后没有生效？</summary>
+          <p>请在「字体设置」中分别为中文与英文字体选择字体，点击「应用」或「确定」；特殊 <code>.ttc</code> 或损坏字体可能无法构建平台字体族，会自动回退为系统默认字体。</p>
         </details>
       </section>
 

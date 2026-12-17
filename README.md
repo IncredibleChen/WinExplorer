@@ -1,80 +1,124 @@
 # WinExplorer — Android 端 Windows 11 风格文件资源管理器
 
-**WinExplorer** 是一款基于 **Jetpack Compose + Material 3** 构建的 Android 文件管理器，高度还原 **Windows 11 文件资源管理器** 的界面布局、Fluent 图标体系与键鼠交互习惯，并结合 **Shizuku** 特权服务、**SMB2/SMB3** 局域网协议以及内置 **HTTP/WebDAV 文件共享服务器**，实现手机、外置存储与 Windows 电脑之间的无缝文件管理与互传。
+**WinExplorer** 是一款基于 **Kotlin + Jetpack Compose + Material 3** 构建的 Android 文件管理器，还原 **Windows 11 文件资源管理器** 的 Fluent 视觉、浮层动效与键鼠交互，并结合 **Shizuku** 特权服务、**SMB2/SMB3** 网络驱动器映射以及内置 **HTTP / WebDAV 文件共享服务器**，在平板、桌面模式与大屏设备上提供桌面级文件管理体验。
+
+> 当前版本：**v2.1**（`versionName 2.1` / `versionCode 12`） · 最新安装包见 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest)
+
+---
+
+## 下载与安装
+
+- 前往 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest) 下载最新 `WinExplorer-v2.1-release.apk`。
+- Release 包经过 R8 混淆与资源裁剪，体积约 **1.96 MB**，使用调试签名（APK Signature Scheme v2/v3），可直接安装。
+- 系统要求：**Android 8.0+（minSdk 26）**。
 
 ---
 
 ## 核心特性
 
-### 1. Windows 11 视觉与字体体验
-- **Fluent 矢量图标体系**：内置 Windows 11 风格文件夹、此电脑、磁盘驱动器、TF 卡/USB 驱动器、网络/映射网络驱动器以及 Microsoft Word / Excel / PowerPoint / PDF / 压缩包 / 音视频 / APK 矢量图标。
-- **混排字体**：中文采用楷体（`res/font/kaiti.ttf`），英文与数字采用 Times New Roman（`res/font/times_*.ttf`），并完整适配浅色与深色主题。
-- **经典资源管理器布局**：顶部命令工具栏 + 后退/前进/上级/刷新/面包屑地址栏 + 实时搜索框 + 左侧“快速访问 / 外置设备 / 网络与共享”导航窗格 + 底部状态栏。
+### 1. Windows 11 视觉与交互
+- **Fluent 图标体系**：内置 Windows 11 风格文件夹、此电脑、磁盘、TF 卡 / USB 驱动器、网络、Microsoft Word / Excel / PowerPoint / PDF / 压缩包 / 音视频 / APK 等矢量图标（`ui/AppIcons.kt`）。
+- **Win11 浮层与对话框**：下拉菜单、右键菜单、子菜单统一使用 8dp 圆角、1dp 描边、12~16dp 阴影与 Fluent 减速曲线进出场动画（`Win11Flyout.kt`、`Win11Menus.kt`）；对话框关闭时先播完退场动画再卸载。
+- **完整布局**：顶部命令工具栏 + 标签页栏 + 后退/前进/上一级/刷新/面包屑地址栏 + 实时搜索框 + 左侧「快速访问 / 外置设备 / 网络」导航窗格 + 文件区域 + 右侧详细信息/预览窗格 + 底部状态栏。
+- **浅色 / 深色主题**：颜色统一取自 `ui/theme/Color.kt` 中的 Win11 设计令牌。
 
-### 2. 「此电脑」与外置设备识别
-- 融合 Android `StorageManager` 与 Shizuku 特权挂载探测，准确识别：
-  - **内部存储** (`/storage/emulated/0`)
-  - **TF / SD 存储卡**
-  - **USB OTG 外接存储设备**
-  - **网络位置**（已映射的 SMB 网络驱动器）
-- 自动监听外置存储插拔广播（`ACTION_MEDIA_MOUNTED` / `UNMOUNTED` / `EJECT`）实时刷新卷列表。
+### 2. 标签页与多窗口
+- 应用内标签页：新建、切换、关闭、右键菜单，关闭带占位退场动画。
+- 拖拽标签向下超过阈值可弹出为独立窗口；`Ctrl+N` 以新窗口打开当前文件夹。
+- 多窗口共享同一套管理器实例，Shizuku 客户端使用引用计数管理；普通全屏模式为新任务，平板自由窗口 / 桌面模式下表现为浮动窗口。
 
-### 3. Shizuku 特权文件管理
+### 3. 视图与列宽管理
+- **8 种视图模式**：超大图标、大图标、中图标、小图标、列表、详细信息、平铺、内容；支持紧凑视图、项目复选框、显示扩展名、显示隐藏文件等显示选项。
+- **排序与分组**：按名称、修改日期、类型、大小升/降序排序，支持按列分组。
+- **详细信息列**：列间 8dp 拖拽手柄调整宽度，双击左列自适应；右键/长按列头可选择显示哪些列（名称列始终显示）。
+- **「将列调整为合适的大小」**：支持单列适配与所有列适配，列宽变化使用 240ms Fluent 曲线平滑过渡；拖拽时保持跟手。
+- **窄屏适配**：宽度不足时自动隐藏「类型」列，工具栏与地址栏折叠为紧凑布局，快速访问改为抽屉。
+
+### 4. 文件管理与自定义
+- 新建文件夹、空白文件、Word / Excel / PowerPoint 模板文档（生成后调用 WPS 打开）。
+- 剪切、复制、粘贴、复制路径、重命名、删除（带确认弹窗）、属性、打开方式、设为默认打开方式。
+- 本地存储、外置存储、SMB 网络路径之间支持跨文件系统复制、剪切、粘贴、重命名、删除。
+- 支持 `Ctrl+左键` 多选、`Shift+左键` 连续区间选择、全选与清空选择。
+
+### 5. 压缩与解压
+- **创建压缩包**：ZIP、7Z、TAR。
+- **解压**：ZIP、7Z、TAR、RAR（RAR 仅支持解压，不支持创建）。
+- 内置 Zip Slip 路径穿越防护、UTF-8 / GBK 文件名回退、失败回滚，并支持本地 / Shizuku / SAF / SMB 来源。
+
+### 6. 右侧预览窗格
+- 图片支持缩放查看；文本直接预览；视频内嵌播放。
+- **Word / Excel / PowerPoint** 原生解析预览：docx 标题层级与段落、xlsx 表格网格、pptx 逐页卡片。
+- **PDF** 基于系统 `PdfRenderer` 逐页渲染，支持翻页。
+- 预览窗格可收起为 34dp 窄条，点击窄条重新展开。
+
+### 7. 自定义字体
+- 支持导入 `.ttf` / `.otf` / `.ttc` 字体文件，可在「字体列表」中查看名称、大小、修改日期并删除。
+- 中文与英文字体可分别设置，通过 `FontFamily + CustomFallbackBuilder` 组合回退。
+- 支持实时预览；应用后作用于主界面文本及下拉菜单/右键菜单。
+- 字体文件保存在应用私有目录 `files/fonts/`，配置持久化于 `winexplorer_fonts`。
+
+### 8. 文件夹选项
+- **常规**：启动位置、浏览文件夹方式（同窗口 / 不同窗口）、单击或双击打开、隐私（最近使用的文件、常用文件夹、清除历史）。
+- **查看**：应用到所有文件夹、重置文件夹、导航窗格、紧凑视图、项目复选框、隐藏项目、隐藏扩展名等高级显示设置。
+- **搜索**：搜索未建立索引位置时的行为、包含隐藏文件、同时搜索文件名和内容。
+
+### 9. 「此电脑」与存储设备
+- 结合 Android `StorageManager`、SAF 授权与 Shizuku 特权挂载探测，识别内部存储、TF / SD 卡、USB OTG 外接存储与网络位置。
+- 监听外置存储插拔广播实时刷新卷列表；支持通过 Shizuku 弹出外置存储卷（`sm unmount`）。
+
+### 10. Shizuku 特权文件管理
 - 通过 AIDL（`IFileService.aidl`）与 `Shizuku.UserService` 绑定独立特权进程（`FileUserService`），无需 Root 即可浏览并管理：
   - `/storage/emulated/0/Android/data`
   - `/storage/emulated/0/Android/obb`
-  - 系统根目录 `/`（只读/受控访问）
-- 采用 `ParcelFileDescriptor` 流式传输大目录与文件内容，避免 Binder 事务缓冲区溢出。
+  - 系统根目录 `/`（受控访问）
+- 使用 `ParcelFileDescriptor` 流式传输大目录与文件内容，避免 Binder 事务缓冲区溢出。
 
-### 4. 丰富的视图、右键菜单与桌面级快捷键
-- **8 种视图模式**：超大图标、大图标、中图标、小图标、列表、详细信息、平铺、内容。
-- **排序与分组**：支持按名称、修改日期、类型、大小升/降序排序与分组；支持隐藏文件开关、文件扩展名显示开关、紧凑视图、项目复选框。
-- **右窗格**：支持 **详细信息窗格** 与 **预览窗格**（文本/图片实时预览）。
-- **右键菜单（支持鼠标右键与长按）**：
-  - **文件/文件夹右键**：打开、打开方式、选择默认打开方式、复制、剪切、复制路径、共享、重命名、删除、属性。
-  - **空白处右键**：查看、排序方式、分组依据、刷新、粘贴、新建（文件夹 / 文本文档）、在此共享目录、属性。
-- **外部应用“打开方式”与“默认打开方式”**：按扩展名记住偏好应用，支持“仅一次”与“始终使用”。
-
-### 5. 网络选项（局域网发现 & SMB2/SMB3 映射网络驱动器）
-- **局域网设备扫描**：结合 Android NSD/mDNS（`_smb._tcp.` / `_http._tcp.`）与局域网 `/24` 网段并发端口探测（445 / 5280），自动发现局域网内的 Windows PC 与共享设备。
-- **映射网络驱动器**：基于 `smbj:0.15.0` 实现 SMB2/SMB3 客户端，支持设置驱动器号（如 `Z:`）、直接输入 `\\192.168.1.10\Share` 自动解析、账号密码/域/来宾匿名登录、连接测试与配置持久化。
-- **跨文件系统文件操作**：支持 SMB 目录浏览、新建、重命名、删除、预览打开，以及 **本地/Shizuku ↔ SMB** 双向递归复制、剪切与粘贴。
-
-### 6. 文件共享中心（WebDAV / HTTP + 系统分享）
-- **局域网文件共享服务器**：由 `LanShareService` 前台服务保活，内置多线程 `HTTP/1.1 + WebDAV` 服务器（默认端口 `5280`）：
-  - 支持 **Windows 11 资源管理器直接挂载**（WebDAV `OPTIONS` / `PROPFIND` / `GET` / `PUT` / `MKCOL` / `DELETE` / `MOVE`）。
-  - 支持 **浏览器直接访问**（带路径面包屑、在线下载/预览、读写模式下支持网页上传文件与新建文件夹）。
-  - 支持共享“当前文件夹”或“选中的多个文件/文件夹”，支持 **只读 / 允许读写** 切换与 **可选密码保护（Basic Auth）**。
-- **系统级分享**：选中文件后可通过 Android `FileProvider` 一键调用系统分享菜单发送给微信、QQ、邮件等应用。
+### 11. 网络功能（SMB 映射 / 局域网发现 / 文件共享）
+- **局域网设备发现**：结合 NSD/mDNS（`_smb._tcp.` / `_http._tcp.`）与局域网 `/24` 端口探测（445 / 5280）发现局域网内设备。
+- **映射网络驱动器**：基于 `smbj:0.15.0` 实现 SMB2/SMB3 客户端，支持驱动器号、`\\192.168.1.10\Share` 路径解析、账号密码/域/来宾匿名登录、连接测试与配置持久化。
+- **局域网文件共享**：内置多线程 HTTP/1.1 + WebDAV 服务器（默认端口 `5280`），支持：
+  - Windows 资源管理器 / 浏览器挂载访问（`OPTIONS` / `PROPFIND` / `GET` / `PUT` / `MKCOL` / `DELETE` / `MOVE`）；
+  - 只读 / 读写模式切换、可选 Basic Auth 密码保护；
+  - 共享当前文件夹或选中的多个文件/文件夹；
+  - 系统级分享：通过 `FileProvider` 调用 Android 系统分享菜单。
 
 ---
 
-## 环境要求与构建教程
+## 环境要求与构建
 
 ### 开发环境
 - **Android Studio**：支持 AGP 9.5+ 的最新版本
 - **JDK**：Java 11 或更高版本
-- **Android Gradle Plugin (AGP)**：`9.5.3`
+- **Android Gradle Plugin**：`9.5.3`
 - **Kotlin**：`2.2.10`
 - **SDK 配置**：`minSdk = 26`（Android 8.0+），`compileSdk = 37`，`targetSdk = 37`
 
 ### 核心依赖
-- Jetpack Compose BOM `2026.02.01` + Material 3 + `material-icons-extended:1.7.6`
+- Jetpack Compose BOM `2026.02.01` + Material 3 + `material-icons-core`
 - Shizuku SDK：`dev.rikka.shizuku:api:13.1.5`、`dev.rikka.shizuku:provider:13.1.5`
 - SMB2/SMB3 客户端：`com.hierynomus:smbj:0.15.0`
+- 归档：`org.apache.commons:commons-compress:1.27.1`、`org.tukaani:xz:1.10`、`com.github.junrar:junrar:8.1.2`、`org.slf4j:slf4j-nop:2.0.18`
 
 ### 编译与安装
-1. 使用 Android Studio 打开项目目录 `WinExplorer`。
-2. 等待 Gradle Sync 完成。
-3. 连接 Android 设备或平板/模拟器后，点击 **Run `app`**；或通过命令行编译 Debug APK：
-   ```bash
-   ./gradlew :app:assembleDebug
-   ```
-   Windows PowerShell 下执行：
-   ```powershell
-   .\gradlew.bat :app:assembleDebug
-   ```
-   生成的 APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。
+1. 使用 Android Studio 打开项目目录 `WinExplorer`，等待 Gradle Sync 完成。
+2. 连接设备后点击 **Run `app`**，或通过命令行编译：
+
+```bash
+# Debug APK
+./gradlew :app:assembleDebug
+
+# Release APK（R8 混淆 + 资源裁剪，默认未签名）
+./gradlew :app:assembleRelease
+```
+
+Windows PowerShell 下执行：
+
+```powershell
+.\gradlew.bat :app:assembleDebug
+```
+
+- Debug APK：`app/build/outputs/apk/debug/app-debug.apk`
+- Release APK：`app/build/outputs/apk/release/app-release-unsigned.apk`（发布前需 `zipalign` + `apksigner` 签名）
 
 ---
 
@@ -82,45 +126,58 @@
 
 ### 一、配置 Shizuku（解锁 `Android/data` 与系统目录）
 1. 在手机或平板上安装并启动 **Shizuku**（可通过无线调试、ADB 或 Root 启动）。
-2. 打开 **WinExplorer**，若右下角状态栏提示未授权，点击顶部提示条或工具栏中的 **Shizuku 授权** 按钮并选择“始终允许”。
-3. 授权成功后，底部状态栏会显示 `Shizuku 已连接 (Shell UID 2000)`，此时即可自由访问与编辑 `Android/data`、`Android/obb` 及外置存储。
+2. 打开 **WinExplorer**，若顶部出现授权提示条，按提示授予 Shizuku 权限并选择“始终允许”。
+3. 授权成功后底部状态栏显示 `Shizuku 已连接 (Shell UID 2000)`，即可访问与管理 `Android/data`、`Android/obb` 及外置存储，并支持弹出外置存储卷。
 
 ### 二、连接 Windows 电脑共享文件夹（SMB 映射网络驱动器）
 1. **在 Windows 电脑端开启共享**：
-   - 右键需要共享的文件夹 → **属性** → **共享** → 点击 **高级共享** → 勾选“共享此文件夹”并设置权限（建议添加当前 Windows 账户的读取/更改权限）。
-   - 确保电脑与手机处于**同一局域网 Wi-Fi** 下，且 Windows 防火墙允许“文件和打印机共享”。
+   - 右键需要共享的文件夹 → **属性** → **共享** → **高级共享** → 勾选“共享此文件夹”并设置权限。
+   - 确保电脑与设备处于同一局域网，且防火墙允许“文件和打印机共享”。
 2. **在 WinExplorer 中连接**：
-   - 在左侧导航栏点击 **网络**，点击右上角 **扫描局域网**，发现电脑后直接点击卡片上的 **连接**。
-   - 或点击 **映射网络驱动器**，填写驱动器号（如 `Z:`）、服务器 IP（如 `192.168.1.10`）和共享文件夹名称（也可在服务器框直接输入 `\\192.168.1.10\Shared` 自动拆分）。
-   - 输入 Windows 用户名与密码（若开启了无密码来宾共享可勾选“使用来宾/匿名凭据”）。
-   - 点击 **测试连接** 验证通过后，点击 **完成并连接**，即可像操作本地盘一样在手机与电脑之间复制、剪切、粘贴文件。
+   - 左侧导航栏点击 **网络**，点击扫描局域网，发现电脑后点击 **连接**。
+   - 或点击 **映射网络驱动器**，填写驱动器号（如 `Z:`）、服务器 IP 与共享文件夹名称（也可直接输入 `\\192.168.1.10\Shared` 自动拆分）。
+   - 输入 Windows 用户名与密码（来宾共享可勾选“使用来宾/匿名凭据”）。
+   - 点击 **测试连接** 验证后点击 **完成并连接**，即可像本地磁盘一样浏览、复制、剪切、粘贴、重命名与删除文件。
 
-### 三、将手机文件夹共享给 Windows 电脑（文件共享）
-1. 在 WinExplorer 中进入需要共享的目录（或先勾选/选中要共享的文件），点击顶部工具栏的 **共享**（或右键空白处/文件 → **共享...**）。
-2. 在弹出的 **文件共享** 窗口中：
-   - 设置共享名称与端口（默认 `5280`）。
-   - 按需开启 **允许电脑上传、新建、修改与删除（读写模式）**。
-   - 按需开启 **密码保护** 并设置用户名/密码。
-3. 点击 **启动局域网共享**，界面会显示本机局域网地址（例如 `http://192.168.1.66:5280/`），点击 **复制地址**。
-4. **在 Windows 11 电脑端访问**：
-   - **方式 A（浏览器访问，最简单）**：在电脑浏览器地址栏粘贴 `http://192.168.1.66:5280/`，即可浏览、下载或网页上传文件。
-   - **方式 B（资源管理器直接挂载为网络位置）**：
-     1. 打开电脑「此电脑」→ 右键空白处 → **添加一个网络位置**。
-     2. 输入共享地址 `http://192.168.1.66:5280/` 即可挂载到「此电脑」中直接拖拽文件。
-     > **Windows WebDAV 小提示**：Windows 11 默认的 `WebClient` 服务出于安全策略，在通过 `http://`（非 HTTPS）挂载 WebDAV 时，若开启密码保护（Basic Auth）可能会被系统拦截。局域网内建议在安全可控的 Wi-Fi 下关闭密码保护直接挂载，或在浏览器中使用密码访问；如需在 Windows 允许 HTTP Basic Auth，可将注册表 `HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\WebClient\Parameters\BasicAuthLevel` 设为 `2` 并重启 WebClient 服务。
+### 三、将手机文件夹共享给 Windows 电脑（WebDAV / HTTP）
+1. 进入需要共享的目录（或先选中要共享的文件），点击工具栏 **共享**（或右键 → **共享...**）。
+2. 在 **文件共享** 窗口中设置共享名称与端口（默认 `5280`），按需开启读写模式与密码保护。
+3. 点击 **启动局域网共享**，界面显示本机局域网地址（例如 `http://192.168.1.66:5280/`），可点击 **复制地址**。
+4. **在 Windows 电脑端访问**：
+   - **方式 A（浏览器访问）**：在浏览器地址栏粘贴 `http://192.168.1.66:5280/`，即可浏览、下载或网页上传文件。
+   - **方式 B（资源管理器挂载）**：打开「此电脑」→ 右键空白处 → **添加一个网络位置** → 输入共享地址即可挂载。
+     > **Windows WebDAV 提示**：Windows 11 默认的 `WebClient` 服务通过 `http://` 挂载并开启 Basic Auth 时可能被拦截。局域网内建议关闭密码保护直接挂载，或将注册表 `HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\WebClient\Parameters\BasicAuthLevel` 设为 `2` 后重启 WebClient 服务。
 
-### 四、常用键盘与鼠标快捷键（适配平板/外接键鼠）
+### 四、压缩、解压与预览
+- **压缩**：选中文件/文件夹 → 工具栏「更多」或右键 → **压缩为...** → 选择 ZIP / 7Z / TAR 并输入压缩包名称。
+- **解压**：选中压缩包 → 右键 → **解压到...**；支持 ZIP / 7Z / TAR / RAR，自动处理中文文件名编码。
+- **预览**：开启右侧预览窗格（工具栏「查看」→ 预览窗格），选中图片、文本、视频、PDF、docx / xlsx / pptx 即可查看；窗格可收起为窄条。
+
+### 五、自定义字体与文件夹选项
+- **字体设置**：工具栏 `···` → **字体设置...**，可导入 ttf / otf / ttc，分别选择中文字体与英文字体，「预览」页签实时查看效果，点击确定后应用到界面与下拉菜单。
+- **文件夹选项**：工具栏 `···` → **文件夹选项...**，在「常规 / 查看 / 搜索」三个页签中调整启动位置、打开方式、显示选项与搜索行为；支持「应用到文件夹」与「重置文件夹」。
+
+### 六、键盘与鼠标快捷键（适配平板 / 外接键鼠）
 
 | 快捷键 / 操作 | 功能说明 |
 | :--- | :--- |
+| `Delete` / `Ctrl + D` / `Shift + Delete` | 删除选中项（弹出确认框，确认后删除） |
+| `F2` | 重命名选中项（单选） |
+| `F5` | 刷新当前目录 / 重新扫描网络 |
+| `Enter` | 打开选中项（单选） |
+| `Alt + Enter` | 查看选中项属性（单选） |
+| `Backspace` | 返回上一级目录 |
+| `Alt + ←` / `Alt + →` / `Alt + ↑` | 后退 / 前进 / 上一级 |
 | `Ctrl + A` | 全选当前目录项目 |
 | `Ctrl + C` / `Ctrl + X` / `Ctrl + V` | 复制 / 剪切 / 粘贴（支持本地与 SMB 跨端粘贴） |
-| `Alt + ←` / `Alt + →` | 后退 / 前进 |
-| `Backspace` | 返回上一级目录 |
-| `F5` | 刷新当前目录 / 重新扫描网络 |
-| `Esc` | 清除当前选中 |
+| `Ctrl + T` / `Ctrl + W` / `Ctrl + Tab` | 新建标签页 / 关闭当前标签页 / 下一个标签页 |
+| `Ctrl + N` | 以新窗口打开当前文件夹 |
+| `Ctrl + Shift + N` | 新建文件夹 |
+| `Esc` | 清空搜索词；无搜索词时清除选中；输入框内取消编辑/清空 |
 | `Ctrl + 左键` / `Shift + 左键` | 多选 / 连续区间选择 |
 | `右键`（文件或空白处） | 打开 Windows 风格上下文菜单 |
+
+> 硬件键盘快捷键统一在 `MainActivity.dispatchKeyEvent` 中处理，不依赖 Compose 焦点；地址栏或搜索框聚焦时，编辑类按键自动让给输入框。
 
 ---
 
@@ -129,48 +186,91 @@
 ```text
 WinExplorer/
 ├── app/
-│   ├── build.gradle.kts                      # 模块配置、Compose / AIDL / Shizuku / SMBJ 依赖
+│   ├── build.gradle.kts                          # 模块配置与依赖（Compose / Shizuku / SMBJ / 归档）
+│   ├── proguard-rules.pro                        # Release 混淆规则
 │   └── src/main/
-│       ├── AndroidManifest.xml               # 权限声明、FileProvider、ShizukuProvider、LanShareService
+│       ├── AndroidManifest.xml                   # 权限、FileProvider、ShizukuProvider、LanShareService
 │       ├── aidl/com/example/winexplorer/
-│       │   ├── IFileService.aidl             # Shizuku 跨进程文件服务接口
+│       │   ├── IFileService.aidl                 # Shizuku 跨进程文件服务接口
 │       │   ├── FileItemParcel.aidl
 │       │   └── StorageVolumeParcel.aidl
 │       ├── java/com/example/winexplorer/
-│       │   ├── MainActivity.kt               # 主 Activity：状态管理、快捷键、SMB/本地/共享路由调度
-│       │   ├── ExplorerModels.kt             # UI 状态模型、排序/分组、MIME 推断、SMB/共享数据类
-│       │   ├── ShizukuServiceManager.kt      # Shizuku 连接生命周期、卷发现、AIDL/本地流式读写封装
-│       │   ├── FileUserService.kt            # 运行在 Shizuku 特权进程中的文件服务端实现
-│       │   ├── DefaultAppManager.kt          # 外部“打开方式”与扩展名默认应用持久化管理
-│       │   ├── FileItemParcel.kt             # 文件项 Parcelable 模型
-│       │   ├── StorageVolumeParcel.kt        # 存储卷 Parcelable 模型
+│       │   ├── MainActivity.kt                   # 唯一 Activity：状态、标签/多窗口、键盘分发、文件操作路由
+│       │   ├── WinExplorerApp.kt                 # Application：单例管理器与 Shizuku 引用计数
+│       │   ├── ExplorerModels.kt                 # UI 状态、排序/分组、枚举、显示名称与大小格式化
+│       │   ├── FileItemParcel.kt                 # 文件项 Parcelable 模型
+│       │   ├── StorageVolumeParcel.kt            # 存储卷 Parcelable 模型
+│       │   ├── ShizukuServiceManager.kt          # Shizuku 连接生命周期、卷发现、流式读写封装
+│       │   ├── FileUserService.kt                # Shizuku 特权进程文件服务实现
+│       │   ├── SafVolumeManager.kt               # SAF 存储授权与访问
+│       │   ├── DefaultAppManager.kt              # 打开方式与扩展名默认应用持久化
+│       │   ├── FolderOptionsManager.kt           # 文件夹选项持久化与 DetailsColumnStore 列宽/列可见性存储
+│       │   ├── FontSettingsManager.kt            # 自定义字体导入、持久化与 FontFamily 组合回退
+│       │   ├── ArchiveManager.kt                 # ZIP/7Z/TAR 压缩与 ZIP/7Z/TAR/RAR 解压
+│       │   ├── OfficePreviewParser.kt            # docx / xlsx / pptx 解析
+│       │   ├── OfficeTemplateHelper.kt           # 新建 Office 文档模板并交 WPS 打开
+│       │   ├── PdfPreviewRenderer.kt             # PDF 逐页位图渲染
 │       │   ├── network/
-│       │   │   ├── LanDiscoveryManager.kt    # NSD/mDNS + 局域网 445/5280 端口扫描
-│       │   │   ├── SmbClientManager.kt       # SMB2/SMB3 客户端与网络驱动器配置存储
-│       │   │   ├── LanShareServer.kt         # 多线程 HTTP/1.1 + WebDAV 服务器实现
-│       │   │   └── LanShareService.kt        # 局域网共享前台保活服务与协调器
+│       │   │   ├── LanDiscoveryManager.kt        # NSD/mDNS + 局域网 445/5280 端口扫描
+│       │   │   ├── SmbClientManager.kt           # SMB2/SMB3 客户端与连接配置存储
+│       │   │   ├── LanShareServer.kt             # 多线程 HTTP/1.1 + WebDAV 服务器
+│       │   │   └── LanShareService.kt            # 局域网共享前台服务与协调器
 │       │   └── ui/
-│       │       ├── WinExplorerScreen.kt      # 资源管理器主界面（工具栏、导航栏、视图、右键菜单、窗格）
-│       │       ├── WinExplorerDialogs.kt     # 此电脑视图、新建/重命名/删除/属性/打开方式弹窗
-│       │       ├── WinExplorerNetworkUi.kt   # 网络视图、映射网络驱动器弹窗、文件共享配置弹窗
-│       │       └── theme/                    # Win11 配色、楷体 + Times New Roman 字体排版与主题
+│       │       ├── WinExplorerScreen.kt          # 主界面：工具栏、地址栏、侧栏、文件视图、列头交互
+│       │       ├── WinExplorerDialogs.kt         # 预览窗格与各类通用弹窗（打开方式/压缩/解压/删除/属性等）
+│       │       ├── WinExplorerNetworkUi.kt       # 网络视图、映射网络驱动器、文件共享配置
+│       │       ├── ExplorerTabBar.kt             # 标签栏（新建/切换/关闭动画/拖出为窗口）
+│       │       ├── DetailsColumns.kt             # 列宽模型、拖拽手柄、列头菜单、选择详细信息
+│       │       ├── Win11Flyout.kt                # Win11 浮层菜单核心（定位/动效/菜单行）
+│       │       ├── Win11Menus.kt                 # DropdownMenu/DropdownMenuItem/AlertDialog 兼容层与对话框动画
+│       │       ├── FontSettingsDialog.kt         # 字体设置对话框与公共 Win11 对话框组件
+│       │       ├── FolderOptionsDialog.kt        # 文件夹选项对话框
+│       │       ├── AppIcons.kt                   # 自绘 ImageVector 图标
+│       │       └── theme/                        # Color.kt / Theme.kt / Type.kt
 │       └── res/
-│           ├── drawable/                     # Windows 11 Fluent 矢量图标与 Office/网络图标
-│           ├── font/                         # kaiti.ttf、times_*.ttf 字体资源
-│           └── xml/file_paths.xml            # FileProvider 分享缓存路径配置
-├── gradle/libs.versions.toml                 # 版本目录
-└── README.md                                 # 项目说明与使用教程
+│           ├── drawable/                         # 应用图标与 Fluent 矢量资源
+│           ├── mipmap-*/                         # 启动图标
+│           └── xml/file_paths.xml                # FileProvider 分享缓存路径
+├── gradle/libs.versions.toml                     # 版本目录
+├── README.html                                   # 可离线打开的 HTML 使用手册
+└── README.md                                     # 项目说明与使用教程
 ```
+
+---
+
+## 已知限制
+
+1. **多窗口依赖系统桌面模式**：普通全屏模式下新窗口为独立任务（最近任务可见），平板自由窗口 / 桌面模式才表现为浮动窗口；同屏分屏未接入。
+2. **内容搜索范围有限**：仅搜索 UTF-8 文本类文件且大小不超过 2 MB，SMB 路径与不可读文件会被跳过。
+3. **RAR 仅支持解压**，不支持创建。
+4. **详细信息列固定 4 列**：名称、修改日期、类型、大小；暂不支持创建日期、作者等字段。
+5. **自定义字体兼容性**：部分复杂 `.ttc` 字体在 API 29+ 可能无法构建平台 `FontFamily`，会自动回退为系统默认字体。
+6. **部分早期弹窗内部控件**：少数旧弹窗内部输入框/按钮仍为 Material 默认外观，仅外层容器与动效统一为 Win11 风格。
+
+---
+
+## 版本历史
+
+| 版本 | 日期 | 主要更新 |
+| :--- | :--- | :--- |
+| **v2.1** | 2026-12-17 | 硬件快捷键统一到 Activity 层，修复 F2/Delete 失效；新增 Delete 删除确认、Enter 打开、Alt+Enter 属性、Ctrl+Shift+N 新建文件夹、Alt+↑ 上级；复制/剪切/粘贴等全量快捷键；输入框编辑保护 |
+| **v2.0** | 2026-12-17 | 下拉菜单字体跟随自定义字体设置；修复列头菜单勾选项文字空白；列宽适配增加平滑过渡动效 |
+| **v1.9** | 2026-12-17 | 下拉菜单统一为 Win11 浮层，对话框接入进出场动画，标签关闭占位动画，窄屏侧栏抽屉动画 |
+| **v1.0** | 2026-12-10 | 首个正式版：Windows 11 风格界面、Shizuku 特权管理、SMB 网络驱动器、HTTP/WebDAV 文件共享、Office 模板创建 |
 
 ---
 
 ## 常见问题排查 (FAQ)
 
 1. **看不到 `Android/data` 或无法在目录内新建/粘贴？**
-   - 请检查系统是否已启动 Shizuku 服务，并在 WinExplorer 中授予权限；若设备已重启，需重新激活 Shizuku。
-2. **插上 TF 卡或 U 盘后没有显示？**
-   - 请确认系统通知栏已识别并挂载该外置存储，在“此电脑”页面点击工具栏 **刷新** 即可重新枚举存储卷。
-3. **局域网扫描不到 Windows 电脑？**
-   - 确认手机与电脑处于同一网段（非访客隔离 Wi-Fi），且电脑网络配置文件已设为“专用网络”并开启了文件和打印机共享（TCP 445 端口）。也可以直接点击 **映射网络驱动器** 手动输入电脑的局域网 IP 进行连接。
-4. **SMB 连接提示认证失败或超时？**
-   - Windows 10/11 使用微软在线账号登录时，SMB 用户名通常需要填写微软邮箱或本地用户名对应的账户密码，或先在电脑端新建一个专门用于局域网共享的本地账户。
+   - 请检查 Shizuku 是否已启动并在 WinExplorer 中授权；设备重启后需重新激活 Shizuku。
+2. **按 `Delete` 没有删除文件？**
+   - 请先选中文件/文件夹；删除前会弹出确认框，确认后才会真正删除。在搜索框或地址栏中输入文字时，`Delete` 会作为文本编辑键使用；点击文件列表或空白处即可恢复快捷键。
+3. **插上 TF 卡或 U 盘后没有显示？**
+   - 确认系统已识别并挂载该外置存储，在「此电脑」页面点击工具栏 **刷新** 重新枚举存储卷。
+4. **局域网扫描不到 Windows 电脑？**
+   - 确认设备与电脑处于同一网段（非访客隔离 Wi-Fi），电脑网络配置文件为“专用网络”并开启文件和打印机共享（TCP 445）。也可以直接点击 **映射网络驱动器** 手动输入 IP 连接。
+5. **SMB 连接提示认证失败或超时？**
+   - Windows 10/11 使用微软在线账号登录时，SMB 用户名通常需填写微软邮箱或本地账户对应的用户名与密码，或新建一个专门用于局域网共享的本地账户。
+6. **自定义字体导入后没有生效？**
+   - 请在「字体设置」中分别为中文/英文字体选择字体，点击「应用」或「确定」；若字体文件为特殊 `.ttc` 或损坏文件，可能回退为系统默认字体。
