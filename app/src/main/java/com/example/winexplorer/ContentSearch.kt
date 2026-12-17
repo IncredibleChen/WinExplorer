@@ -44,30 +44,47 @@ object ContentSearch {
     fun isSearchableExtension(ext: String): Boolean =
         ext.lowercase() in TEXT_EXTENSIONS || ext.lowercase() in OFFICE_EXTENSIONS
 
-    fun searchFile(file: File, ext: String, query: String, maxBytes: Long): Boolean {
+    fun searchFile(
+        file: File,
+        ext: String,
+        query: String,
+        maxBytes: Long,
+        isActive: () -> Boolean = { true }
+    ): Boolean {
         val q = query.trim()
         if (q.isEmpty() || !file.isFile || file.length() <= 0L || file.length() > maxBytes) return false
         return runCatching {
             file.inputStream().buffered(16 * 1024).use { stream ->
-                searchStream(stream, ext, q, maxBytes)
+                searchStream(stream, ext, q, maxBytes, isActive)
             }
         }.getOrDefault(false)
     }
 
-    fun searchStream(stream: InputStream, ext: String, query: String, maxBytes: Long): Boolean {
+    fun searchStream(
+        stream: InputStream,
+        ext: String,
+        query: String,
+        maxBytes: Long,
+        isActive: () -> Boolean = { true }
+    ): Boolean {
         val q = query.trim()
-        if (q.isEmpty()) return false
+        if (q.isEmpty() || !isActive()) return false
         val cleanExt = ext.lowercase()
         return runCatching {
             if (cleanExt in OFFICE_EXTENSIONS) {
-                searchOffice(stream, cleanExt, q)
+                searchOffice(stream, cleanExt, q, isActive)
             } else {
-                searchText(stream, q, maxBytes)
+                searchText(stream, q, maxBytes, isActive)
             }
         }.getOrDefault(false)
     }
 
-    private fun searchText(input: InputStream, query: String, maxBytes: Long): Boolean {
+    private fun searchText(
+        input: InputStream,
+        query: String,
+        maxBytes: Long,
+        isActive: () -> Boolean
+    ): Boolean {
         val limited = LimitedInputStream(input, maxBytes)
         val buffered = BufferedInputStream(limited, 16 * 1024)
         buffered.mark(8192)
@@ -80,6 +97,7 @@ object ContentSearch {
         val buf = CharArray(16 * 1024)
         val carry = StringBuilder()
         while (true) {
+            if (!isActive()) return false
             val n = reader.read(buf)
             if (n <= 0) break
             carry.append(buf, 0, n)
@@ -92,6 +110,34 @@ object ContentSearch {
             }
         }
         return false
+    }
+
+    /**
+     * 读取文本预览（带编码探测与字节上限），供右侧预览窗格使用。
+     */
+    fun readPreviewText(file: java.io.File, maxBytes: Int = 64 * 1024): String {
+        if (!file.isFile || file.length() <= 0L) return ""
+        return runCatching {
+            file.inputStream().buffered(16 * 1024).use { raw ->
+                val limited = LimitedInputStream(raw, maxBytes.toLong())
+                val buffered = BufferedInputStream(limited, 16 * 1024)
+                buffered.mark(8192)
+                val head = ByteArray(8192)
+                val headLen = readUpTo(buffered, head)
+                buffered.reset()
+                val charset = detectCharset(head, headLen)
+                InputStreamReader(buffered, charset).use { reader ->
+                    val out = CharArray(4096)
+                    val sb = StringBuilder()
+                    while (true) {
+                        val n = reader.read(out)
+                        if (n <= 0) break
+                        sb.append(out, 0, n)
+                    }
+                    sb.toString()
+                }
+            }
+        }.getOrDefault("")
     }
 
     private fun detectCharset(head: ByteArray, len: Int): Charset {
@@ -116,7 +162,12 @@ object ContentSearch {
         }
     }
 
-    private fun searchOffice(input: InputStream, ext: String, query: String): Boolean {
+    private fun searchOffice(
+        input: InputStream,
+        ext: String,
+        query: String,
+        isActive: () -> Boolean
+    ): Boolean {
         val entryFilter: (String) -> Boolean = when (ext) {
             "docx", "docm" -> { name ->
                 name == "word/document.xml" ||
@@ -137,8 +188,9 @@ object ContentSearch {
         var totalChars = 0
         var entry = zip.nextEntry
         while (entry != null) {
+            if (!isActive()) return false
             if (!entry.isDirectory && entryFilter(entry.name)) {
-                val xml = readEntryText(zip) ?: return false
+                val xml = readEntryText(zip, isActive) ?: return false
                 totalChars += xml.length
                 if (totalChars > MAX_OFFICE_TOTAL_CHARS) return false
                 val plainText = stripXml(xml)
@@ -151,11 +203,12 @@ object ContentSearch {
     }
 
     /** 读取当前 ZipEntry 的文本；超过单条上限时返回 null 以中止并避免压缩炸弹 */
-    private fun readEntryText(zip: ZipInputStream): String? {
+    private fun readEntryText(zip: ZipInputStream, isActive: () -> Boolean): String? {
         val reader = InputStreamReader(zip, Charsets.UTF_8)
         val buf = CharArray(8 * 1024)
         val out = StringBuilder()
         while (true) {
+            if (!isActive()) return null
             val n = reader.read(buf)
             if (n <= 0) break
             if (out.length + n > MAX_OFFICE_ENTRY_CHARS) return null

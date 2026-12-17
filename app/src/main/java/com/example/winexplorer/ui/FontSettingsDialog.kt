@@ -6,6 +6,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.hoverable
@@ -53,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
@@ -748,7 +751,14 @@ fun Win11RadioRow(
             .clip(RoundedCornerShape(4.dp))
             .background(if (hovered && enabled) win11.hoverFill else Color.Transparent)
             .hoverable(interaction, enabled = enabled)
-            .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
+            .selectable(
+                selected = selected,
+                enabled = enabled,
+                role = Role.RadioButton,
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick
+            )
             .padding(horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -808,9 +818,14 @@ fun Win11CheckRow(
             .clip(RoundedCornerShape(4.dp))
             .background(if (hovered && enabled) win11.hoverFill else Color.Transparent)
             .hoverable(interaction, enabled = enabled)
-            .clickable(interactionSource = interaction, indication = null, enabled = enabled) {
-                onCheckedChange(!checked)
-            }
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Checkbox,
+                interactionSource = interaction,
+                indication = null,
+                onValueChange = onCheckedChange
+            )
             .padding(horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

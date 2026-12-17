@@ -542,7 +542,7 @@
           基于 <strong>Kotlin + Jetpack Compose + Material 3</strong> 构建，还原 Windows 11 资源管理器的 Fluent 图标、Win11 浮层与对话框动效、桌面级键鼠快捷键，并整合 <strong>Shizuku 特权服务</strong>、<strong>SMB2/SMB3 映射网络驱动器</strong>、<strong>压缩解压 / Office 与 PDF 预览</strong> 与 <strong>HTTP/WebDAV 局域网文件共享</strong>。
         </p>
         <div class="pill-row">
-          <span class="pill">v2.4 · versionCode 15</span>
+          <span class="pill">v2.6 · versionCode 17</span>
           <span class="pill">Android 8.0+ (minSdk 26)</span>
           <span class="pill">Kotlin 2.2.10 · AGP 9.5.3</span>
           <span class="pill">Shizuku 13.1.5</span>
@@ -572,6 +572,10 @@
           <div class="feature-item">
             <h4>8 种视图与列宽管理</h4>
             <p>支持超大/大/中/小图标、列表、详细信息、平铺、内容视图，详细信息支持名称、修改日期、类型、大小、创建日期、作者 6 列；支持排序分组、列宽拖拽与双击自适应、列显隐，「将列调整为合适的大小」带平滑过渡动效。</p>
+          </div>
+          <div class="feature-item">
+            <h4>ViewModel + StateFlow 架构</h4>
+            <p>主状态、标签页与按键请求集中在 <code>ExplorerViewModel</code> 的 <code>StateFlow</code>；Activity 仅保留生命周期、权限/SAF 启动器与系统广播。UI 按功能拆分为工具栏、地址栏、侧栏、文件视图、各类弹窗与网络面板，纯状态逻辑抽离到 <code>ExplorerStateLogic</code> 并由单元测试覆盖。</p>
           </div>
           <div class="feature-item">
             <h4>Win11 风格弹窗控件</h4>
@@ -754,7 +758,9 @@
 ├── AndroidManifest.xml                  # 网络/前台服务权限、FileProvider、ShizukuProvider、LanShareService
 ├── aidl/com/example/winexplorer/        # IFileService.aidl、FileItemParcel.aidl、StorageVolumeParcel.aidl
 ├── java/com/example/winexplorer/
-│   ├── MainActivity.kt                  # 主入口：状态管理、标签/多窗口、键盘分发、SMB/本地/共享统一调度
+│   ├── MainActivity.kt                  # Activity 宿主：生命周期、权限/SAF 启动器、广播、外部应用与动作路由
+│   ├── ExplorerViewModel.kt             # ViewModel + StateFlow：UI 状态、标签页、导航/选择/排序、目录加载与内容搜索
+│   ├── ExplorerStateLogic.kt            # 纯状态推导逻辑（选择/路径规范化/排序切换），可 JVM 单测
 │   ├── WinExplorerApp.kt                # Application：单例管理器与 Shizuku 引用计数
 │   ├── ExplorerModels.kt                # ExplorerUiState、排序/分组、枚举、SMB/共享模型
 │   ├── ShizukuServiceManager.kt         # Shizuku Binder 生命周期、存储卷发现与流式读写封装
@@ -775,9 +781,18 @@
 │   │   ├── LanShareServer.kt            # 多线程 HTTP/1.1 + WebDAV 共享服务器
 │   │   └── LanShareService.kt           # 共享前台保活服务与状态协调器
 │   └── ui/
-│       ├── WinExplorerScreen.kt         # 资源管理器主界面（工具栏、导航栏、视图、列头、右键菜单）
-│       ├── WinExplorerDialogs.kt        # 预览窗格与新建/重命名/删除/属性/打开方式/归档弹窗
-│       ├── WinExplorerNetworkUi.kt      # 网络视图、映射网络驱动器弹窗、文件共享弹窗
+│       ├── WinExplorerScreen.kt         # 主界面根布局与对话框状态编排
+│       ├── CommandToolbar.kt            # 命令工具栏、状态横幅与菜单入口
+│       ├── AddressBar.kt                # 导航栏、面包屑地址栏与搜索框
+│       ├── SidebarPane.kt               # 侧栏与快速访问导航项
+│       ├── FileViewport.kt              # 文件视图分发、列头、空白区右键菜单与指针处理
+│       ├── FileItemViews.kt             # 详细信息行/列表/平铺/内容/图标卡片与文件右键菜单
+│       ├── ExplorerStatusBar.kt         # 底部状态栏
+│       ├── PreviewPane.kt               # 右侧预览窗格 / 详细信息窗格与各类文件预览
+│       ├── ThisPcPane.kt                # 「此电脑」驱动器列表与容量卡片
+│       ├── NetworkPane.kt               # 网络视图、共享状态卡片、网络驱动器/主机卡片
+│       ├── NetworkDialogs.kt            # 映射网络驱动器与文件共享配置弹窗
+│       ├── WinExplorerDialogs.kt        # 打开方式/压缩/文本输入/删除/属性/Office 创建完成等弹窗
 │       ├── ExplorerTabBar.kt            # 标签栏（新建/切换/关闭动画/拖出为窗口）
 │       ├── DetailsColumns.kt            # 列宽模型、拖拽手柄、列头菜单、选择详细信息
 │       ├── Win11Flyout.kt / Win11Menus.kt  # Win11 浮层菜单、兼容层与对话框动画

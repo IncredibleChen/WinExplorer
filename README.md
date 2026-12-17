@@ -4,14 +4,14 @@
 
 **WinExplorer** 是一款基于 **Kotlin + Jetpack Compose + Material 3** 构建的 Android 文件管理器，还原 **Windows 11 文件资源管理器** 的 Fluent 视觉、浮层动效与键鼠交互，并结合 **Shizuku** 特权服务、**SMB2/SMB3** 网络驱动器映射以及内置 **HTTP / WebDAV 文件共享服务器**，在平板、桌面模式与大屏设备上提供桌面级文件管理体验。
 
-> 当前版本：**v2.4**（`versionName 2.4` / `versionCode 15`） · 最新安装包见 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest)
+> 当前版本：**v2.6**（`versionName 2.6` / `versionCode 17`） · 最新安装包见 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest)
 
 ---
 
 ## 下载与安装
 
-- 前往 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest) 下载最新 `WinExplorer-v2.4-release.apk`。
-- Release 包经过 R8 混淆与资源裁剪，体积约 **1.93 MB**，使用调试签名（APK Signature Scheme v2/v3），可直接安装。
+- 前往 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest) 下载最新安装包 `WinExplorer-v2.6-release.apk`；若 Release 页面尚未更新到 v2.6，可按下方教程从源码构建。
+- Release 包经过 R8 混淆与资源裁剪，体积约 **1.95 MB**，使用调试签名（APK Signature Scheme v2/v3），可直接安装。
 - 系统要求：**Android 8.0+（minSdk 26）**。
 
 ---
@@ -85,6 +85,11 @@
   - 只读 / 读写模式切换、可选 Basic Auth 密码保护；
   - 共享当前文件夹或选中的多个文件/文件夹；
   - 系统级分享：通过 `FileProvider` 调用 Android 系统分享菜单。
+
+### 12. 架构与状态管理
+- **ViewModel + StateFlow**：`ExplorerViewModel`（`AndroidViewModel`）以 `StateFlow` 持有 `ExplorerUiState`、标签页列表、活动标签与按键请求计数作为单一数据源；`MainActivity` 仅保留生命周期、权限/SAF 启动器、系统广播与外部应用拉起，并通过回调注入 ViewModel。
+- **纯状态逻辑**：路径规范化、点击/Shift/Ctrl 选择、复选切换与列头排序切换抽离到 `ExplorerStateLogic`，由 JVM 单元测试覆盖（当前 24 项）。
+- **按功能拆分 UI**：`CommandToolbar.kt`（工具栏与状态横幅）、`AddressBar.kt`（导航栏与搜索框）、`SidebarPane.kt`（侧栏）、`FileViewport.kt`（文件视图、列头与空白区菜单）、`FileItemViews.kt`（文件项与右键菜单）、`ExplorerStatusBar.kt`（状态栏）、`PreviewPane.kt`（预览/详细信息窗格）、`ThisPcPane.kt`、`NetworkPane.kt` / `NetworkDialogs.kt`、`WinExplorerDialogs.kt` 等，便于增量编译与维护。
 
 ---
 
@@ -177,6 +182,9 @@ Windows PowerShell 下执行：
 | `Ctrl + T` / `Ctrl + W` / `Ctrl + Tab` | 新建标签页 / 关闭当前标签页 / 下一个标签页 |
 | `Ctrl + N` | 以新窗口打开当前文件夹 |
 | `Ctrl + Shift + N` | 新建文件夹 |
+| `↑` / `↓` / `PageUp` / `PageDown` / `Home` / `End` | 文件列表键盘导航（`Shift + ↑/↓` 扩展连续选择，自动滚动到可见位置） |
+| `Ctrl + F` | 展开并聚焦搜索框 |
+| `Ctrl + L` | 进入并聚焦地址栏编辑 |
 | `Esc` | 清空搜索词；无搜索词时清除选中；输入框内取消编辑/清空 |
 | `Ctrl + 左键` / `Shift + 左键` | 多选 / 连续区间选择 |
 | `右键`（文件或空白处） | 打开 Windows 风格上下文菜单 |
@@ -199,7 +207,9 @@ WinExplorer/
 │       │   ├── FileItemParcel.aidl
 │       │   └── StorageVolumeParcel.aidl
 │       ├── java/com/example/winexplorer/
-│       │   ├── MainActivity.kt                   # 唯一 Activity：状态、标签/多窗口、键盘分发、文件操作路由
+│       │   ├── MainActivity.kt                   # Activity 宿主：生命周期、权限/SAF 启动器、广播、外部应用与动作路由
+│       │   ├── ExplorerViewModel.kt              # ViewModel + StateFlow：UI 状态、标签页、导航/选择/排序、目录加载与内容搜索
+│       │   ├── ExplorerStateLogic.kt             # 纯状态推导逻辑（选择/路径规范化/排序切换），可 JVM 单测
 │       │   ├── WinExplorerApp.kt                 # Application：单例管理器与 Shizuku 引用计数
 │       │   ├── ExplorerModels.kt                 # UI 状态、排序/分组、枚举、显示名称与大小格式化
 │       │   ├── FileItemParcel.kt                 # 文件项 Parcelable 模型
@@ -222,9 +232,18 @@ WinExplorer/
 │       │   │   ├── LanShareServer.kt             # 多线程 HTTP/1.1 + WebDAV 服务器
 │       │   │   └── LanShareService.kt            # 局域网共享前台服务与协调器
 │       │   └── ui/
-│       │       ├── WinExplorerScreen.kt          # 主界面：工具栏、地址栏、侧栏、文件视图、列头交互
-│       │       ├── WinExplorerDialogs.kt         # 预览窗格与各类通用弹窗（打开方式/压缩/解压/删除/属性等）
-│       │       ├── WinExplorerNetworkUi.kt       # 网络视图、映射网络驱动器、文件共享配置
+│       │       ├── WinExplorerScreen.kt          # 主界面根布局与对话框状态编排
+│       │       ├── CommandToolbar.kt             # 命令工具栏、状态横幅与菜单入口
+│       │       ├── AddressBar.kt                 # 导航栏、面包屑地址栏与搜索框
+│       │       ├── SidebarPane.kt                # 侧栏与快速访问导航项
+│       │       ├── FileViewport.kt               # 文件视图分发、列头、空白区右键菜单与指针处理
+│       │       ├── FileItemViews.kt              # 详细信息行/列表/平铺/内容/图标卡片与文件右键菜单
+│       │       ├── ExplorerStatusBar.kt          # 底部状态栏
+│       │       ├── PreviewPane.kt                # 右侧预览窗格 / 详细信息窗格与各类文件预览
+│       │       ├── ThisPcPane.kt                 # 「此电脑」驱动器列表与容量卡片
+│       │       ├── NetworkPane.kt                # 网络视图、共享状态卡片、网络驱动器/主机卡片
+│       │       ├── NetworkDialogs.kt             # 映射网络驱动器与文件共享配置弹窗
+│       │       ├── WinExplorerDialogs.kt         # 打开方式/压缩/文本输入/删除/属性/Office 创建完成等弹窗
 │       │       ├── ExplorerTabBar.kt             # 标签栏（新建/切换/关闭动画/拖出为窗口）
 │       │       ├── DetailsColumns.kt             # 列宽模型、拖拽手柄、列头菜单、选择详细信息
 │       │       ├── Win11Flyout.kt                # Win11 浮层菜单核心（定位/动效/菜单行）
@@ -260,6 +279,8 @@ WinExplorer/
 
 | 版本 | 日期 | 主要更新 |
 | :--- | :--- | :--- |
+| **v2.6** | 2026-12-17 | 架构重构：`ExplorerUiState`、标签页、按键请求迁移到 `ExplorerViewModel`（`AndroidViewModel` + `StateFlow` 单一数据源），`MainActivity` 仅保留生命周期/启动器/广播与平台动作；选择、路径规范化、列头排序抽离到 `ExplorerStateLogic` 并补 8 项单测（共 24 项）；`WinExplorerScreen.kt` 按功能拆为工具栏/地址栏/侧栏/文件视图/文件项/状态栏，`WinExplorerDialogs.kt` 拆出预览窗格与此电脑面板，网络 UI 拆为 `NetworkPane.kt` 与 `NetworkDialogs.kt`；行为与界面保持不变 |
+| **v2.5** | 2026-12-17 | 修复内容搜索结果不刷新（补全 `visibleItems` 记忆化键）、目录加载旧请求覆盖竞态（Job 取消 + 路径校验）、内容搜索协作取消；`visibleItems` 按 UiState 缓存；Office 作者改为后台异步补全；预览图片使用 RGB_565、文本预览支持编码探测与 64 KB 截断；新增文件列表键盘导航与 Ctrl+F / Ctrl+L；补齐 16 项 JVM 单元测试；依赖迁入 version catalog、清理 Lint 警告；局域网共享有界线程池、常量时间密码比较、请求行/请求头长度与数量上限；控件补充无障碍语义 |
 | **v2.4** | 2026-12-17 | 菜单宽度改为按最宽内容自适应（`IntrinsicSize.Max`，136~272dp），不再固定撑满宽度，减少菜单右侧留白；菜单项文本取消 `weight(1f)` 强制拉伸，仅子菜单箭头使用弹性占位 |
 | **v2.3** | 2026-12-17 | 对照 Windows 11 调整控件比例与圆角：菜单项收紧至 32dp 行高、16dp 图标、13sp 文字、200~288dp 宽度；复选框 20dp/4dp 圆角、单选 20dp、开关滑块 12dp，列表复选框统一替换 Material Checkbox；全界面圆角收敛为 Windows 体系（控件/列表行 4dp、浮层/对话框/卡片/选项卡 8dp，移除 6dp 圆角） |
 | **v2.2** | 2026-12-17 | 详细信息列新增「创建日期」「作者」（含 Office 文档作者元数据、SMB 创建时间、排序/适配/列显隐/属性展示）；全部旧弹窗内部输入框、按钮、开关、单选框替换为 Win11 风格与动效；内容搜索扩展至更多文本/代码类型、docx/xlsx/pptx、GBK/UTF-16、Shizuku/SAF 流与 SMB（≤4 MB），本地上限提升至 32 MB |

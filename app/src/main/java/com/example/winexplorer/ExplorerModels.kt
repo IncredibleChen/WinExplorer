@@ -45,7 +45,7 @@ enum class RightPaneMode {
     PREVIEW
 }
 
-/** 主界面标签页的轻量展示信息（完整状态由 MainActivity 持有） */
+/** 主界面标签页的轻量展示信息（完整状态由 ExplorerViewModel 持有） */
 data class ExplorerTabUi(
     val id: String,
     val title: String,
@@ -189,26 +189,36 @@ data class ExplorerUiState(
     val isVirtualRoot: Boolean
         get() = isThisPc || isNetwork
 
+    /**
+     * 当前目录的可见项目（过滤 + 排序）。
+     * 每个 UiState 实例只计算一次并缓存，避免点击 / 快捷键 / 选中计算时反复 O(n log n) 排序。
+     */
+    private val visibleItemsCache: Lazy<List<FileItemParcel>> = lazy(LazyThreadSafetyMode.NONE) {
+        computeVisibleItems()
+    }
+
     val visibleItems: List<FileItemParcel>
-        get() {
-            val trimmedQuery = searchQuery.trim()
-            val hasQuery = trimmedQuery.isNotEmpty()
-            val filtered = if (!hasQuery) {
-                if (showHiddenFiles) items else items.filter { !it.isHidden }
-            } else {
-                val includeHidden = showHiddenFiles || folderOptions.searchIncludeHidden
-                items.filter { item ->
-                    if (item.isHidden && !includeHidden) return@filter false
-                    val nameMatch = item.name.contains(trimmedQuery, ignoreCase = true)
-                    val contentMatch = contentMatches.isNotEmpty() && item.path in contentMatches
-                    nameMatch || contentMatch
-                }
-            }
-            return sortFileItems(filtered, sortColumn, sortOrder)
-        }
+        get() = visibleItemsCache.value
 
     val selectedItems: List<FileItemParcel>
         get() = visibleItems.filter { it.path in selectedPaths }
+
+    private fun computeVisibleItems(): List<FileItemParcel> {
+        val trimmedQuery = searchQuery.trim()
+        val hasQuery = trimmedQuery.isNotEmpty()
+        val filtered = if (!hasQuery) {
+            if (showHiddenFiles) items else items.filter { !it.isHidden }
+        } else {
+            val includeHidden = showHiddenFiles || folderOptions.searchIncludeHidden
+            items.filter { item ->
+                if (item.isHidden && !includeHidden) return@filter false
+                val nameMatch = item.name.contains(trimmedQuery, ignoreCase = true)
+                val contentMatch = contentMatches.isNotEmpty() && item.path in contentMatches
+                nameMatch || contentMatch
+            }
+        }
+        return sortFileItems(filtered, sortColumn, sortOrder)
+    }
 }
 
 fun FileItemParcel.displayName(showExtensions: Boolean): String {

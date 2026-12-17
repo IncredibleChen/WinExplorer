@@ -4,14 +4,14 @@
 
 **WinExplorer** is an Android file manager built with **Kotlin + Jetpack Compose + Material 3**. It recreates the Fluent visuals, flyout motion and keyboard/mouse workflow of **Windows 11 File Explorer**, and combines **Shizuku** privileged access, **SMB2/SMB3** network drive mapping and a built-in **HTTP / WebDAV file sharing server** to deliver a desktop-class file management experience on tablets, desktop-mode devices and large screens.
 
-> Current version: **v2.4** (`versionName 2.4` / `versionCode 15`) · Latest APK available at [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest)
+> Current version: **v2.6** (`versionName 2.6` / `versionCode 17`) · Latest APK available at [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest)
 
 ---
 
 ## Download & Installation
 
-- Download the latest `WinExplorer-v2.4-release.apk` from [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest).
-- The Release build is optimized with R8 minification and resource shrinking, weighs about **1.93 MB**, and is signed with the debug key (APK Signature Scheme v2/v3) for direct installation.
+- Download the latest APK `WinExplorer-v2.6-release.apk` from [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest); if the Release page is not yet updated to v2.6, build from source using the instructions below.
+- The Release build is optimized with R8 minification and resource shrinking, weighs about **1.95 MB**, and is signed with the debug key (APK Signature Scheme v2/v3) for direct installation.
 - Requirements: **Android 8.0+ (minSdk 26)**.
 
 ---
@@ -85,6 +85,11 @@
   - Read-only / read-write switching and optional Basic Auth password protection;
   - Share the current folder or multiple selected files/folders;
   - System share via `FileProvider` and the Android share sheet.
+
+### 12. Architecture & State Management
+- **ViewModel + StateFlow**: `ExplorerViewModel` (`AndroidViewModel`) holds `ExplorerUiState`, the tab list, active tab and key-request counters in `StateFlow` as the single source of truth; `MainActivity` keeps only lifecycle, permission/SAF launchers, system broadcasts and external app launching, injecting them into the ViewModel through callbacks.
+- **Pure state logic**: path normalization, click/Shift/Ctrl selection, checkbox toggling and header sort toggling are extracted into `ExplorerStateLogic` and covered by JVM unit tests (24 tests in total).
+- **Feature-split UI**: `CommandToolbar.kt` (toolbar & status banner), `AddressBar.kt` (navigation & search), `SidebarPane.kt` (sidebar), `FileViewport.kt` (file view, headers, blank-area menu), `FileItemViews.kt` (item rows/cards & context menu), `ExplorerStatusBar.kt` (status bar), `PreviewPane.kt` (preview/details pane), `ThisPcPane.kt`, `NetworkPane.kt` / `NetworkDialogs.kt`, `WinExplorerDialogs.kt`, etc. for faster incremental builds and easier maintenance.
 
 ---
 
@@ -177,6 +182,9 @@ On Windows PowerShell:
 | `Ctrl + T` / `Ctrl + W` / `Ctrl + Tab` | New tab / Close current tab / Next tab |
 | `Ctrl + N` | Open current folder in a new window |
 | `Ctrl + Shift + N` | New folder |
+| `↑` / `↓` / `PageUp` / `PageDown` / `Home` / `End` | File list keyboard navigation (`Shift + ↑/↓` extends selection, auto-scrolls into view) |
+| `Ctrl + F` | Expand and focus the search box |
+| `Ctrl + L` | Enter and focus the address bar editor |
 | `Esc` | Clear search query; otherwise clear selection; cancel/clear text in inputs |
 | `Ctrl + Click` / `Shift + Click` | Multi-select / range select |
 | Right-click (item or empty area) | Open Windows-style context menu |
@@ -199,7 +207,9 @@ WinExplorer/
 │       │   ├── FileItemParcel.aidl
 │       │   └── StorageVolumeParcel.aidl
 │       ├── java/com/example/winexplorer/
-│       │   ├── MainActivity.kt                   # Single Activity: state, tabs/multi-window, key dispatch, file action routing
+│       │   ├── MainActivity.kt                   # Activity host: lifecycle, permission/SAF launchers, broadcasts, external app launching & action routing
+│       │   ├── ExplorerViewModel.kt              # ViewModel + StateFlow: UI state, tabs, navigation/selection/sorting, directory loading & content search
+│       │   ├── ExplorerStateLogic.kt             # Pure state logic (selection / path normalization / sort toggle), JVM-testable
 │       │   ├── WinExplorerApp.kt                 # Application: singleton managers & Shizuku ref-counting
 │       │   ├── ExplorerModels.kt                 # UI state, sorting/grouping, enums, formatting helpers
 │       │   ├── FileItemParcel.kt                 # File item Parcelable model
@@ -222,9 +232,18 @@ WinExplorer/
 │       │   │   ├── LanShareServer.kt             # Multi-threaded HTTP/1.1 + WebDAV server
 │       │   │   └── LanShareService.kt            # Foreground service & coordinator for LAN sharing
 │       │   └── ui/
-│       │       ├── WinExplorerScreen.kt          # Main UI: toolbar, address bar, sidebar, file views, header interactions
-│       │       ├── WinExplorerDialogs.kt         # Preview pane & common dialogs (open-with/compress/extract/delete/properties)
-│       │       ├── WinExplorerNetworkUi.kt       # Network view, map network drive, file sharing config
+│       │       ├── WinExplorerScreen.kt          # Main screen root layout & dialog state orchestration
+│       │       ├── CommandToolbar.kt             # Command toolbar, status banner & menu entries
+│       │       ├── AddressBar.kt                 # Navigation bar, breadcrumb address bar & search box
+│       │       ├── SidebarPane.kt                # Sidebar & quick-access items
+│       │       ├── FileViewport.kt               # File view dispatch, column headers, blank-area menu & pointer handling
+│       │       ├── FileItemViews.kt              # Detail rows / list / tiles / content / icon cards & item context menu
+│       │       ├── ExplorerStatusBar.kt          # Bottom status bar
+│       │       ├── PreviewPane.kt                # Right preview / details pane & file previews
+│       │       ├── ThisPcPane.kt                 # "This PC" drive list & capacity cards
+│       │       ├── NetworkPane.kt                # Network view, share status cards, drive/host cards
+│       │       ├── NetworkDialogs.kt             # Map network drive & file sharing dialogs
+│       │       ├── WinExplorerDialogs.kt         # Open-with / compress / text input / delete / properties / Office-created dialogs
 │       │       ├── ExplorerTabBar.kt             # Tab bar (create/switch/close animation/drag out as window)
 │       │       ├── DetailsColumns.kt             # Column width model, resize handles, header menu, choose columns
 │       │       ├── Win11Flyout.kt                # Win11 flyout menu core (positioning/motion/menu rows)
@@ -243,7 +262,6 @@ WinExplorer/
 ├── README.md                                     # Chinese README
 └── README_EN.md                                  # English README
 ```
-
 ---
 
 ## Known Limitations
@@ -260,6 +278,8 @@ WinExplorer/
 
 | Version | Date | Highlights |
 | :--- | :--- | :--- |
+| **v2.6** | 2026-12-17 | Architecture refactor: `ExplorerUiState`, tabs and key requests moved into `ExplorerViewModel` (`AndroidViewModel` + `StateFlow` single source of truth); `MainActivity` keeps lifecycle/launchers/broadcasts and platform actions; selection, path normalization and header sorting extracted into `ExplorerStateLogic` with 8 new unit tests (24 total); `WinExplorerScreen.kt` split into toolbar/address bar/sidebar/file view/item views/status bar, `WinExplorerDialogs.kt` split out preview pane and This PC pane, network UI split into `NetworkPane.kt` and `NetworkDialogs.kt`; behavior and UI unchanged |
+| **v2.5** | 2026-12-17 | Fixed content search results not refreshing (completed `visibleItems` remember keys), stale directory load overwriting the current folder (job cancellation + path guard), and non-cancellable content search; cached `visibleItems` per UiState; Office author resolution moved to async background enrichment; preview images use RGB_565 and text preview detects encoding with 64 KB truncation; added file-list keyboard navigation and Ctrl+F / Ctrl+L; 16 JVM unit tests; dependencies moved to version catalog and lint warnings cleaned up; LAN share bounded thread pool, constant-time password comparison, request line/header limits; accessibility roles/semantics on controls |
 | **v2.4** | 2026-12-17 | Adaptive menu width based on widest content (`IntrinsicSize.Max`, 136–272dp) instead of filling max width, reducing trailing whitespace; removed forced `weight(1f)` on menu text, reserving flexible space only for submenu arrows |
 | **v2.3** | 2026-12-17 | Windows 11 control proportions & radii: 32dp menu rows, 16dp icons, 13sp text, 200–288dp menu width; 20dp/4dp checkboxes, 20dp radios, 12dp switch thumbs, item checkboxes replaced Material Checkbox; unified Windows radii (4dp controls/list rows, 8dp flyouts/dialogs/cards/tabs, removed 6dp radii) |
 | **v2.2** | 2026-12-17 | Details columns gained "Date created" and "Author" (Office creator metadata, SMB creation time, sorting/fit/visibility/properties); all legacy dialog inputs, buttons, switches and radios migrated to Win11 style with motion; content search expanded to more text/code types, docx/xlsx/pptx, GBK/UTF-16, Shizuku/SAF streams and SMB (≤4 MB), local limit raised to 32 MB |

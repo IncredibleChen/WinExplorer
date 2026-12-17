@@ -8,6 +8,8 @@ import android.os.storage.StorageManager
 import android.provider.DocumentsContract
 import android.system.Os
 import android.webkit.MimeTypeMap
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import java.io.InputStream
 import java.util.concurrent.ConcurrentHashMap
 
@@ -101,7 +103,7 @@ class SafVolumeManager(private val context: Context) {
         }
 
         return Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !volumeId.isNullOrBlank()) {
+            if (!volumeId.isNullOrBlank()) {
                 val initialUri = DocumentsContract.buildDocumentUri(
                     EXTERNAL_STORAGE_AUTHORITY,
                     "$volumeId:"
@@ -630,7 +632,7 @@ class SafVolumeManager(private val context: Context) {
         val map = loadGrantsMap()
         val raw = map.entries.firstOrNull { it.key.equals(volumeId, ignoreCase = true) }?.value
             ?: return null
-        val uri = Uri.parse(raw)
+        val uri = raw.toUri()
         val stillPersisted = try {
             context.contentResolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }
         } catch (_: Exception) {
@@ -667,7 +669,7 @@ class SafVolumeManager(private val context: Context) {
 
     private fun saveGrantsMap(map: Map<String, String>) {
         val encoded = map.entries.joinToString("\n") { "${it.key}=${it.value}" }
-        prefs.edit().putString(KEY_VOLUME_GRANTS, encoded).apply()
+        prefs.edit { putString(KEY_VOLUME_GRANTS, encoded) }
     }
 
     private fun invalidatePrefix(path: String) {

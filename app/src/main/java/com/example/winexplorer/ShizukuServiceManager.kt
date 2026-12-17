@@ -454,7 +454,7 @@ class ShizukuServiceManager(
                     lastModified = child.lastModified(),
                     isHidden = child.name.startsWith("."),
                     createdDate = FileMetadata.createdDateMillis(child),
-                    author = FileMetadata.authorOf(child)
+                    author = FileMetadata.ownerOf(child)
                 )
             }
         } catch (_: Exception) {

@@ -27,10 +27,14 @@ import java.util.Base64
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import java.security.MessageDigest
 import java.util.UUID
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -39,6 +43,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - 任意电脑/手机浏览器可直接浏览、下载、并（开启写入权限时）上传文件与新建文件夹
  * - 通过 ShizukuServiceManager 透明读取受限目录及外置 TF/USB 设备文件
  */
+/** 单行请求行 / 请求头最大字节数，防止恶意超长行耗尽内存 */
+private const val MAX_LINE_BYTES = 16 * 1024
+
 class LanShareServer(
     private val config: LanShareStatus,
     private val shizukuManager: ShizukuServiceManager,
@@ -47,7 +54,18 @@ class LanShareServer(
     private val running = AtomicBoolean(false)
     private var serverSocket: ServerSocket? = null
     private var acceptThread: Thread? = null
-    private val workerPool: ExecutorService = Executors.newCachedThreadPool()
+    // 有界线程池：避免局域网突发/恶意连接无限创建线程
+    private val workerPool: ExecutorService = ThreadPoolExecutor(
+        4,
+        16,
+        60L,
+        TimeUnit.SECONDS,
+        ArrayBlockingQueue(64),
+        { runnable ->
+            Thread(runnable, "WinExplorer-LanShareWorker").apply { isDaemon = true }
+        },
+        ThreadPoolExecutor.AbortPolicy()
+    )
     private val activeLocks = ConcurrentHashMap<String, String>()
 
     private val httpDateFormat = ThreadLocal.withInitial {
@@ -77,7 +95,7 @@ class LanShareServer(
                     lastModified = f.lastModified(),
                     isHidden = f.name.startsWith("."),
                     createdDate = FileMetadata.createdDateMillis(f),
-                    author = FileMetadata.authorOf(f)
+                    author = FileMetadata.ownerOf(f)
                 )
             }
         }
@@ -99,7 +117,11 @@ class LanShareServer(
             try {
                 while (running.get()) {
                     val client = socket.accept()
-                    workerPool.execute { handleClient(client) }
+                    try {
+                        workerPool.execute { handleClient(client) }
+                    } catch (_: RejectedExecutionException) {
+                        runCatching { client.close() }
+                    }
                 }
             } catch (e: Exception) {
                 if (running.get()) {
@@ -141,9 +163,11 @@ class LanShareServer(
                 val rawTarget = parts[1]
 
                 val headers = linkedMapOf<String, String>()
-                while (true) {
+                var headerCount = 0
+                while (headerCount < 128) {
                     val line = readAsciiLine(rawIn) ?: break
                     if (line.isEmpty()) break
+                    headerCount++
                     val colon = line.indexOf(':')
                     if (colon > 0) {
                         val key = line.substring(0, colon).trim().lowercase(Locale.US)
@@ -225,8 +249,11 @@ class LanShareServer(
         if (!auth.startsWith("Basic ", ignoreCase = true)) return false
         return try {
             val decoded = String(Base64.getDecoder().decode(auth.substring(6).trim()), StandardCharsets.UTF_8)
-            val expected = "${config.username}:${config.password}"
-            decoded == expected || decoded.endsWith(":${config.password}")
+            val providedPassword = decoded.substringAfter(':', "")
+            val expected = config.password.toByteArray(StandardCharsets.UTF_8)
+            val provided = providedPassword.toByteArray(StandardCharsets.UTF_8)
+            // 常量时间比较，避免时序侧信道
+            MessageDigest.isEqual(provided, expected)
         } catch (_: Exception) {
             false
         }
@@ -1059,6 +1086,7 @@ $innerResponses</D:multistatus>"""
                 }
                 return String(bytes, 0, end, StandardCharsets.ISO_8859_1)
             }
+            if (baos.size() >= MAX_LINE_BYTES) return null
             prevCr = (b == '\r'.code)
             baos.write(b)
         }
@@ -1077,6 +1105,7 @@ $innerResponses</D:multistatus>"""
                     raw
                 }
             }
+            if (baos.size() >= MAX_LINE_BYTES) return null
             baos.write(b)
         }
     }

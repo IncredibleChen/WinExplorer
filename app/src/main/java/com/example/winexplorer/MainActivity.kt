@@ -1,6 +1,7 @@
 package com.example.winexplorer
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.ClipData
@@ -25,6 +26,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
@@ -40,9 +42,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
-import com.example.winexplorer.network.LanDiscoveryManager
 import com.example.winexplorer.network.LanShareCoordinator
 import com.example.winexplorer.network.SmbClientManager
 import com.example.winexplorer.ui.OfficeCreatedDialogState
@@ -53,8 +55,6 @@ import com.example.winexplorer.ui.WinExplorerActions
 import com.example.winexplorer.ui.WinExplorerScreen
 import com.example.winexplorer.ui.theme.WinExplorerTheme
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
@@ -64,67 +64,43 @@ import java.util.UUID
 /** 新窗口启动时携带的目标文件夹路径（由「在不同窗口中打开不同的文件夹」触发） */
 private const val EXTRA_START_PATH = "com.example.winexplorer.extra.START_PATH"
 
-/** 标签页标题：与 Windows 资源管理器一致，取当前文件夹名或特殊位置名称。 */
-private fun tabTitleForPath(path: String): String = when {
-    path == ExplorerUiState.THIS_PC_PATH -> "此电脑"
-    path == ExplorerUiState.NETWORK_PATH -> "网络"
-    path.startsWith(ExplorerUiState.SMB_PREFIX) ->
-        path.trimEnd('/').substringAfterLast('/').ifBlank { "网络位置" }
-    path == "/" -> "根目录"
-    path == ExplorerUiState.DEFAULT_ROOT_PATH -> "内部存储"
-    else -> path.trimEnd('/').substringAfterLast('/').ifBlank { path }
-}
-
 class MainActivity : ComponentActivity() {
 
+    private val viewModel: ExplorerViewModel by viewModels()
     private lateinit var shizukuManager: ShizukuServiceManager
     private lateinit var defaultAppManager: DefaultAppManager
     private lateinit var smbManager: SmbClientManager
     private lateinit var fontSettingsManager: FontSettingsManager
-    private lateinit var folderOptionsManager: FolderOptionsManager
     private var appFontFamily by mutableStateOf<FontFamily?>(null)
-    private var contentSearchJob: Job? = null
-
-    private var networkScanJob: Job? = null
-    private var volumeRescanJob: Job? = null
     private var retainedAppShizuku = false
-    private var knownExternalVolumeIds: Set<String>? = null
-    private val safPromptedVolumeIds = mutableSetOf<String>()
 
     private lateinit var actions: WinExplorerActions
 
     /** 主窗口内是否有 Compose 文本输入框正在编辑（地址栏/搜索框），用于避免快捷键抢占文字编辑按键 */
     private var mainTextInputFocused by mutableStateOf(false)
-    /** 由硬件快捷键触发的界面请求计数（Compose 侧监听计数变化后打开对应弹窗） */
-    private var deleteKeyTick by mutableStateOf(0)
-    private var renameKeyTick by mutableStateOf(0)
-    private var newFolderKeyTick by mutableStateOf(0)
-    private var propertiesKeyTick by mutableStateOf(0)
 
-    private data class ExplorerTab(val id: String, val state: ExplorerUiState)
+    private companion object {
+        val LIST_NAV_KEYS = setOf(
+            KeyEvent.KEYCODE_DPAD_UP,
+            KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_PAGE_UP,
+            KeyEvent.KEYCODE_PAGE_DOWN,
+            KeyEvent.KEYCODE_MOVE_HOME,
+            KeyEvent.KEYCODE_MOVE_END
+        )
+    }
 
-    private var tabs by mutableStateOf<List<ExplorerTab>>(emptyList())
-    private var activeTabId by mutableStateOf("")
-    private var tabIdCounter = 1
-    private var uiStateBacking by mutableStateOf(
-        ExplorerUiState(currentPath = ExplorerUiState.THIS_PC_PATH)
-    )
-
-    /** 当前激活标签页的状态；写入时同步回该标签页的快照，切换标签页时恢复 */
+    /** 当前激活标签页的状态（由 ExplorerViewModel 的 StateFlow 承载，写入时同步回标签页快照） */
     private var uiState: ExplorerUiState
-        get() = uiStateBacking
-        set(value) {
-            uiStateBacking = value
-            val id = activeTabId
-            if (id.isNotEmpty()) {
-                val idx = tabs.indexOfFirst { it.id == id }
-                if (idx >= 0) {
-                    val updated = tabs.toMutableList()
-                    updated[idx] = updated[idx].copy(state = value)
-                    tabs = updated
-                }
-            }
-        }
+        get() = viewModel.currentState
+        set(value) = viewModel.setState(value)
+
+    private val tabs: List<ExplorerTab>
+        get() = viewModel.tabs.value
+
+    private val activeTabId: String
+        get() = viewModel.activeTabId.value
+
     private var openWithState by mutableStateOf<OpenWithDialogState?>(null)
     private var officeCreatedDialogState by mutableStateOf<OfficeCreatedDialogState?>(null)
     private var pendingPreviewUri by mutableStateOf<Uri?>(null)
@@ -138,7 +114,7 @@ class MainActivity : ComponentActivity() {
     private val allFilesAccessLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { _ ->
-        syncStoragePermissionState(reloadIfGranted = true)
+        viewModel.syncStoragePermissionState(reloadIfGranted = true)
     }
 
     private var pendingSafVolumeId: String? = null
@@ -146,7 +122,7 @@ class MainActivity : ComponentActivity() {
     private val legacyStoragePermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { _ ->
-        syncStoragePermissionState(reloadIfGranted = true)
+        viewModel.syncStoragePermissionState(reloadIfGranted = true)
     }
 
     private val safAccessLauncher = registerForActivityResult(
@@ -157,9 +133,9 @@ class MainActivity : ComponentActivity() {
             val savedId = shizukuManager.safManager.saveGrantedTreeUri(uri, pendingSafVolumeId)
             pendingSafVolumeId = null
             if (savedId != null) {
-                loadVolumes(autoAuthorizeNew = false)
+                viewModel.loadVolumes(autoAuthorizeNew = false)
                 if (!uiState.isVirtualRoot && !uiState.isSmbPath) {
-                    loadDirectory(uiState.currentPath, allowAutoSafPrompt = false)
+                    viewModel.loadDirectory(uiState.currentPath, allowAutoSafPrompt = false)
                 }
             } else {
                 showToast("无法识别所选外置设备目录")
@@ -173,7 +149,7 @@ class MainActivity : ComponentActivity() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val action = intent?.action ?: return
             val expectMount = action == Intent.ACTION_MEDIA_MOUNTED || action == Intent.ACTION_MEDIA_CHECKING
-            scheduleVolumeRescan(expectNewVolume = expectMount)
+            viewModel.scheduleVolumeRescan(expectNewVolume = expectMount)
         }
     }
 
@@ -182,10 +158,10 @@ class MainActivity : ComponentActivity() {
             when (intent?.action) {
                 UsbManager.ACTION_USB_DEVICE_ATTACHED,
                 "android.os.storage.action.VOLUME_STATE_CHANGED" -> {
-                    scheduleVolumeRescan(expectNewVolume = true)
+                    viewModel.scheduleVolumeRescan(expectNewVolume = true)
                 }
                 UsbManager.ACTION_USB_DEVICE_DETACHED -> {
-                    scheduleVolumeRescan(expectNewVolume = false)
+                    viewModel.scheduleVolumeRescan(expectNewVolume = false)
                 }
             }
         }
@@ -227,7 +203,7 @@ class MainActivity : ComponentActivity() {
                         if (!uiState.isVirtualRoot && !uiState.isSmbPath &&
                             uiState.currentPath.trimEnd('/') == destDir.trimEnd('/')
                         ) {
-                            loadDirectory(uiState.currentPath, allowAutoSafPrompt = false)
+                            viewModel.loadDirectory(uiState.currentPath, allowAutoSafPrompt = false)
                         }
                     }
                 }
@@ -242,7 +218,7 @@ class MainActivity : ComponentActivity() {
                     val mounted = volume.state == Environment.MEDIA_MOUNTED ||
                         volume.state == Environment.MEDIA_MOUNTED_READ_ONLY ||
                         volume.state == Environment.MEDIA_CHECKING
-                    scheduleVolumeRescan(expectNewVolume = mounted)
+                    viewModel.scheduleVolumeRescan(expectNewVolume = mounted)
                 }
             }
         }
@@ -255,15 +231,15 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         val app = application as WinExplorerApp
-        shizukuManager = app.shizukuManager
-        defaultAppManager = DefaultAppManager(applicationContext)
-        smbManager = app.smbManager
-        fontSettingsManager = FontSettingsManager(applicationContext)
+        shizukuManager = viewModel.shizukuManager
+        defaultAppManager = viewModel.defaultAppManager
+        smbManager = viewModel.smbManager
+        fontSettingsManager = viewModel.fontSettingsManager
         appFontFamily = runCatching {
             fontSettingsManager.resolveFontFamily(fontSettingsManager.loadState())
         }.getOrNull()
 
-        folderOptionsManager = FolderOptionsManager(applicationContext)
+        val folderOptionsManager = viewModel.folderOptionsManager
         val folderOptions = folderOptionsManager.load()
         val viewDefaults = folderOptionsManager.loadViewDefaults()
         val restoredPath = if (folderOptions.restoreLastFolder) {
@@ -277,76 +253,48 @@ class MainActivity : ComponentActivity() {
             StartLocation.QUICK_ACCESS -> ExplorerUiState.DEFAULT_ROOT_PATH
             StartLocation.THIS_PC -> ExplorerUiState.THIS_PC_PATH
         }
-        uiState = uiState.copy(
-            currentPath = startPath,
-            folderOptions = folderOptions,
-            isCompactView = folderOptions.compactView,
-            showItemCheckBoxes = folderOptions.showItemCheckBoxes,
-            showFileExtensions = !folderOptions.hideFileExtensions,
-            showHiddenFiles = folderOptions.showHiddenFiles,
-            recentFolders = folderOptionsManager.recentFolders(),
-            viewMode = viewDefaults?.viewMode ?: ViewMode.DETAILS,
-            sortColumn = viewDefaults?.sortColumn ?: SortColumn.NAME,
-            sortOrder = viewDefaults?.sortOrder ?: SortOrder.ASCENDING,
-            groupBy = viewDefaults?.groupBy ?: GroupByColumn.NONE
-        )
+        viewModel.initialize(startPath, folderOptions, viewDefaults)
 
         app.retainShizukuClient()
         retainedAppShizuku = true
 
-        // 初始化首个标签页
-        activeTabId = "tab-1"
-        tabIdCounter = 1
-        tabs = listOf(ExplorerTab("tab-1", uiState))
-
-        uiState = uiState.copy(
-            smbConnections = smbManager.getConnections(),
-            lanShareStatus = LanShareCoordinator.status.value,
-            hasAllFilesAccess = checkHasAllFilesAccess()
-        )
+        viewModel.onToast = { message -> showToast(message) }
+        viewModel.onOpenNewWindow = { path -> openFolderInNewWindow(path) }
+        viewModel.onSafAccessRequested = { path, volId ->
+            pendingSafVolumeId = volId
+            try {
+                safAccessLauncher.launch(shizukuManager.safManager.buildOpenDocumentTreeIntent(volId ?: path))
+            } catch (_: Exception) {
+                showToast("无法拉起系统文件授权选择器")
+            }
+        }
+        viewModel.canLaunchSafPicker = {
+            lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        }
         registerStorageHotPlugListeners()
 
         actions = createExplorerActions()
 
         setContent {
+            val uiState by viewModel.uiState.collectAsState()
+            val tabs by viewModel.tabs.collectAsState()
+            val activeTabId by viewModel.activeTabId.collectAsState()
+            val keyRequests by viewModel.keyRequests.collectAsState()
             val connectionState by shizukuManager.connectionState.collectAsState()
             val serverUid by shizukuManager.serverUid.collectAsState()
             val lanShareStatus by LanShareCoordinator.status.collectAsState()
             val focusRequester = remember { FocusRequester() }
 
             LaunchedEffect(connectionState, serverUid) {
-                val previousState = uiState.shizukuState
-                uiState = uiState.copy(
-                    shizukuState = connectionState,
-                    serverUid = serverUid
-                )
-                if (connectionState == ShizukuConnectionState.CONNECTED &&
-                    previousState != ShizukuConnectionState.CONNECTED
-                ) {
-                    if (!checkHasAllFilesAccess()) {
-                        shizukuManager.tryAutoGrantStoragePermissions()
-                        syncStoragePermissionState(reloadIfGranted = false)
-                    }
-                    loadVolumes(autoAuthorizeNew = true)
-                    if (!uiState.isVirtualRoot && !uiState.isSmbPath) {
-                        loadDirectory(uiState.currentPath, allowAutoSafPrompt = false)
-                    }
-                }
+                viewModel.onShizukuConnectionChanged(connectionState, serverUid)
             }
 
             LaunchedEffect(lanShareStatus) {
-                uiState = uiState.copy(lanShareStatus = lanShareStatus)
-                val shareErr = lanShareStatus.errorMessage
-                if (!shareErr.isNullOrBlank()) {
-                    showToast(shareErr)
-                }
+                viewModel.onLanShareStatusChanged(lanShareStatus)
             }
 
             LaunchedEffect(Unit) {
-                loadVolumes()
-                if (!uiState.isVirtualRoot) {
-                    loadDirectory(uiState.currentPath, allowAutoSafPrompt = false)
-                }
+                viewModel.onInitialLoad()
                 focusRequester.requestFocus()
             }
 
@@ -357,7 +305,7 @@ class MainActivity : ComponentActivity() {
             ) {
                 when {
                     uiState.searchQuery.isNotEmpty() -> {
-                        uiState = uiState.copy(searchQuery = "")
+                        viewModel.updateState { it.copy(searchQuery = "") }
                     }
                     uiState.selectedPaths.isNotEmpty() -> {
                         actions.clearSelection()
@@ -392,10 +340,12 @@ class MainActivity : ComponentActivity() {
                             }.getOrNull()
                         },
                         onTextInputFocusChanged = { mainTextInputFocused = it },
-                        deleteKeyRequestTick = deleteKeyTick,
-                        renameKeyRequestTick = renameKeyTick,
-                        newFolderKeyRequestTick = newFolderKeyTick,
-                        propertiesKeyRequestTick = propertiesKeyTick
+                        deleteKeyRequestTick = keyRequests.deleteTick,
+                        renameKeyRequestTick = keyRequests.renameTick,
+                        newFolderKeyRequestTick = keyRequests.newFolderTick,
+                        propertiesKeyRequestTick = keyRequests.propertiesTick,
+                        editPathRequestTick = keyRequests.editPathTick,
+                        focusSearchRequestTick = keyRequests.focusSearchTick
                     )
 
                     val picker = openWithState
@@ -485,18 +435,17 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         shizukuManager.refreshState()
-        syncStoragePermissionState(reloadIfGranted = true)
-        loadVolumes(autoAuthorizeNew = true)
+        viewModel.syncStoragePermissionState(reloadIfGranted = true)
+        viewModel.loadVolumes(autoAuthorizeNew = true)
         if (pendingRefreshAfterExternalEdit) {
             pendingRefreshAfterExternalEdit = false
             if (!uiState.isVirtualRoot && !uiState.isSmbPath) {
-                loadDirectory(uiState.currentPath, allowAutoSafPrompt = false)
+                viewModel.loadDirectory(uiState.currentPath, allowAutoSafPrompt = false)
             }
         }
     }
 
     override fun onDestroy() {
-        volumeRescanJob?.cancel()
         try {
             unregisterReceiver(mediaMountReceiver)
         } catch (_: Exception) {
@@ -523,31 +472,6 @@ class MainActivity : ComponentActivity() {
             (application as? WinExplorerApp)?.releaseShizukuClient()
         }
         super.onDestroy()
-    }
-
-    private fun checkHasAllFilesAccess(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            Environment.isExternalStorageManager()
-        } else {
-            ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.READ_EXTERNAL_STORAGE
-            ) == PackageManager.PERMISSION_GRANTED
-        }
-    }
-
-    private fun syncStoragePermissionState(reloadIfGranted: Boolean) {
-        val granted = checkHasAllFilesAccess()
-        val prev = uiState.hasAllFilesAccess
-        if (granted != prev) {
-            uiState = uiState.copy(hasAllFilesAccess = granted)
-            if (reloadIfGranted && granted) {
-                loadVolumes()
-                if (!uiState.isVirtualRoot && !uiState.isSmbPath) {
-                    loadDirectory(uiState.currentPath)
-                }
-            }
-        }
     }
 
     private fun registerStorageHotPlugListeners() {
@@ -608,7 +532,12 @@ class MainActivity : ComponentActivity() {
     /**
      * 硬件键盘快捷键统一入口：
      * 在 Activity 层拦截，避免 Compose 焦点变化导致快捷键失效；文本输入框聚焦时把编辑类按键让给输入框。
+     *
+     * ComponentActivity 重写了 dispatchKeyEvent 并标记为 @RestrictTo(LIBRARY_GROUP_PREFIX)，
+     * 但应用层必须调用 super 以保留 OnBackPressedDispatcher / 系统返回键等默认分发逻辑，
+     * 因此这里显式忽略 RestrictedApi 静态检查（属于框架有意保留的 Activity 标准覆写点）。
      */
+    @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN && ::actions.isInitialized) {
             if (handleHardwareKey(event)) return true
@@ -639,19 +568,21 @@ class MainActivity : ComponentActivity() {
             KeyEvent.KEYCODE_DPAD_UP,
             KeyEvent.KEYCODE_DPAD_DOWN,
             KeyEvent.KEYCODE_MOVE_HOME,
-            KeyEvent.KEYCODE_MOVE_END -> true
+            KeyEvent.KEYCODE_MOVE_END,
+            KeyEvent.KEYCODE_PAGE_UP,
+            KeyEvent.KEYCODE_PAGE_DOWN -> true
             else -> false
         }
     }
 
     private fun handleHardwareKey(event: KeyEvent): Boolean {
-        if (event.repeatCount > 0) return false
-        if (mainTextInputFocused && isTextEditingKey(event)) return false
-
         val code = event.keyCode
         val ctrl = event.isCtrlPressed
         val alt = event.isAltPressed
         val shift = event.isShiftPressed
+        val isListNav = !ctrl && !alt && code in LIST_NAV_KEYS
+        if (event.repeatCount > 0 && !isListNav) return false
+        if (mainTextInputFocused && isTextEditingKey(event)) return false
 
         return when {
             ctrl && code == KeyEvent.KEYCODE_A -> {
@@ -671,7 +602,7 @@ class MainActivity : ComponentActivity() {
                 true
             }
             ctrl && shift && code == KeyEvent.KEYCODE_N -> {
-                requestNewFolderDialog()
+                viewModel.requestNewFolderDialog()
                 true
             }
             ctrl && code == KeyEvent.KEYCODE_N -> {
@@ -693,9 +624,18 @@ class MainActivity : ComponentActivity() {
                 true
             }
             ctrl && code == KeyEvent.KEYCODE_D -> {
-                requestDeleteConfirmation()
+                viewModel.requestDeleteConfirmation()
                 true
             }
+            ctrl && code == KeyEvent.KEYCODE_F -> {
+                viewModel.requestFocusSearch()
+                true
+            }
+            ctrl && code == KeyEvent.KEYCODE_L -> {
+                viewModel.requestEditPath()
+                true
+            }
+            isListNav -> moveListSelection(code, shift)
             alt && code == KeyEvent.KEYCODE_DPAD_LEFT -> {
                 actions.navigateBack()
                 true
@@ -709,11 +649,11 @@ class MainActivity : ComponentActivity() {
                 true
             }
             alt && (code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER) -> {
-                requestPropertiesDialog()
+                viewModel.requestPropertiesDialog()
                 true
             }
             code == KeyEvent.KEYCODE_F2 -> {
-                requestRenameDialog()
+                viewModel.requestRenameDialog()
                 true
             }
             code == KeyEvent.KEYCODE_F5 -> {
@@ -724,14 +664,14 @@ class MainActivity : ComponentActivity() {
                 // 部分键盘的 Del 键实际发送 KEYCODE_DEL（扫描码 111 = Linux KEY_DELETE），按删除处理；
                 // 普通 Backspace（扫描码 14）保持“返回上一级”
                 if (event.scanCode == 111) {
-                    requestDeleteConfirmation()
+                    viewModel.requestDeleteConfirmation()
                 } else {
                     actions.navigateUp()
                 }
                 true
             }
             code == KeyEvent.KEYCODE_FORWARD_DEL -> {
-                requestDeleteConfirmation()
+                viewModel.requestDeleteConfirmation()
                 true
             }
             code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER -> {
@@ -751,320 +691,143 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun requestDeleteConfirmation() {
-        if (uiState.isVirtualRoot || uiState.selectedItems.isEmpty()) return
-        deleteKeyTick++
-    }
-
-    private fun requestRenameDialog() {
-        if (uiState.isVirtualRoot || uiState.selectedItems.size != 1) return
-        renameKeyTick++
-    }
-
-    private fun requestNewFolderDialog() {
-        if (uiState.isVirtualRoot) return
-        newFolderKeyTick++
-    }
-
-    private fun requestPropertiesDialog() {
-        if (uiState.selectedItems.size != 1) return
-        propertiesKeyTick++
+    /** 文件列表键盘导航：↑/↓、PageUp/PageDown、Home/End；Shift 组合键扩展连续选择 */
+    private fun moveListSelection(code: Int, extend: Boolean): Boolean {
+        val visible = uiState.visibleItems
+        if (visible.isEmpty()) return false
+        val anchor = uiState.lastSelectedAnchorPath ?: uiState.selectedPaths.firstOrNull()
+        val currentIndex = if (anchor != null) visible.indexOfFirst { it.path == anchor } else -1
+        val pageStep = 10
+        val targetIndex = when (code) {
+            KeyEvent.KEYCODE_DPAD_DOWN ->
+                if (currentIndex < 0) 0 else (currentIndex + 1).coerceAtMost(visible.lastIndex)
+            KeyEvent.KEYCODE_DPAD_UP ->
+                if (currentIndex < 0) visible.lastIndex else (currentIndex - 1).coerceAtLeast(0)
+            KeyEvent.KEYCODE_PAGE_DOWN ->
+                if (currentIndex < 0) pageStep.coerceAtMost(visible.lastIndex)
+                else (currentIndex + pageStep).coerceAtMost(visible.lastIndex)
+            KeyEvent.KEYCODE_PAGE_UP ->
+                if (currentIndex < 0) 0 else (currentIndex - pageStep).coerceAtLeast(0)
+            KeyEvent.KEYCODE_MOVE_HOME -> 0
+            KeyEvent.KEYCODE_MOVE_END -> visible.lastIndex
+            else -> return false
+        }
+        val target = visible[targetIndex]
+        actions.onItemClick(target, ctrlPressed = false, shiftPressed = extend && anchor != null)
+        return true
     }
 
     private fun createExplorerActions(): WinExplorerActions = object : WinExplorerActions {
         override fun navigateTo(path: String) {
-            val normalized = when (path) {
-                ExplorerUiState.THIS_PC_PATH -> ExplorerUiState.THIS_PC_PATH
-                ExplorerUiState.NETWORK_PATH -> ExplorerUiState.NETWORK_PATH
-                "/" -> "/"
-                else -> path.trimEnd('/')
-            }
-            if (normalized == uiState.currentPath) {
-                refreshPathContent(normalized, forceScanNetwork = false)
-                return
-            }
-            uiState = uiState.copy(
-                backStack = uiState.backStack + uiState.currentPath,
-                forwardStack = emptyList(),
-                currentPath = normalized,
-                selectedPaths = emptySet(),
-                lastSelectedAnchorPath = null,
-                searchQuery = "",
-                contentMatches = emptySet(),
-                errorMessage = null
-            )
-            contentSearchJob?.cancel()
-            recordVisitedFolder(normalized)
-            refreshPathContent(normalized, forceScanNetwork = uiState.discoveredHosts.isEmpty())
+            viewModel.navigateTo(path)
         }
 
         override fun navigateBack() {
-            if (uiState.backStack.isEmpty()) return
-            val target = uiState.backStack.last()
-            uiState = uiState.copy(
-                backStack = uiState.backStack.dropLast(1),
-                forwardStack = uiState.forwardStack + uiState.currentPath,
-                currentPath = target,
-                selectedPaths = emptySet(),
-                lastSelectedAnchorPath = null,
-                searchQuery = "",
-                contentMatches = emptySet(),
-                errorMessage = null
-            )
-            contentSearchJob?.cancel()
-            recordVisitedFolder(target)
-            refreshPathContent(target, forceScanNetwork = false)
+            viewModel.navigateBack()
         }
 
         override fun navigateForward() {
-            if (uiState.forwardStack.isEmpty()) return
-            val target = uiState.forwardStack.last()
-            uiState = uiState.copy(
-                backStack = uiState.backStack + uiState.currentPath,
-                forwardStack = uiState.forwardStack.dropLast(1),
-                currentPath = target,
-                selectedPaths = emptySet(),
-                lastSelectedAnchorPath = null,
-                searchQuery = "",
-                contentMatches = emptySet(),
-                errorMessage = null
-            )
-            contentSearchJob?.cancel()
-            recordVisitedFolder(target)
-            refreshPathContent(target, forceScanNetwork = false)
+            viewModel.navigateForward()
         }
 
         override fun navigateUp() {
-            val current = uiState.currentPath
-            if (current == ExplorerUiState.THIS_PC_PATH || current == ExplorerUiState.NETWORK_PATH) return
-            if (current == "/") {
-                navigateTo(ExplorerUiState.THIS_PC_PATH)
-                return
-            }
-            if (current.startsWith(ExplorerUiState.SMB_PREFIX)) {
-                val isSmbRoot = uiState.smbConnections.any {
-                    it.rootSmbPath.trimEnd('/') == current.trimEnd('/')
-                }
-                if (isSmbRoot) {
-                    navigateTo(ExplorerUiState.NETWORK_PATH)
-                    return
-                }
-                val relSegments = current.removePrefix(ExplorerUiState.SMB_PREFIX).trim('/').split('/')
-                if (relSegments.size <= 2) {
-                    navigateTo(ExplorerUiState.NETWORK_PATH)
-                } else {
-                    navigateTo(current.substringBeforeLast('/'))
-                }
-                return
-            }
-            val isVolumeRoot = uiState.storageVolumes.any { it.path.trimEnd('/') == current.trimEnd('/') }
-            if (isVolumeRoot) {
-                navigateTo(ExplorerUiState.THIS_PC_PATH)
-                return
-            }
-            val parent = File(current).parent ?: "/"
-            navigateTo(parent)
+            viewModel.navigateUp()
         }
 
         override fun refresh() {
-            shizukuManager.refreshState()
-            syncStoragePermissionState(reloadIfGranted = false)
-            loadVolumes()
-            when {
-                uiState.isNetwork -> scanNetwork()
-                !uiState.isThisPc -> loadDirectory(uiState.currentPath)
-            }
+            viewModel.refresh()
         }
 
         override fun refreshVolumes() {
-            shizukuManager.refreshState()
-            loadVolumes()
-            showToast("正在重新扫描存储设备...")
+            viewModel.refreshVolumes()
         }
 
         override fun toggleSidebar() {
-            uiState = uiState.copy(isSidebarVisible = !uiState.isSidebarVisible)
+            viewModel.toggleSidebar()
         }
 
         override fun toggleCompactView() {
-            val next = !uiState.isCompactView
-            val options = uiState.folderOptions.copy(compactView = next)
-            folderOptionsManager.save(options)
-            uiState = uiState.copy(isCompactView = next, folderOptions = options)
+            viewModel.toggleCompactView()
         }
 
         override fun toggleItemCheckBoxes() {
-            val next = !uiState.showItemCheckBoxes
-            val options = uiState.folderOptions.copy(showItemCheckBoxes = next)
-            folderOptionsManager.save(options)
-            uiState = uiState.copy(showItemCheckBoxes = next, folderOptions = options)
+            viewModel.toggleItemCheckBoxes()
         }
 
         override fun toggleFileExtensions() {
-            val next = !uiState.showFileExtensions
-            val options = uiState.folderOptions.copy(hideFileExtensions = !next)
-            folderOptionsManager.save(options)
-            uiState = uiState.copy(showFileExtensions = next, folderOptions = options)
+            viewModel.toggleFileExtensions()
         }
 
         override fun toggleHiddenFiles() {
-            val next = !uiState.showHiddenFiles
-            val options = uiState.folderOptions.copy(showHiddenFiles = next)
-            folderOptionsManager.save(options)
-            uiState = uiState.copy(showHiddenFiles = next, folderOptions = options)
+            viewModel.toggleHiddenFiles()
         }
 
         override fun updateFolderOptions(options: FolderOptionsState) {
-            folderOptionsManager.save(options)
-            uiState = uiState.copy(
-                folderOptions = options,
-                isCompactView = options.compactView,
-                showItemCheckBoxes = options.showItemCheckBoxes,
-                showFileExtensions = !options.hideFileExtensions,
-                showHiddenFiles = options.showHiddenFiles
-            )
-            if (options.searchContent) {
-                scheduleContentSearch(uiState.searchQuery)
-            } else if (uiState.contentMatches.isNotEmpty()) {
-                uiState = uiState.copy(contentMatches = emptySet())
-            }
+            viewModel.updateFolderOptions(options)
         }
 
         override fun applyViewToAllFolders() {
-            folderOptionsManager.saveViewDefaults(
-                FolderViewDefaults(
-                    viewMode = uiState.viewMode,
-                    sortColumn = uiState.sortColumn,
-                    sortOrder = uiState.sortOrder,
-                    groupBy = uiState.groupBy
-                )
-            )
+            viewModel.applyViewToAllFolders()
         }
 
         override fun resetFolderViews() {
-            folderOptionsManager.clearViewDefaults()
-            val options = uiState.folderOptions.copy(
-                compactView = false,
-                showItemCheckBoxes = false,
-                hideFileExtensions = false,
-                showHiddenFiles = false
-            )
-            folderOptionsManager.save(options)
-            uiState = uiState.copy(
-                folderOptions = options,
-                viewMode = ViewMode.DETAILS,
-                sortColumn = SortColumn.NAME,
-                sortOrder = SortOrder.ASCENDING,
-                groupBy = GroupByColumn.NONE,
-                isCompactView = false,
-                showItemCheckBoxes = false,
-                showFileExtensions = true,
-                showHiddenFiles = false
-            )
+            viewModel.resetFolderViews()
         }
 
         override fun clearExplorerHistory() {
-            folderOptionsManager.clearHistory()
-            uiState = uiState.copy(recentFolders = emptyList())
+            viewModel.clearExplorerHistory()
         }
 
         override fun selectTab(tabId: String) {
-            performSelectTab(tabId)
+            viewModel.selectTab(tabId)
         }
 
         override fun newTab() {
-            performNewTab()
+            viewModel.newTab()
         }
 
         override fun closeTab(tabId: String) {
-            performCloseTab(tabId)
+            viewModel.closeTab(tabId)
         }
 
         override fun popOutTab(tabId: String) {
-            performPopOutTab(tabId)
+            viewModel.popOutTab(tabId)
         }
 
         override fun nextTab() {
-            performNextTab()
+            viewModel.nextTab()
         }
 
         override fun setViewMode(mode: ViewMode) {
-            uiState = uiState.copy(viewMode = mode)
+            viewModel.setViewMode(mode)
         }
 
         override fun setRightPaneMode(mode: RightPaneMode) {
-            uiState = uiState.copy(rightPaneMode = mode)
+            viewModel.setRightPaneMode(mode)
         }
 
         override fun setSort(column: SortColumn, order: SortOrder) {
-            uiState = uiState.copy(sortColumn = column, sortOrder = order)
+            viewModel.setSort(column, order)
         }
 
         override fun setGroupBy(groupBy: GroupByColumn) {
-            uiState = uiState.copy(groupBy = groupBy)
+            viewModel.setGroupBy(groupBy)
         }
 
         override fun onSortHeaderClick(column: SortColumn) {
-            val newOrder = if (uiState.sortColumn == column) {
-                if (uiState.sortOrder == SortOrder.ASCENDING) SortOrder.DESCENDING else SortOrder.ASCENDING
-            } else {
-                SortOrder.ASCENDING
-            }
-            uiState = uiState.copy(sortColumn = column, sortOrder = newOrder)
+            viewModel.onSortHeaderClick(column)
         }
 
         override fun onSearchQueryChange(query: String) {
-            uiState = uiState.copy(
-                searchQuery = query,
-                contentMatches = if (query.isBlank()) emptySet() else uiState.contentMatches
-            )
-            scheduleContentSearch(query)
+            viewModel.onSearchQueryChange(query)
         }
 
         override fun onItemClick(item: FileItemParcel, ctrlPressed: Boolean, shiftPressed: Boolean) {
-            val visible = uiState.visibleItems
-            val currentSelection = uiState.selectedPaths
-
-            when {
-                shiftPressed && uiState.lastSelectedAnchorPath != null -> {
-                    val anchorIdx = visible.indexOfFirst { it.path == uiState.lastSelectedAnchorPath }
-                    val targetIdx = visible.indexOfFirst { it.path == item.path }
-                    if (anchorIdx >= 0 && targetIdx >= 0) {
-                        val range = if (anchorIdx <= targetIdx) anchorIdx..targetIdx else targetIdx..anchorIdx
-                        val rangePaths = range.map { visible[it].path }.toSet()
-                        val merged = if (ctrlPressed) currentSelection + rangePaths else rangePaths
-                        uiState = uiState.copy(selectedPaths = merged)
-                        return
-                    }
-                }
-
-                ctrlPressed -> {
-                    val next = if (item.path in currentSelection) {
-                        currentSelection - item.path
-                    } else {
-                        currentSelection + item.path
-                    }
-                    uiState = uiState.copy(
-                        selectedPaths = next,
-                        lastSelectedAnchorPath = item.path
-                    )
-                    return
-                }
-            }
-
-            uiState = uiState.copy(
-                selectedPaths = setOf(item.path),
-                lastSelectedAnchorPath = item.path
-            )
+            viewModel.onItemClick(item, ctrlPressed, shiftPressed)
         }
 
         override fun onItemToggleCheck(item: FileItemParcel) {
-            val current = uiState.selectedPaths
-            val next = if (item.path in current) current - item.path else current + item.path
-            uiState = uiState.copy(
-                selectedPaths = next,
-                lastSelectedAnchorPath = item.path
-            )
+            viewModel.onItemToggleCheck(item)
         }
 
         override fun onItemOpen(item: FileItemParcel) {
@@ -1088,33 +851,19 @@ class MainActivity : ComponentActivity() {
         }
 
         override fun clearSelection() {
-            if (uiState.selectedPaths.isNotEmpty()) {
-                uiState = uiState.copy(selectedPaths = emptySet(), lastSelectedAnchorPath = null)
-            }
+            viewModel.clearSelection()
         }
 
         override fun selectAll() {
-            if (uiState.isVirtualRoot) return
-            val allPaths = uiState.visibleItems.map { it.path }.toSet()
-            uiState = uiState.copy(selectedPaths = allPaths)
+            viewModel.selectAll()
         }
 
         override fun copySelected() {
-            val items = uiState.selectedItems
-            if (items.isEmpty()) return
-            uiState = uiState.copy(
-                clipboard = ClipboardState(items = items, mode = ClipboardMode.COPY)
-            )
-            showToast("已复制 ${items.size} 个项目")
+            viewModel.copySelected()
         }
 
         override fun cutSelected() {
-            val items = uiState.selectedItems
-            if (items.isEmpty()) return
-            uiState = uiState.copy(
-                clipboard = ClipboardState(items = items, mode = ClipboardMode.CUT)
-            )
-            showToast("已剪切 ${items.size} 个项目")
+            viewModel.cutSelected()
         }
 
         override fun pasteIntoDirectory(destDirPath: String) {
@@ -1136,7 +885,7 @@ class MainActivity : ComponentActivity() {
                         uiState = uiState.copy(clipboard = ClipboardState())
                     }
                     showToast("粘贴完成")
-                    loadDirectory(uiState.currentPath)
+                    viewModel.loadDirectory(uiState.currentPath)
                 }.onFailure { err ->
                     uiState = uiState.copy(isLoading = false)
                     showToast(err.message ?: "粘贴失败")
@@ -1161,7 +910,7 @@ class MainActivity : ComponentActivity() {
                 }
                 res.onSuccess {
                     showToast("已创建文件夹: $name")
-                    loadDirectory(parent)
+                    viewModel.loadDirectory(parent)
                 }.onFailure { err ->
                     showToast(err.message ?: "创建文件夹失败")
                 }
@@ -1179,7 +928,7 @@ class MainActivity : ComponentActivity() {
                 }
                 res.onSuccess {
                     showToast("已创建文件: $name")
-                    loadDirectory(parent)
+                    viewModel.loadDirectory(parent)
                 }.onFailure { err ->
                     showToast(err.message ?: "创建文件失败")
                 }
@@ -1227,7 +976,7 @@ class MainActivity : ComponentActivity() {
                                 errorMessage = null
                             )
                         } else {
-                            loadDirectory(parent, allowAutoSafPrompt = false)
+                            viewModel.loadDirectory(parent, allowAutoSafPrompt = false)
                         }
                         val localFile = prepareFileForAccess(created).getOrNull()
                         val fallbackUri = if (localFile != null) {
@@ -1274,7 +1023,7 @@ class MainActivity : ComponentActivity() {
                             errorMessage = null
                         )
                     } else {
-                        loadDirectory(parent, allowAutoSafPrompt = false)
+                        viewModel.loadDirectory(parent, allowAutoSafPrompt = false)
                     }
 
                     // 1. 优先以 file:// 路径直接唤起 WPS，使 WPS 就地打开并原地保存（避免被 WPS 另存到其私有 Documents 目录）
@@ -1332,7 +1081,7 @@ class MainActivity : ComponentActivity() {
                 }
                 res.onSuccess {
                     showToast("已重命名为 $newName")
-                    loadDirectory(uiState.currentPath)
+                    viewModel.loadDirectory(uiState.currentPath)
                 }.onFailure { err ->
                     showToast(err.message ?: "重命名失败")
                 }
@@ -1364,7 +1113,7 @@ class MainActivity : ComponentActivity() {
                 if (currentFailure == null) {
                     uiState = uiState.copy(selectedPaths = emptySet(), lastSelectedAnchorPath = null)
                     showToast("已删除 ${targets.size} 个项目")
-                    loadDirectory(uiState.currentPath)
+                    viewModel.loadDirectory(uiState.currentPath)
                 } else {
                     uiState = uiState.copy(isLoading = false)
                     showToast(currentFailure.message ?: "删除失败")
@@ -1411,7 +1160,7 @@ class MainActivity : ComponentActivity() {
                             )
                         } else {
                             uiState = uiState.copy(isLoading = false)
-                            loadDirectory(destDir)
+                            viewModel.loadDirectory(destDir)
                         }
                     } else {
                         uiState = uiState.copy(isLoading = false)
@@ -1460,7 +1209,7 @@ class MainActivity : ComponentActivity() {
                             )
                         } else {
                             uiState = uiState.copy(isLoading = false)
-                            loadDirectory(destParent)
+                            viewModel.loadDirectory(destParent)
                         }
                     } else {
                         uiState = uiState.copy(isLoading = false)
@@ -1485,7 +1234,7 @@ class MainActivity : ComponentActivity() {
                     if (cur == volPath || cur.startsWith("$volPath/")) {
                         navigateTo(ExplorerUiState.THIS_PC_PATH)
                     } else {
-                        scheduleVolumeRescan(expectNewVolume = false)
+                        viewModel.scheduleVolumeRescan(expectNewVolume = false)
                     }
                 }.onFailure { err ->
                     uiState = uiState.copy(isLoading = false)
@@ -1512,7 +1261,7 @@ class MainActivity : ComponentActivity() {
                 try {
                     val intent = Intent(
                         Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                        Uri.parse("package:$packageName")
+                        "package:$packageName".toUri()
                     )
                     allFilesAccessLauncher.launch(intent)
                 } catch (_: Exception) {
@@ -1535,7 +1284,7 @@ class MainActivity : ComponentActivity() {
         }
 
         override fun requestSafAccess(targetPath: String) {
-            launchSafAccessPicker(targetPath)
+            viewModel.requestSafAccess(targetPath)
         }
 
         override suspend fun loadPreviewFile(item: FileItemParcel): Result<File> {
@@ -1543,19 +1292,7 @@ class MainActivity : ComponentActivity() {
         }
 
         override fun scanNetwork() {
-            networkScanJob?.cancel()
-            networkScanJob = lifecycleScope.launch {
-                uiState = uiState.copy(isScanningNetwork = true)
-                val hosts = try {
-                    LanDiscoveryManager.scanLanHosts(applicationContext)
-                } catch (_: Exception) {
-                    emptyList()
-                }
-                uiState = uiState.copy(
-                    discoveredHosts = hosts,
-                    isScanningNetwork = false
-                )
-            }
+            viewModel.scanNetwork()
         }
 
         override suspend fun testSmbConnection(config: SmbConnectionConfig): Result<Unit> {
@@ -1659,7 +1396,7 @@ class MainActivity : ComponentActivity() {
      * 新窗口拥有独立的导航栈、选中状态与加载状态；平板桌面模式 / 自由窗口（DeX、桌面窗口化）下显示为独立窗口。
      */
     private fun openFolderInNewWindow(path: String) {
-        recordVisitedFolder(path)
+        viewModel.recordVisitedFolder(path)
         val intent = Intent(this, MainActivity::class.java).apply {
             putExtra(EXTRA_START_PATH, path)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
@@ -1676,345 +1413,10 @@ class MainActivity : ComponentActivity() {
     // ---------------------------------------------------------------------
 
     /** 切换标签页：恢复该标签页的路径/目录内容/选中/前进后退栈，同时叠加全局显示设置。 */
-    private fun performSelectTab(tabId: String) {
-        if (tabId == activeTabId) return
-        val tab = tabs.firstOrNull { it.id == tabId } ?: return
-        contentSearchJob?.cancel()
-        val global = uiState
-        val merged = tab.state.copy(
-            folderOptions = global.folderOptions,
-            isCompactView = global.isCompactView,
-            showItemCheckBoxes = global.showItemCheckBoxes,
-            showFileExtensions = global.showFileExtensions,
-            showHiddenFiles = global.showHiddenFiles,
-            viewMode = global.viewMode,
-            sortColumn = global.sortColumn,
-            sortOrder = global.sortOrder,
-            groupBy = global.groupBy,
-            isSidebarVisible = global.isSidebarVisible,
-            clipboard = global.clipboard,
-            rightPaneMode = global.rightPaneMode,
-            recentFolders = global.recentFolders,
-            storageVolumes = global.storageVolumes,
-            smbConnections = global.smbConnections,
-            lanShareStatus = global.lanShareStatus,
-            shizukuState = global.shizukuState,
-            serverUid = global.serverUid,
-            hasAllFilesAccess = global.hasAllFilesAccess
-        )
-        activeTabId = tabId
-        uiState = merged
-    }
-
     /** 新建标签页：默认打开「此电脑」，继承当前显示设置与权限状态。 */
-    private fun performNewTab() {
-        val global = uiState
-        val fresh = ExplorerUiState(currentPath = ExplorerUiState.THIS_PC_PATH).copy(
-            folderOptions = global.folderOptions,
-            isCompactView = global.isCompactView,
-            showItemCheckBoxes = global.showItemCheckBoxes,
-            showFileExtensions = global.showFileExtensions,
-            showHiddenFiles = global.showHiddenFiles,
-            viewMode = global.viewMode,
-            sortColumn = global.sortColumn,
-            sortOrder = global.sortOrder,
-            groupBy = global.groupBy,
-            isSidebarVisible = global.isSidebarVisible,
-            clipboard = global.clipboard,
-            rightPaneMode = global.rightPaneMode,
-            recentFolders = global.recentFolders,
-            storageVolumes = global.storageVolumes,
-            smbConnections = global.smbConnections,
-            lanShareStatus = global.lanShareStatus,
-            shizukuState = global.shizukuState,
-            serverUid = global.serverUid,
-            hasAllFilesAccess = global.hasAllFilesAccess
-        )
-        contentSearchJob?.cancel()
-        val id = "tab-${++tabIdCounter}"
-        val tab = ExplorerTab(id, fresh)
-        tabs = tabs + tab
-        activeTabId = id
-        uiStateBacking = fresh
-        loadVolumes()
-    }
-
     /** 关闭标签页（至少保留一个标签页）；关闭激活标签时切换到相邻标签。 */
-    private fun performCloseTab(tabId: String) {
-        if (tabs.size <= 1) return
-        val idx = tabs.indexOfFirst { it.id == tabId }
-        if (idx < 0) return
-        val remaining = tabs.toMutableList().also { it.removeAt(idx) }
-        tabs = remaining
-        if (tabId == activeTabId) {
-            contentSearchJob?.cancel()
-            val next = remaining.getOrElse(idx) { remaining.last() }
-            activeTabId = next.id
-            uiStateBacking = next.state
-        }
-    }
-
     /** 将标签页弹出为独立窗口（新任务窗口），多标签时原窗口移除该标签。 */
-    private fun performPopOutTab(tabId: String) {
-        val tab = tabs.firstOrNull { it.id == tabId } ?: return
-        val path = tab.state.currentPath
-        openFolderInNewWindow(path)
-        if (tabs.size > 1) {
-            performCloseTab(tabId)
-        }
-        showToast("已在新窗口中打开：${tabTitleForPath(path)}")
-    }
-
     /** 切换到下一个标签页（Ctrl+Tab 循环）。 */
-    private fun performNextTab() {
-        if (tabs.size <= 1) return
-        val idx = tabs.indexOfFirst { it.id == activeTabId }
-        val next = tabs[(idx + 1) % tabs.size]
-        performSelectTab(next.id)
-    }
-
-    private fun recordVisitedFolder(path: String) {        if (path.startsWith("winexplorer://") || path.startsWith(ExplorerUiState.SMB_PREFIX)) return
-        folderOptionsManager.saveLastPath(path)
-        folderOptionsManager.addRecentFolder(path)
-        val recents = folderOptionsManager.recentFolders()
-        if (uiState.recentFolders != recents) {
-            uiState = uiState.copy(recentFolders = recents)
-        }
-    }
-
-    /**
-     * 「始终搜索文件名和内容」：
-     * - 文本/代码/配置类文件（流式解码，支持 UTF-8 / UTF-16 / GBK），本地 ≤32 MB
-     * - Office Open XML 文档（docx / xlsx / pptx）提取正文 XML 检索
-     * - 本地受限目录经 Shizuku / SAF 读取流；SMB 路径下载 ≤4 MB 候选文件到临时缓存后检索
-     */
-    private fun scheduleContentSearch(rawQuery: String) {
-        contentSearchJob?.cancel()
-        val query = rawQuery.trim()
-        if (query.isEmpty() || !uiState.folderOptions.searchContent) {
-            if (uiState.contentMatches.isNotEmpty()) {
-                uiState = uiState.copy(contentMatches = emptySet())
-            }
-            return
-        }
-        val snapshot = uiState.items
-        val localCandidates = snapshot.filter { item ->
-            !item.isDirectory &&
-                !item.path.startsWith(ExplorerUiState.SMB_PREFIX) &&
-                ContentSearch.isSearchableExtension(item.extension) &&
-                item.size in 1L..ContentSearch.MAX_LOCAL_BYTES
-        }
-        val smbCandidates = snapshot.filter { item ->
-            !item.isDirectory &&
-                item.path.startsWith(ExplorerUiState.SMB_PREFIX) &&
-                ContentSearch.isSearchableExtension(item.extension) &&
-                item.size in 1L..ContentSearch.MAX_SMB_BYTES
-        }
-        contentSearchJob = lifecycleScope.launch {
-            delay(250)
-            val matches = withContext(Dispatchers.IO) {
-                val result = HashSet<String>()
-                for (item in localCandidates) {
-                    val hit = runCatching {
-                        val direct = File(item.path).takeIf {
-                            it.isFile && it.canRead() && it.length() <= ContentSearch.MAX_LOCAL_BYTES
-                        }
-                        if (direct != null) {
-                            ContentSearch.searchFile(direct, item.extension, query, ContentSearch.MAX_LOCAL_BYTES)
-                        } else {
-                            val stream = shizukuManager.openReadStreamSync(item.path).getOrNull()
-                                ?: return@runCatching false
-                            stream.use {
-                                ContentSearch.searchStream(it, item.extension, query, ContentSearch.MAX_LOCAL_BYTES)
-                            }
-                        }
-                    }.getOrDefault(false)
-                    if (hit) result.add(item.path)
-                }
-                if (smbCandidates.isNotEmpty()) {
-                    val tempDir = File(cacheDir, "content_search").apply { mkdirs() }
-                    for (item in smbCandidates) {
-                        val tempFile = File(tempDir, "search_${System.nanoTime()}_${item.name.hashCode()}")
-                        try {
-                            val downloaded = smbManager.downloadToLocalFile(item.path, tempFile).getOrNull()
-                            if (downloaded != null &&
-                                ContentSearch.searchFile(downloaded, item.extension, query, ContentSearch.MAX_SMB_BYTES)
-                            ) {
-                                result.add(item.path)
-                            }
-                        } catch (_: Exception) {
-                        } finally {
-                            runCatching { if (tempFile.exists()) tempFile.delete() }
-                        }
-                    }
-                }
-                result
-            }
-            if (uiState.searchQuery.trim() == query) {
-                uiState = uiState.copy(contentMatches = matches)
-            }
-        }
-    }
-
-    private fun refreshPathContent(path: String, forceScanNetwork: Boolean) {
-        when (path) {
-            ExplorerUiState.THIS_PC_PATH -> loadVolumes()
-            ExplorerUiState.NETWORK_PATH -> {
-                uiState = uiState.copy(
-                    items = emptyList(),
-                    isLoading = false,
-                    errorMessage = null,
-                    smbConnections = smbManager.getConnections()
-                )
-                if (forceScanNetwork) {
-                    createExplorerActions().scanNetwork()
-                }
-            }
-            else -> loadDirectory(path)
-        }
-    }
-
-    private fun launchSafAccessPicker(targetPath: String) {
-        val normTarget = targetPath.trimEnd('/')
-        val vol = uiState.storageVolumes.firstOrNull {
-            !it.isPrimary && (normTarget == it.path.trimEnd('/') || normTarget.startsWith("${it.path.trimEnd('/')}/"))
-        }
-        val volId = vol?.id ?: shizukuManager.safManager.extractVolumeId(targetPath)
-        pendingSafVolumeId = volId
-        if (!volId.isNullOrBlank()) {
-            safPromptedVolumeIds.add(volId.lowercase())
-        }
-        try {
-            val intent = shizukuManager.safManager.buildOpenDocumentTreeIntent(volId ?: targetPath)
-            safAccessLauncher.launch(intent)
-        } catch (_: Exception) {
-            showToast("无法拉起系统文件授权选择器")
-        }
-    }
-
-    private fun scheduleVolumeRescan(expectNewVolume: Boolean) {
-        volumeRescanJob?.cancel()
-        volumeRescanJob = lifecycleScope.launch {
-            val delaysMs = if (expectNewVolume) longArrayOf(0L, 900L, 2200L, 4000L) else longArrayOf(0L, 500L)
-            for (d in delaysMs) {
-                if (d > 0L) delay(d)
-                val foundNew = performLoadVolumes(autoAuthorizeNew = expectNewVolume)
-                if (expectNewVolume && foundNew) {
-                    break
-                }
-            }
-        }
-    }
-
-    private fun loadVolumes(autoAuthorizeNew: Boolean = false) {
-        lifecycleScope.launch {
-            performLoadVolumes(autoAuthorizeNew = autoAuthorizeNew)
-        }
-    }
-
-    private suspend fun performLoadVolumes(autoAuthorizeNew: Boolean): Boolean {
-        val volumes = shizukuManager.discoverStorageVolumes()
-        uiState = uiState.copy(
-            storageVolumes = volumes,
-            smbConnections = smbManager.getConnections()
-        )
-        val currentExtIds = volumes.filter { !it.isPrimary }.map { it.id.lowercase() }.toSet()
-        safPromptedVolumeIds.retainAll(currentExtIds)
-
-        val previousIds = knownExternalVolumeIds
-        knownExternalVolumeIds = currentExtIds
-        if (previousIds == null) {
-            return false
-        }
-
-        val newlyMounted = volumes.filter { !it.isPrimary && it.id.lowercase() !in previousIds }
-        if (newlyMounted.isEmpty()) {
-            return false
-        }
-
-        if (autoAuthorizeNew) {
-            val targetVol = newlyMounted.first()
-            var accessible = shizukuManager.canAccessVolume(targetVol)
-            if (!accessible && !checkHasAllFilesAccess() &&
-                uiState.shizukuState == ShizukuConnectionState.CONNECTED
-            ) {
-                shizukuManager.tryAutoGrantStoragePermissions()
-                syncStoragePermissionState(reloadIfGranted = false)
-                val refreshed = shizukuManager.discoverStorageVolumes()
-                uiState = uiState.copy(storageVolumes = refreshed)
-                val refreshedVol = refreshed.firstOrNull { it.id.equals(targetVol.id, ignoreCase = true) } ?: targetVol
-                accessible = shizukuManager.canAccessVolume(refreshedVol)
-            }
-            if (!accessible &&
-                targetVol.id.lowercase() !in safPromptedVolumeIds &&
-                lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
-            ) {
-                launchSafAccessPicker(targetVol.path)
-            } else if (accessible && !uiState.isVirtualRoot && !uiState.isSmbPath && uiState.errorMessage != null) {
-                loadDirectory(uiState.currentPath, allowAutoSafPrompt = false)
-            }
-        }
-        return true
-    }
-
-    private fun loadDirectory(path: String, allowAutoSafPrompt: Boolean = true) {
-        when {
-            path == ExplorerUiState.THIS_PC_PATH -> {
-                loadVolumes()
-                return
-            }
-            path == ExplorerUiState.NETWORK_PATH -> {
-                uiState = uiState.copy(
-                    items = emptyList(),
-                    isLoading = false,
-                    errorMessage = null,
-                    smbConnections = smbManager.getConnections()
-                )
-                return
-            }
-        }
-
-        lifecycleScope.launch {
-            uiState = uiState.copy(isLoading = true, errorMessage = null)
-            val result = if (path.startsWith(ExplorerUiState.SMB_PREFIX)) {
-                smbManager.listDirectory(path)
-            } else {
-                shizukuManager.listDirectory(path)
-            }
-            result
-                .onSuccess { items ->
-                    uiState = uiState.copy(
-                        items = items,
-                        isLoading = false,
-                        errorMessage = null
-                    )
-                }
-                .onFailure { err ->
-                    uiState = uiState.copy(
-                        items = emptyList(),
-                        isLoading = false,
-                        errorMessage = err.message ?: "无法读取目录"
-                    )
-                    if (allowAutoSafPrompt &&
-                        !path.startsWith(ExplorerUiState.SMB_PREFIX) &&
-                        lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
-                    ) {
-                        val normPath = path.trimEnd('/')
-                        val matchedVol = uiState.storageVolumes.firstOrNull {
-                            !it.isPrimary && (normPath == it.path.trimEnd('/') || normPath.startsWith("${it.path.trimEnd('/')}/"))
-                        }
-                        val volId = matchedVol?.id ?: shizukuManager.safManager.extractVolumeId(path)
-                        if (!volId.isNullOrBlank() &&
-                            !shizukuManager.safManager.hasGrantForVolume(volId) &&
-                            volId.lowercase() !in safPromptedVolumeIds
-                        ) {
-                            launchSafAccessPicker(path)
-                        }
-                    }
-                }
-        }
-    }
-
     private suspend fun prepareFileForAccess(item: FileItemParcel): Result<File> {
         if (!item.path.startsWith(ExplorerUiState.SMB_PREFIX)) {
             return shizukuManager.preparePreviewFile(item)

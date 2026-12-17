@@ -1,6 +1,7 @@
 package com.example.winexplorer
 
 import android.content.Context
+import androidx.core.content.edit
 
 enum class StartLocation(val label: String) {
     THIS_PC("此电脑"),
@@ -76,22 +77,22 @@ class FolderOptionsManager(context: Context) {
     }
 
     fun save(state: FolderOptionsState) {
-        prefs.edit()
-            .putString(KEY_START_LOCATION, state.startLocation.name)
-            .putString(KEY_CLICK_MODE, state.clickMode.name)
-            .putBoolean(KEY_OPEN_FOLDERS_IN_NEW_WINDOWS, state.openFoldersInNewWindows)
-            .putBoolean(KEY_SHOW_RECENT_FILES, state.showRecentFiles)
-            .putBoolean(KEY_SHOW_COMMON_FOLDERS, state.showCommonFolders)
-            .putBoolean(KEY_RESTORE_LAST_FOLDER, state.restoreLastFolder)
-            .putBoolean(KEY_COMPACT_VIEW, state.compactView)
-            .putBoolean(KEY_SHOW_ITEM_CHECKBOXES, state.showItemCheckBoxes)
-            .putBoolean(KEY_HIDE_FILE_EXTENSIONS, state.hideFileExtensions)
-            .putBoolean(KEY_SHOW_HIDDEN_FILES, state.showHiddenFiles)
-            .putBoolean(KEY_SHOW_THIS_PC, state.showThisPc)
-            .putBoolean(KEY_SHOW_NETWORK, state.showNetwork)
-            .putBoolean(KEY_SEARCH_INCLUDE_HIDDEN, state.searchIncludeHidden)
-            .putBoolean(KEY_SEARCH_CONTENT, state.searchContent)
-            .apply()
+        prefs.edit {
+            putString(KEY_START_LOCATION, state.startLocation.name)
+            putString(KEY_CLICK_MODE, state.clickMode.name)
+            putBoolean(KEY_OPEN_FOLDERS_IN_NEW_WINDOWS, state.openFoldersInNewWindows)
+            putBoolean(KEY_SHOW_RECENT_FILES, state.showRecentFiles)
+            putBoolean(KEY_SHOW_COMMON_FOLDERS, state.showCommonFolders)
+            putBoolean(KEY_RESTORE_LAST_FOLDER, state.restoreLastFolder)
+            putBoolean(KEY_COMPACT_VIEW, state.compactView)
+            putBoolean(KEY_SHOW_ITEM_CHECKBOXES, state.showItemCheckBoxes)
+            putBoolean(KEY_HIDE_FILE_EXTENSIONS, state.hideFileExtensions)
+            putBoolean(KEY_SHOW_HIDDEN_FILES, state.showHiddenFiles)
+            putBoolean(KEY_SHOW_THIS_PC, state.showThisPc)
+            putBoolean(KEY_SHOW_NETWORK, state.showNetwork)
+            putBoolean(KEY_SEARCH_INCLUDE_HIDDEN, state.searchIncludeHidden)
+            putBoolean(KEY_SEARCH_CONTENT, state.searchContent)
+        }
     }
 
     /** 「应用到文件夹」保存的文件夹视图默认值；未应用过时返回 null。 */
@@ -115,29 +116,29 @@ class FolderOptionsManager(context: Context) {
     }
 
     fun saveViewDefaults(defaults: FolderViewDefaults) {
-        prefs.edit()
-            .putBoolean(KEY_VIEW_APPLIED, true)
-            .putString(KEY_VIEW_MODE, defaults.viewMode.name)
-            .putString(KEY_SORT_COLUMN, defaults.sortColumn.name)
-            .putString(KEY_SORT_ORDER, defaults.sortOrder.name)
-            .putString(KEY_GROUP_BY, defaults.groupBy.name)
-            .apply()
+        prefs.edit {
+            putBoolean(KEY_VIEW_APPLIED, true)
+            putString(KEY_VIEW_MODE, defaults.viewMode.name)
+            putString(KEY_SORT_COLUMN, defaults.sortColumn.name)
+            putString(KEY_SORT_ORDER, defaults.sortOrder.name)
+            putString(KEY_GROUP_BY, defaults.groupBy.name)
+        }
     }
 
     fun clearViewDefaults() {
-        prefs.edit()
-            .remove(KEY_VIEW_APPLIED)
-            .remove(KEY_VIEW_MODE)
-            .remove(KEY_SORT_COLUMN)
-            .remove(KEY_SORT_ORDER)
-            .remove(KEY_GROUP_BY)
-            .apply()
+        prefs.edit {
+            remove(KEY_VIEW_APPLIED)
+            remove(KEY_VIEW_MODE)
+            remove(KEY_SORT_COLUMN)
+            remove(KEY_SORT_ORDER)
+            remove(KEY_GROUP_BY)
+        }
     }
 
     fun lastPath(): String? = prefs.getString(KEY_LAST_PATH, null)
 
     fun saveLastPath(path: String) {
-        prefs.edit().putString(KEY_LAST_PATH, path).apply()
+        prefs.edit { putString(KEY_LAST_PATH, path) }
     }
 
     /** 最近访问过的文件夹（最新在前，最多 8 个）。 */
@@ -149,15 +150,15 @@ class FolderOptionsManager(context: Context) {
     fun addRecentFolder(path: String) {
         val trimmed = path.trimEnd('/').ifEmpty { "/" }
         val next = (listOf(trimmed) + recentFolders().filter { it != trimmed }).take(MAX_RECENT)
-        prefs.edit().putString(KEY_RECENT_FOLDERS, next.joinToString("\n")).apply()
+        prefs.edit { putString(KEY_RECENT_FOLDERS, next.joinToString("\n")) }
     }
 
     /** 清除历史记录：最近访问列表与上次停留的文件夹。 */
     fun clearHistory() {
-        prefs.edit()
-            .remove(KEY_RECENT_FOLDERS)
-            .remove(KEY_LAST_PATH)
-            .apply()
+        prefs.edit {
+            remove(KEY_RECENT_FOLDERS)
+            remove(KEY_LAST_PATH)
+        }
     }
 
     companion object {
@@ -205,13 +206,13 @@ class DetailsColumnStore(context: Context) {
     }
 
     fun saveFractions(fractions: Map<SortColumn, Float>) {
-        val editor = prefs.edit()
-        SortColumn.entries.forEach { col ->
-            val v = fractions[col]
-            if (v != null && v > 0f) editor.putFloat(KEY_FRACTION_PREFIX + col.name, v)
-            else editor.remove(KEY_FRACTION_PREFIX + col.name)
+        prefs.edit {
+            SortColumn.entries.forEach { col ->
+                val v = fractions[col]
+                if (v != null && v > 0f) putFloat(KEY_FRACTION_PREFIX + col.name, v)
+                else remove(KEY_FRACTION_PREFIX + col.name)
+            }
         }
-        editor.apply()
     }
 
     fun loadVisibleColumns(): Set<SortColumn> {
@@ -224,19 +225,19 @@ class DetailsColumnStore(context: Context) {
         // 从旧版本升级：首次自动展示新增的「创建日期」「作者」列
         val migrated = base + SortColumn.DATE_CREATED + SortColumn.AUTHOR
         val encoded = SortColumn.entries.filter { it in migrated }.joinToString(",") { it.name }
-        prefs.edit()
-            .putBoolean(KEY_MIGRATED_EXTRA_COLUMNS, true)
-            .putString(KEY_VISIBLE_COLUMNS, encoded)
-            .apply()
+        prefs.edit {
+            putBoolean(KEY_MIGRATED_EXTRA_COLUMNS, true)
+            putString(KEY_VISIBLE_COLUMNS, encoded)
+        }
         return migrated
     }
 
     fun saveVisibleColumns(columns: Set<SortColumn>) {
         val encoded = SortColumn.entries.filter { it in columns }.joinToString(",") { it.name }
-        prefs.edit()
-            .putBoolean(KEY_MIGRATED_EXTRA_COLUMNS, true)
-            .putString(KEY_VISIBLE_COLUMNS, encoded)
-            .apply()
+        prefs.edit {
+            putBoolean(KEY_MIGRATED_EXTRA_COLUMNS, true)
+            putString(KEY_VISIBLE_COLUMNS, encoded)
+        }
     }
 
     companion object {

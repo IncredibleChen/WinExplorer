@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
+import androidx.core.content.edit
 
 data class ResolvedAppOption(
     val packageName: String,
@@ -38,13 +39,13 @@ class DefaultAppManager(private val context: Context) {
     fun setDefaultComponent(fileName: String, component: ComponentName) {
         val ext = fileName.substringAfterLast('.', "").lowercase()
         if (ext.isEmpty()) return
-        prefs.edit().putString(keyFor(ext), component.flattenToString()).apply()
+        prefs.edit { putString(keyFor(ext), component.flattenToString()) }
     }
 
     fun clearDefaultComponent(fileName: String) {
         val ext = fileName.substringAfterLast('.', "").lowercase()
         if (ext.isEmpty()) return
-        prefs.edit().remove(keyFor(ext)).apply()
+        prefs.edit { remove(keyFor(ext)) }
     }
 
     fun queryAppsForFile(fileName: String, contentUri: Uri): List<ResolvedAppOption> {

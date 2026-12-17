@@ -14,8 +14,8 @@ android {
         applicationId = "com.example.winexplorer"
         minSdk = 26
         targetSdk = 37
-        versionCode = 15
-        versionName = "2.4"
+        versionCode = 17
+        versionName = "2.6"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -82,14 +82,14 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
-    implementation("dev.rikka.shizuku:api:13.1.5")
-    implementation("dev.rikka.shizuku:provider:13.1.5")
-    implementation("androidx.compose.material:material-icons-core")
-    implementation("com.hierynomus:smbj:0.15.0")
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
+    implementation(libs.androidx.compose.material.icons.core)
+    implementation(libs.smbj)
     // 多格式归档：7z / tar 读写（commons-compress + xz）与 RAR 解压（junrar 8.x 支持 RAR4/RAR5）
-    implementation("org.apache.commons:commons-compress:1.27.1")
-    implementation("org.tukaani:xz:1.10")
-    implementation("com.github.junrar:junrar:8.1.2")
+    implementation(libs.commons.compress)
+    implementation(libs.xz)
+    implementation(libs.junrar)
     // junrar 依赖 slf4j-api；引入 nop 实现避免运行期 "No SLF4J providers" 告警
-    implementation("org.slf4j:slf4j-nop:2.0.18")
+    implementation(libs.slf4j.nop)
 }

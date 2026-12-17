@@ -3,6 +3,7 @@ package com.example.winexplorer
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
+import androidx.core.graphics.createBitmap
 import android.os.ParcelFileDescriptor
 import java.io.Closeable
 import java.io.File
@@ -28,7 +29,7 @@ class PdfPreviewRenderer private constructor(
             val width = targetWidthPx.coerceIn(64, 4096)
             val scale = width.toFloat() / page.width.toFloat().coerceAtLeast(1f)
             val height = (page.height * scale).toInt().coerceAtLeast(1)
-            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            val bitmap = createBitmap(width, height, Bitmap.Config.ARGB_8888)
             bitmap.eraseColor(Color.WHITE)
             page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
             return bitmap

@@ -219,7 +219,8 @@ class FileUserService : IFileService.Stub() {
                         dos.writeLong(modified)
                         dos.writeBoolean(name.startsWith("."))
                         dos.writeLong(FileMetadata.createdDateMillis(file))
-                        dos.writeUTF(FileMetadata.authorOf(file))
+                        // 列表阶段只做快速的 uid 所有者映射；Office 创建者由 UI 侧异步补全
+                        dos.writeUTF(FileMetadata.ownerOf(file))
                     }
                     dos.flush()
                 }

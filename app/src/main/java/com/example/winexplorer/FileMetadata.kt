@@ -18,7 +18,7 @@ object FileMetadata {
     private const val MAX_OFFICE_META_BYTES = 64L * 1024 * 1024
     private const val MAX_CACHE_ENTRIES = 512
 
-    private data class AuthorCacheEntry(val modified: Long, val size: Long, val author: String)
+    private data class AuthorCacheEntry(val modified: Long, val size: Long, val creator: String)
     private val authorCache = ConcurrentHashMap<String, AuthorCacheEntry>()
 
     fun createdDateMillis(file: File): Long {
@@ -30,19 +30,28 @@ object FileMetadata {
         return if (nio > 0L) nio else file.lastModified()
     }
 
+    /** 作者：Office 文档优先取 core.xml 的 dc:creator，缺失时回退为系统所有者 */
     fun authorOf(file: File): String {
+        if (file.name.substringAfterLast('.', "").lowercase() in OFFICE_EXTS) {
+            val creator = officeCreatorOf(file)
+            if (creator.isNotBlank()) return creator
+        }
+        return ownerOf(file)
+    }
+
+    /** 仅解析 Office 文档创建者元数据（带缓存）；非 Office 或解析失败返回空串 */
+    fun officeCreatorOf(file: File): String {
         val ext = file.name.substringAfterLast('.', "").lowercase()
-        if (ext !in OFFICE_EXTS) return ownerOf(file)
+        if (ext !in OFFICE_EXTS) return ""
         val modified = file.lastModified()
         val size = file.length()
         authorCache[file.path]?.let { cached ->
-            if (cached.modified == modified && cached.size == size) return cached.author
+            if (cached.modified == modified && cached.size == size) return cached.creator
         }
         val creator = runCatching { readOfficeCreator(file) }.getOrNull().orEmpty().trim()
-        val result = creator.ifBlank { ownerOf(file) }
         if (authorCache.size > MAX_CACHE_ENTRIES) authorCache.clear()
-        authorCache[file.path] = AuthorCacheEntry(modified, size, result)
-        return result
+        authorCache[file.path] = AuthorCacheEntry(modified, size, creator)
+        return creator
     }
 
     fun ownerOf(file: File): String {

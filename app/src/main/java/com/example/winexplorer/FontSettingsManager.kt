@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
 import androidx.compose.ui.text.font.FontFamily
+import androidx.core.content.edit
 import java.io.File
 
 /**
@@ -72,10 +73,10 @@ class FontSettingsManager(private val context: Context) {
     }
 
     fun saveState(state: FontSettingsState) {
-        prefs.edit()
-            .putString("cjk_font", state.cjkFontId)
-            .putString("latin_font", state.latinFontId)
-            .apply()
+        prefs.edit {
+            putString("cjk_font", state.cjkFontId)
+            putString("latin_font", state.latinFontId)
+        }
     }
 
     /**

@@ -8,6 +8,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -44,12 +46,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import com.example.winexplorer.ui.theme.LocalWin11Colors
 import com.example.winexplorer.ui.theme.Win11Colors
 import com.example.winexplorer.ui.theme.Win11DangerRed
@@ -124,6 +129,7 @@ fun Win11DialogButton(
                 interactionSource = interaction,
                 indication = null,
                 enabled = active,
+                role = Role.Button,
                 onClick = onClick
             )
             .padding(horizontal = 14.dp),
@@ -194,6 +200,7 @@ fun Win11IconButton(
                 interactionSource = interaction,
                 indication = null,
                 enabled = enabled,
+                role = Role.Button,
                 onClick = onClick
             ),
         contentAlignment = Alignment.Center
@@ -208,9 +215,9 @@ fun Win11IconButton(
 fun Win11TextField(
     value: String,
     onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
     label: String? = null,
     placeholder: String? = null,
-    modifier: Modifier = Modifier,
     win11: Win11Colors = LocalWin11Colors.current,
     enabled: Boolean = true,
     singleLine: Boolean = true,
@@ -341,11 +348,12 @@ fun Win11Switch(
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     // Windows 11 开关：轨道 40×20，滑块 12dp，左右留白 4dp
-    val thumbOffset by animateDpAsState(
+    val thumbOffset = animateDpAsState(
         targetValue = if (checked) 24.dp else 4.dp,
         animationSpec = tween(durationMillis = 150),
         label = "Win11SwitchThumb"
     )
+    val density = androidx.compose.ui.platform.LocalDensity.current
     val trackColor by animateColorAsState(
         targetValue = when {
             !enabled -> win11.contentSurfaceAlt
@@ -379,16 +387,24 @@ fun Win11Switch(
             .background(trackColor)
             .border(1.dp, borderColor, RoundedCornerShape(10.dp))
             .hoverable(interaction, enabled = enabled)
-            .clickable(
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
                 interactionSource = interaction,
                 indication = null,
-                enabled = enabled
-            ) { onCheckedChange(!checked) },
+                onValueChange = onCheckedChange
+            ),
         contentAlignment = Alignment.CenterStart
     ) {
         Box(
             modifier = Modifier
-                .offset(x = thumbOffset)
+                .offset {
+                    IntOffset(
+                        with(density) { thumbOffset.value.toPx() }.roundToInt(),
+                        0
+                    )
+                }
                 .size(12.dp)
                 .clip(CircleShape)
                 .background(thumbColor)
@@ -446,10 +462,12 @@ fun Win11ChoiceChip(
             .background(bg)
             .border(1.dp, borderColor, shape)
             .hoverable(interaction, enabled = enabled)
-            .clickable(
+            .selectable(
+                selected = selected,
+                enabled = enabled,
+                role = Role.RadioButton,
                 interactionSource = interaction,
                 indication = null,
-                enabled = enabled,
                 onClick = onClick
             )
             .padding(horizontal = 12.dp),
@@ -540,11 +558,14 @@ fun Win11ItemCheckbox(
             .clip(RoundedCornerShape(4.dp))
             .background(bg)
             .hoverable(interaction, enabled = enabled)
-            .clickable(
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Checkbox,
                 interactionSource = interaction,
                 indication = null,
-                enabled = enabled
-            ) { onCheckedChange(!checked) },
+                onValueChange = onCheckedChange
+            ),
         contentAlignment = Alignment.Center
     ) {
         Win11CheckBox(checked = checked, enabled = enabled, win11 = win11)
