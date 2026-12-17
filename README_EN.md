@@ -1,0 +1,286 @@
+# WinExplorer — Windows 11-Style File Manager for Android
+
+[简体中文](README.md) | **English**
+
+**WinExplorer** is an Android file manager built with **Kotlin + Jetpack Compose + Material 3**. It recreates the Fluent visuals, flyout motion and keyboard/mouse workflow of **Windows 11 File Explorer**, and combines **Shizuku** privileged access, **SMB2/SMB3** network drive mapping and a built-in **HTTP / WebDAV file sharing server** to deliver a desktop-class file management experience on tablets, desktop-mode devices and large screens.
+
+> Current version: **v2.4** (`versionName 2.4` / `versionCode 15`) · Latest APK available at [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest)
+
+---
+
+## Download & Installation
+
+- Download the latest `WinExplorer-v2.4-release.apk` from [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest).
+- The Release build is optimized with R8 minification and resource shrinking, weighs about **1.93 MB**, and is signed with the debug key (APK Signature Scheme v2/v3) for direct installation.
+- Requirements: **Android 8.0+ (minSdk 26)**.
+
+---
+
+## Key Features
+
+### 1. Windows 11 Visuals & Interaction
+- **Fluent icon set**: built-in Windows 11-style vector icons for folders, This PC, disks, TF/USB drives, network, Microsoft Word / Excel / PowerPoint / PDF / archives / audio & video / APK (`ui/AppIcons.kt`).
+- **Win11 flyouts & dialogs**: dropdown menus, context menus and submenus share 8dp rounded corners, 1dp borders, 12–16dp shadows and Fluent deceleration enter/exit animations (`Win11Flyout.kt`, `Win11Menus.kt`); dialogs finish their exit animation before being removed. Every legacy dialog has been migrated to Win11-styled controls (`Win11Controls.kt`) with focus underlines, hover/press color transitions, press-scale feedback and expand/collapse form animations.
+- **Complete layout**: command toolbar, tab bar, back/forward/up/refresh and breadcrumb address bar, live search box, left navigation pane (Quick Access / external devices / Network), file area, right details/preview pane and status bar.
+- **Light / dark themes**: colors come from the Win11 design tokens in `ui/theme/Color.kt`.
+
+### 2. Tabs & Multi-Window
+- In-app tabs: create, switch, close and context menus, with a placeholder exit animation when closing.
+- Drag a tab downward past a threshold to pop it out as a separate window; `Ctrl+N` opens the current folder in a new window.
+- Multiple windows share the same manager instances, with reference-counted Shizuku client lifecycle; standard fullscreen mode launches a new task, while freeform/desktop mode shows floating windows.
+
+### 3. Views & Column Management
+- **8 view modes**: extra-large icons, large icons, medium icons, small icons, list, details, tiles and content; plus compact view, item checkboxes, show file extensions, show hidden files and other display options.
+- **Sorting & grouping**: sort by name, date modified, type or size ascending/descending, and group by column.
+- **Details columns**: **Name, Date modified, Type, Size, Date created, Author** (6 columns); resize adjacent columns with 8dp drag handles, double-click to auto-fit the left column; right-click/long-press the header to choose visible columns (Name is always visible).
+  - **Date created**: reads the file system status timestamp (`st_ctime`) with NIO `creationTime` fallback; SMB uses the remote `creationTime`.
+  - **Author**: Office documents (docx / xlsx / pptx) read `dc:creator` from `docProps/core.xml`; other files show the system owner (`root` / `system` / `media_rw` / `u0_aXXX`, etc.). Properties dialog and the right details pane display both fields as well.
+- **"Fit columns to content"**: supports fitting a single column or all columns, with a 240ms Fluent-curve transition; dragging stays instant.
+- **Narrow-screen adaptation**: hides the Type column when space is insufficient, collapses toolbar/address bar into compact layouts and turns Quick Access into a drawer.
+
+### 4. File Operations & Creation
+- Create folders, blank files and Word / Excel / PowerPoint template documents (opened via WPS after creation).
+- Cut, copy, paste, copy path, rename, delete (with confirmation), properties, Open with, set default app.
+- Cross-filesystem copy, cut, paste, rename and delete between local storage, external storage and SMB network paths.
+- `Ctrl+Click` multi-select, `Shift+Click` range select, select all and clear selection.
+
+### 5. Archive & Extraction
+- **Create archives**: ZIP, 7Z, TAR.
+- **Extract**: ZIP, 7Z, TAR, RAR (RAR extraction only; creating RAR is not supported).
+- Built-in Zip Slip path traversal protection, UTF-8 / GBK filename fallback, rollback on failure, supporting local / Shizuku / SAF / SMB sources.
+
+### 6. Right Preview Pane
+- Zoomable image preview, direct text preview and embedded video playback.
+- **Word / Excel / PowerPoint** native parsing preview: docx heading levels and paragraphs, xlsx spreadsheet grid, pptx slide cards.
+- **PDF** paged rendering via system `PdfRenderer` with page navigation.
+- The preview pane collapses to a 34dp strip and expands again on click.
+
+### 7. Custom Fonts
+- Import `.ttf` / `.otf` / `.ttc` fonts; view name, size, modified date and delete fonts in the Font List tab.
+- Configure Chinese and Latin fonts separately, combined with `FontFamily + CustomFallbackBuilder` fallback.
+- Live preview; applied fonts affect main UI text as well as dropdown/context menus.
+- Font files are stored in the app's private `files/fonts/` directory; settings persist in `winexplorer_fonts`.
+
+### 8. Folder Options
+- **General**: startup location, browse folders in the same/different window, single- or double-click to open, privacy (recent files, common folders, clear history).
+- **View**: apply to all folders, reset folders, navigation pane, compact view, item checkboxes, hide protected items, hide extensions and other advanced display settings.
+- **Search**: live filename filtering; optional "Always search file names and contents" covers text/code/config files (auto-detecting UTF-8, UTF-16 and GBK, local ≤32 MB) and Office Open XML documents (docx / xlsx / pptx text extraction, local ≤32 MB). Restricted folders are read as streams through Shizuku / SAF, while SMB paths download candidate files ≤4 MB before searching.
+
+### 9. This PC & Storage Devices
+- Combines Android `StorageManager`, SAF grants and Shizuku privileged mount probing to detect internal storage, TF/SD cards, USB OTG devices and network locations.
+- Listens to external storage mount/unmount broadcasts for live volume refresh; supports ejecting external volumes through Shizuku (`sm unmount`).
+
+### 10. Shizuku Privileged File Management
+- Binds an isolated privileged process (`FileUserService`) via AIDL (`IFileService.aidl`) and `Shizuku.UserService`, allowing access without Root to:
+  - `/storage/emulated/0/Android/data`
+  - `/storage/emulated/0/Android/obb`
+  - system root `/` (controlled access)
+- Streams large directories and files through `ParcelFileDescriptor` to avoid Binder transaction buffer overflow.
+
+### 11. Networking (SMB Mapping / LAN Discovery / File Sharing)
+- **LAN device discovery**: NSD/mDNS (`_smb._tcp.` / `_http._tcp.`) plus `/24` port probing (445 / 5280).
+- **Map network drive**: SMB2/SMB3 client built on `smbj:0.15.0`, supporting drive letters, `\\192.168.1.10\Share` path parsing, username/password/domain/guest login, connection test and persisted profiles.
+- **LAN file sharing**: built-in multi-threaded HTTP/1.1 + WebDAV server (default port `5280`):
+  - Mountable from Windows Explorer or any browser (`OPTIONS` / `PROPFIND` / `GET` / `PUT` / `MKCOL` / `DELETE` / `MOVE`);
+  - Read-only / read-write switching and optional Basic Auth password protection;
+  - Share the current folder or multiple selected files/folders;
+  - System share via `FileProvider` and the Android share sheet.
+
+---
+
+## Requirements & Build
+
+### Development Environment
+- **Android Studio**: latest version supporting AGP 9.5+
+- **JDK**: Java 11 or newer
+- **Android Gradle Plugin**: `9.5.3`
+- **Kotlin**: `2.2.10`
+- **SDK**: `minSdk = 26` (Android 8.0+), `compileSdk = 37`, `targetSdk = 37`
+
+### Key Dependencies
+- Jetpack Compose BOM `2026.02.01` + Material 3 + `material-icons-core`
+- Shizuku SDK: `dev.rikka.shizuku:api:13.1.5`, `dev.rikka.shizuku:provider:13.1.5`
+- SMB2/SMB3 client: `com.hierynomus:smbj:0.15.0`
+- Archives: `org.apache.commons:commons-compress:1.27.1`, `org.tukaani:xz:1.10`, `com.github.junrar:junrar:8.1.2`, `org.slf4j:slf4j-nop:2.0.18`
+
+### Build & Install
+1. Open the `WinExplorer` project in Android Studio and wait for Gradle Sync.
+2. Connect a device and click **Run `app`**, or build from the command line:
+
+```bash
+# Debug APK
+./gradlew :app:assembleDebug
+
+# Release APK (R8 minification + resource shrinking, unsigned by default)
+./gradlew :app:assembleRelease
+```
+
+On Windows PowerShell:
+
+```powershell
+.\gradlew.bat :app:assembleDebug
+```
+
+- Debug APK: `app/build/outputs/apk/debug/app-debug.apk`
+- Release APK: `app/build/outputs/apk/release/app-release-unsigned.apk` (sign with `zipalign` + `apksigner` before distribution)
+
+---
+
+## Usage Guide
+
+### 1. Set Up Shizuku (Unlock `Android/data` and System Directories)
+1. Install and start **Shizuku** on your phone or tablet (via wireless debugging, ADB or Root).
+2. Open **WinExplorer** and grant Shizuku permission when the top banner appears ("Allow all the time").
+3. Once the status bar shows `Shizuku 已连接 (Shell UID 2000)`, you can browse and manage `Android/data`, `Android/obb`, external storage and eject external volumes.
+
+### 2. Connect to a Windows Shared Folder (SMB Network Drive)
+1. **Enable sharing on Windows**:
+   - Right-click the folder → **Properties** → **Sharing** → **Advanced Sharing** → enable "Share this folder" and set permissions.
+   - Keep the device and PC on the same LAN and allow "File and Printer Sharing" through the firewall.
+2. **Connect from WinExplorer**:
+   - Tap **Network** in the left pane, scan the LAN and tap **Connect** on the discovered PC.
+   - Or tap **Map network drive**, enter a drive letter (e.g. `Z:`), server IP and share name (you may also paste `\\192.168.1.10\Shared` directly to auto-split).
+   - Enter the Windows username and password (check "Use guest/anonymous credentials" for guest shares).
+   - Tap **Test connection**, then **Finish & connect** to browse, copy, cut, paste, rename and delete like a local disk.
+
+### 3. Share a Folder from Phone to Windows PC (WebDAV / HTTP)
+1. Open the folder to share (or select files first) and tap **Share** in the toolbar (or right-click → **Share...**).
+2. In the **File sharing** dialog, set the share name and port (default `5280`), and enable read-write mode and password protection as needed.
+3. Tap **Start LAN sharing**; the dialog shows the local URL (e.g. `http://192.168.1.66:5280/`) with a **Copy address** button.
+4. **Access from Windows**:
+   - **Option A (browser)**: paste `http://192.168.1.66:5280/` into a browser to browse, download or upload files.
+   - **Option B (map as network location)**: open This PC → right-click empty area → **Add a network location** → enter the share URL.
+     > **Windows WebDAV tip**: Windows 11's `WebClient` service may block `http://` mounts with Basic Auth enabled. On a trusted LAN, either disable password protection or set `HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\WebClient\Parameters\BasicAuthLevel` to `2` and restart the WebClient service.
+
+### 4. Archive, Extract & Preview
+- **Compress**: select files/folders → toolbar "More" or right-click → **Compress to...** → choose ZIP / 7Z / TAR and enter a name.
+- **Extract**: select an archive → right-click → **Extract to...**; supports ZIP / 7Z / TAR / RAR with Chinese filename encoding fallback.
+- **Preview**: enable the right preview pane (View → Preview pane) and select images, text, video, PDF or docx / xlsx / pptx to inspect; the pane collapses to a strip.
+
+### 5. Custom Fonts & Folder Options
+- **Font settings**: toolbar `···` → **Font settings...**; import ttf / otf / ttc, choose Chinese and Latin fonts separately, preview live in the Preview tab and apply to the UI and dropdown menus.
+- **Folder options**: toolbar `···` → **Folder options...**; adjust startup location, open behavior, display options and search behavior across General / View / Search tabs, with "Apply to folders" and "Reset folders".
+
+### 6. Keyboard & Mouse Shortcuts (Tablets / External Keyboards)
+
+| Shortcut / Action | Function |
+| :--- | :--- |
+| `Delete` / `Ctrl + D` / `Shift + Delete` | Delete selected items (confirmation dialog) |
+| `F2` | Rename selected item (single selection) |
+| `F5` | Refresh current folder / rescan network |
+| `Enter` | Open selected item (single selection) |
+| `Alt + Enter` | Show properties of selected item (single selection) |
+| `Backspace` | Go to parent folder |
+| `Alt + ←` / `Alt + →` / `Alt + ↑` | Back / Forward / Up |
+| `Ctrl + A` | Select all items in the current folder |
+| `Ctrl + C` / `Ctrl + X` / `Ctrl + V` | Copy / Cut / Paste (including local ↔ SMB) |
+| `Ctrl + T` / `Ctrl + W` / `Ctrl + Tab` | New tab / Close current tab / Next tab |
+| `Ctrl + N` | Open current folder in a new window |
+| `Ctrl + Shift + N` | New folder |
+| `Esc` | Clear search query; otherwise clear selection; cancel/clear text in inputs |
+| `Ctrl + Click` / `Shift + Click` | Multi-select / range select |
+| Right-click (item or empty area) | Open Windows-style context menu |
+
+> Hardware shortcuts are handled centrally in `MainActivity.dispatchKeyEvent` and do not rely on Compose focus; when the address or search field is focused, editing keys are passed to the input field automatically.
+
+---
+
+## Project Structure
+
+```text
+WinExplorer/
+├── app/
+│   ├── build.gradle.kts                          # Module config & dependencies (Compose / Shizuku / SMBJ / archives)
+│   ├── proguard-rules.pro                        # Release R8 rules
+│   └── src/main/
+│       ├── AndroidManifest.xml                   # Permissions, FileProvider, ShizukuProvider, LanShareService
+│       ├── aidl/com/example/winexplorer/
+│       │   ├── IFileService.aidl                 # Shizuku cross-process file service interface
+│       │   ├── FileItemParcel.aidl
+│       │   └── StorageVolumeParcel.aidl
+│       ├── java/com/example/winexplorer/
+│       │   ├── MainActivity.kt                   # Single Activity: state, tabs/multi-window, key dispatch, file action routing
+│       │   ├── WinExplorerApp.kt                 # Application: singleton managers & Shizuku ref-counting
+│       │   ├── ExplorerModels.kt                 # UI state, sorting/grouping, enums, formatting helpers
+│       │   ├── FileItemParcel.kt                 # File item Parcelable model
+│       │   ├── StorageVolumeParcel.kt            # Storage volume Parcelable model
+│       │   ├── ShizukuServiceManager.kt          # Shizuku lifecycle, volume discovery, streaming I/O wrappers
+│       │   ├── FileUserService.kt                # Privileged process file service implementation
+│       │   ├── SafVolumeManager.kt               # SAF storage grants & access
+│       │   ├── DefaultAppManager.kt              # Open-with & default app persistence
+│       │   ├── FolderOptionsManager.kt           # Folder options persistence & DetailsColumnStore for column widths/visibility
+│       │   ├── FontSettingsManager.kt            # Custom font import, persistence & FontFamily fallback
+│       │   ├── ArchiveManager.kt                 # ZIP/7Z/TAR creation & ZIP/7Z/TAR/RAR extraction
+│       │   ├── ContentSearch.kt                  # Content search: streaming text decoding, Office OOXML text extraction
+│       │   ├── FileMetadata.kt                   # Creation date & author (Office core.xml / system uid)
+│       │   ├── OfficePreviewParser.kt            # docx / xlsx / pptx parsing
+│       │   ├── OfficeTemplateHelper.kt           # Create Office templates and open with WPS
+│       │   ├── PdfPreviewRenderer.kt             # PDF page-by-page bitmap rendering
+│       │   ├── network/
+│       │   │   ├── LanDiscoveryManager.kt        # NSD/mDNS + LAN 445/5280 port scanning
+│       │   │   ├── SmbClientManager.kt           # SMB2/SMB3 client & connection profile storage
+│       │   │   ├── LanShareServer.kt             # Multi-threaded HTTP/1.1 + WebDAV server
+│       │   │   └── LanShareService.kt            # Foreground service & coordinator for LAN sharing
+│       │   └── ui/
+│       │       ├── WinExplorerScreen.kt          # Main UI: toolbar, address bar, sidebar, file views, header interactions
+│       │       ├── WinExplorerDialogs.kt         # Preview pane & common dialogs (open-with/compress/extract/delete/properties)
+│       │       ├── WinExplorerNetworkUi.kt       # Network view, map network drive, file sharing config
+│       │       ├── ExplorerTabBar.kt             # Tab bar (create/switch/close animation/drag out as window)
+│       │       ├── DetailsColumns.kt             # Column width model, resize handles, header menu, choose columns
+│       │       ├── Win11Flyout.kt                # Win11 flyout menu core (positioning/motion/menu rows)
+│       │       ├── Win11Menus.kt                 # DropdownMenu/DropdownMenuItem/AlertDialog compatibility & dialog animation
+│       │       ├── Win11Controls.kt              # Win11 text fields/buttons/switches/radios/chips with motion
+│       │       ├── FontSettingsDialog.kt         # Font settings dialog & shared Win11 dialog components
+│       │       ├── FolderOptionsDialog.kt        # Folder options dialog
+│       │       ├── AppIcons.kt                   # Custom ImageVector icons
+│       │       └── theme/                        # Color.kt / Theme.kt / Type.kt
+│       └── res/
+│           ├── drawable/                         # App icon and Fluent vector assets
+│           ├── mipmap-*/                         # Launcher icons
+│           └── xml/file_paths.xml                # FileProvider share cache paths
+├── gradle/libs.versions.toml                     # Version catalog
+├── README.html                                   # Offline HTML manual (Chinese)
+├── README.md                                     # Chinese README
+└── README_EN.md                                  # English README
+```
+
+---
+
+## Known Limitations
+
+1. **Multi-window depends on desktop mode**: in standard fullscreen mode a new window is a separate task; floating windows require tablet freeform/desktop mode. Same-screen split is not integrated.
+2. **Content search scope**: covers common text/code/config files and docx / xlsx / pptx documents; local read limit is 32 MB, SMB searches only candidate files ≤4 MB; PDF, encrypted documents and other binary formats are not content-matched.
+3. **RAR is extraction-only**; creating RAR archives is not supported.
+4. **Creation date / author sources**: external storage and SAF document providers may not expose creation time (shown as `-`); for regular files "Date created" may reflect inode status-change time on some file systems; SAF and SMB files may have no author information (shown as `-`).
+5. **Custom font compatibility**: some complex `.ttc` fonts may fail to build a platform `FontFamily` on API 29+ and automatically fall back to the system default font.
+
+---
+
+## Version History
+
+| Version | Date | Highlights |
+| :--- | :--- | :--- |
+| **v2.4** | 2026-12-17 | Adaptive menu width based on widest content (`IntrinsicSize.Max`, 136–272dp) instead of filling max width, reducing trailing whitespace; removed forced `weight(1f)` on menu text, reserving flexible space only for submenu arrows |
+| **v2.3** | 2026-12-17 | Windows 11 control proportions & radii: 32dp menu rows, 16dp icons, 13sp text, 200–288dp menu width; 20dp/4dp checkboxes, 20dp radios, 12dp switch thumbs, item checkboxes replaced Material Checkbox; unified Windows radii (4dp controls/list rows, 8dp flyouts/dialogs/cards/tabs, removed 6dp radii) |
+| **v2.2** | 2026-12-17 | Details columns gained "Date created" and "Author" (Office creator metadata, SMB creation time, sorting/fit/visibility/properties); all legacy dialog inputs, buttons, switches and radios migrated to Win11 style with motion; content search expanded to more text/code types, docx/xlsx/pptx, GBK/UTF-16, Shizuku/SAF streams and SMB (≤4 MB), local limit raised to 32 MB |
+| **v2.1** | 2026-12-17 | Hardware shortcuts centralized in Activity, fixing F2/Delete; added Delete confirmation, Enter open, Alt+Enter properties, Ctrl+Shift+N new folder, Alt+↑ up; full copy/cut/paste shortcuts; input-field editing protection |
+| **v2.0** | 2026-12-17 | Dropdown menu text follows custom fonts; fixed blank labels in header menu check items; smooth transition animation for column fit |
+| **v1.9** | 2026-12-17 | Dropdown menus unified as Win11 flyouts, dialog enter/exit animations, tab close placeholder animation, narrow-screen sidebar drawer animation |
+| **v1.0** | 2026-12-10 | First release: Windows 11-style UI, Shizuku privileged management, SMB network drives, HTTP/WebDAV file sharing, Office template creation |
+
+---
+
+## FAQ
+
+1. **Cannot see `Android/data` or cannot create/paste inside folders?**
+   - Make sure Shizuku is running and authorized in WinExplorer; Shizuku must be reactivated after a reboot.
+2. **Pressing `Delete` does not delete files?**
+   - Select files/folders first; a confirmation dialog appears before permanent deletion. While typing in the search or address field, `Delete` edits text; click the file list or empty area to restore shortcuts.
+3. **TF card or USB drive not shown after plugging in?**
+   - Verify the system has mounted the external storage, then tap **Refresh** on the This PC page to re-enumerate volumes.
+4. **LAN scan cannot find a Windows PC?**
+   - Ensure both devices are on the same subnet (no guest/AP isolation), and the PC network profile is "Private" with File and Printer Sharing (TCP 445) enabled. You can also use **Map network drive** with the IP manually.
+5. **SMB reports authentication failure or timeout?**
+   - With a Microsoft account on Windows 10/11, enter the Microsoft email and its password (or the local account credentials), or create a dedicated local account for LAN sharing.
+6. **Imported custom font has no effect?**
+   - Choose the Chinese and Latin fonts separately in **Font settings**, then tap Apply or OK; special `.ttc` or corrupted font files may fall back to the system default font.

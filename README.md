@@ -1,5 +1,7 @@
 # WinExplorer — Android 端 Windows 11 风格文件资源管理器
 
+**简体中文** | [English](README_EN.md)
+
 **WinExplorer** 是一款基于 **Kotlin + Jetpack Compose + Material 3** 构建的 Android 文件管理器，还原 **Windows 11 文件资源管理器** 的 Fluent 视觉、浮层动效与键鼠交互，并结合 **Shizuku** 特权服务、**SMB2/SMB3** 网络驱动器映射以及内置 **HTTP / WebDAV 文件共享服务器**，在平板、桌面模式与大屏设备上提供桌面级文件管理体验。
 
 > 当前版本：**v2.4**（`versionName 2.4` / `versionCode 15`） · 最新安装包见 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest)
@@ -238,7 +240,8 @@ WinExplorer/
 │           └── xml/file_paths.xml                # FileProvider 分享缓存路径
 ├── gradle/libs.versions.toml                     # 版本目录
 ├── README.html                                   # 可离线打开的 HTML 使用手册
-└── README.md                                     # 项目说明与使用教程
+├── README.md                                     # 项目说明与使用教程（简体中文）
+└── README_EN.md                                  # English README
 ```
 
 ---
