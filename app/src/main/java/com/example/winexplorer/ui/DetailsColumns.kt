@@ -63,7 +63,9 @@ internal val COLUMN_MIN_WIDTHS: Map<SortColumn, Dp> = mapOf(
     SortColumn.NAME to 72.dp,
     SortColumn.DATE_MODIFIED to 68.dp,
     SortColumn.TYPE to 56.dp,
-    SortColumn.SIZE to 52.dp
+    SortColumn.SIZE to 52.dp,
+    SortColumn.DATE_CREATED to 84.dp,
+    SortColumn.AUTHOR to 60.dp
 )
 
 /** 将已保存的全列比例与当前可见列结合，归一化为「可见列比例」（和为 1）。 */
@@ -156,6 +158,27 @@ internal fun computeFittedColumnPx(
             val header = measure("大小", spPx(12f))
             val maxItem = items.maxOfOrNull {
                 if (it.isDirectory) 0f else measure(formatFileSize(it.size), spPx(12f))
+            } ?: 0f
+            maxOf(header, maxItem)
+        }
+        SortColumn.DATE_CREATED -> {
+            val header = measure("创建日期", spPx(12f))
+            val maxItem = items.maxOfOrNull {
+                val created = it.createdDate
+                if (created <= 0L) return@maxOfOrNull 0f
+                val text = if (isCompact) {
+                    formatTimestamp(created).substringBefore(' ')
+                } else {
+                    formatTimestamp(created)
+                }
+                measure(text, spPx(if (isCompact) 11f else 12f))
+            } ?: 0f
+            maxOf(header, maxItem)
+        }
+        SortColumn.AUTHOR -> {
+            val header = measure("作者", spPx(12f))
+            val maxItem = items.maxOfOrNull {
+                if (it.author.isBlank()) 0f else measure(it.author, spPx(12f))
             } ?: 0f
             maxOf(header, maxItem)
         }
@@ -322,11 +345,10 @@ internal fun ChooseColumnsDialog(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
-                        IconButton(onClick = requestClose, modifier = Modifier.size(32.dp)) {
+                        Win11IconButton(onClick = requestClose, buttonSize = 32.dp) {
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "关闭",
-                                tint = win11.textPrimary,
                                 modifier = Modifier.size(16.dp)
                             )
                         }

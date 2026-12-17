@@ -219,25 +219,40 @@ class DetailsColumnStore(context: Context) {
         val parsed = raw.split(',').mapNotNull { name ->
             SortColumn.entries.firstOrNull { it.name == name }
         }.toSet()
-        return if (SortColumn.NAME in parsed) parsed else parsed + SortColumn.NAME
+        val base = if (SortColumn.NAME in parsed) parsed else parsed + SortColumn.NAME
+        if (prefs.getBoolean(KEY_MIGRATED_EXTRA_COLUMNS, false)) return base
+        // 从旧版本升级：首次自动展示新增的「创建日期」「作者」列
+        val migrated = base + SortColumn.DATE_CREATED + SortColumn.AUTHOR
+        val encoded = SortColumn.entries.filter { it in migrated }.joinToString(",") { it.name }
+        prefs.edit()
+            .putBoolean(KEY_MIGRATED_EXTRA_COLUMNS, true)
+            .putString(KEY_VISIBLE_COLUMNS, encoded)
+            .apply()
+        return migrated
     }
 
     fun saveVisibleColumns(columns: Set<SortColumn>) {
         val encoded = SortColumn.entries.filter { it in columns }.joinToString(",") { it.name }
-        prefs.edit().putString(KEY_VISIBLE_COLUMNS, encoded).apply()
+        prefs.edit()
+            .putBoolean(KEY_MIGRATED_EXTRA_COLUMNS, true)
+            .putString(KEY_VISIBLE_COLUMNS, encoded)
+            .apply()
     }
 
     companion object {
         val DEFAULT_VISIBLE: Set<SortColumn> = SortColumn.entries.toSet()
         private const val KEY_VISIBLE_COLUMNS = "visible_columns"
+        private const val KEY_MIGRATED_EXTRA_COLUMNS = "migrated_v22_extra_columns"
         private const val KEY_FRACTION_PREFIX = "fraction_"
 
-        /** 默认列宽比例（名称 / 修改日期 / 类型 / 大小） */
+        /** 默认列宽比例（名称 / 修改日期 / 类型 / 大小 / 创建日期 / 作者） */
         val DEFAULT_FRACTIONS: Map<SortColumn, Float> = mapOf(
-            SortColumn.NAME to 0.42f,
-            SortColumn.DATE_MODIFIED to 0.24f,
-            SortColumn.TYPE to 0.18f,
-            SortColumn.SIZE to 0.16f
+            SortColumn.NAME to 0.28f,
+            SortColumn.DATE_MODIFIED to 0.17f,
+            SortColumn.TYPE to 0.13f,
+            SortColumn.SIZE to 0.11f,
+            SortColumn.DATE_CREATED to 0.17f,
+            SortColumn.AUTHOR to 0.14f
         )
     }
 }

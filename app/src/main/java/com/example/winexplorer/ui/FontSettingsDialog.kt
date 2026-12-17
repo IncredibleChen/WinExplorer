@@ -37,8 +37,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
@@ -160,11 +162,10 @@ fun FontSettingsDialog(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
-                        IconButton(onClick = requestClose, modifier = Modifier.size(32.dp)) {
+                        Win11IconButton(onClick = requestClose, buttonSize = 32.dp) {
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "关闭",
-                                tint = win11.textPrimary,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -193,7 +194,7 @@ fun FontSettingsDialog(
                             .fillMaxWidth()
                             .padding(horizontal = 14.dp)
                             .height(panelHeight),
-                        shape = RoundedCornerShape(topStart = 0.dp, topEnd = 6.dp, bottomStart = 6.dp, bottomEnd = 6.dp),
+                        shape = RoundedCornerShape(topStart = 0.dp, topEnd = 8.dp, bottomStart = 8.dp, bottomEnd = 8.dp),
                         color = win11.contentSurfaceAlt,
                         border = BorderStroke(1.dp, win11.border)
                     ) {
@@ -274,7 +275,7 @@ private fun Win11DialogTab(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    val shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)
+    val shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)
     Box(
         modifier = Modifier
             .padding(end = 2.dp)
@@ -751,17 +752,13 @@ fun Win11RadioRow(
             .padding(horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        RadioButton(
+        Win11RadioIndicator(
             selected = selected,
             enabled = enabled,
-            onClick = onClick,
-            colors = RadioButtonDefaults.colors(
-                selectedColor = win11.accent,
-                unselectedColor = win11.textSecondary,
-                disabledSelectedColor = win11.textSecondary.copy(alpha = 0.4f),
-                disabledUnselectedColor = win11.textSecondary.copy(alpha = 0.4f)
-            )
+            win11 = win11,
+            modifier = Modifier.padding(start = 4.dp)
         )
+        Spacer(Modifier.width(8.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = label,
@@ -842,23 +839,35 @@ fun Win11CheckRow(
 
 @Composable
 fun Win11CheckBox(checked: Boolean, enabled: Boolean, win11: Win11Colors) {
-    val boxColor = when {
-        !enabled -> win11.textSecondary.copy(alpha = 0.45f)
-        checked -> win11.accent
-        else -> win11.textSecondary.copy(alpha = 0.8f)
-    }
+    val boxColor by animateColorAsState(
+        targetValue = when {
+            !enabled -> win11.textSecondary.copy(alpha = 0.45f)
+            checked -> win11.accent
+            else -> win11.textSecondary.copy(alpha = 0.8f)
+        },
+        animationSpec = tween(durationMillis = 120),
+        label = "Win11CheckBorder"
+    )
+    val fillColor by animateColorAsState(
+        targetValue = when {
+            checked && enabled -> win11.accent
+            checked -> win11.textSecondary.copy(alpha = 0.4f)
+            else -> Color.Transparent
+        },
+        animationSpec = tween(durationMillis = 140),
+        label = "Win11CheckFill"
+    )
+    val checkScale by animateFloatAsState(
+        targetValue = if (checked) 1f else 0.6f,
+        animationSpec = tween(durationMillis = 130),
+        label = "Win11CheckScale"
+    )
     Box(
         modifier = Modifier
-            .size(18.dp)
-            .clip(RoundedCornerShape(3.dp))
-            .background(
-                when {
-                    checked && enabled -> win11.accent
-                    checked -> win11.textSecondary.copy(alpha = 0.4f)
-                    else -> Color.Transparent
-                }
-            )
-            .border(1.dp, boxColor, RoundedCornerShape(3.dp)),
+            .size(20.dp)
+            .clip(RoundedCornerShape(4.dp))
+            .background(fillColor)
+            .border(1.dp, boxColor, RoundedCornerShape(4.dp)),
         contentAlignment = Alignment.Center
     ) {
         if (checked) {
@@ -866,55 +875,12 @@ fun Win11CheckBox(checked: Boolean, enabled: Boolean, win11: Win11Colors) {
                 imageVector = Icons.Default.Check,
                 contentDescription = null,
                 tint = if (win11.isDark) Color(0xFF0A2E4A) else Color.White,
-                modifier = Modifier.size(13.dp)
-            )
-        }
-    }
-}
-
-@Composable
-fun Win11DialogButton(
-    label: String,
-    win11: Win11Colors,
-    onClick: () -> Unit,
-    enabled: Boolean = true,
-    primary: Boolean = false,
-    danger: Boolean = false
-) {
-    val fg = when {
-        !enabled -> win11.textSecondary.copy(alpha = 0.45f)
-        primary -> if (win11.isDark) Color(0xFF0A2E4A) else Color.White
-        danger -> Win11DangerRed
-        else -> win11.textPrimary
-    }
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
-    val bg = when {
-        !enabled -> win11.contentSurfaceAlt
-        primary -> win11.accent
-        hovered -> win11.hoverFill
-        else -> win11.contentSurface
-    }
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
-        shape = RoundedCornerShape(4.dp),
-        color = bg,
-        contentColor = fg,
-        border = if (primary) null else BorderStroke(1.dp, win11.border),
-        interactionSource = interaction,
-        modifier = Modifier.height(32.dp)
-    ) {
-        Box(
-            modifier = Modifier.padding(horizontal = 14.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = label,
-                fontSize = 12.sp,
-                color = fg,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                modifier = Modifier
+                    .size(13.dp)
+                    .graphicsLayer {
+                        scaleX = checkScale
+                        scaleY = checkScale
+                    }
             )
         }
     }

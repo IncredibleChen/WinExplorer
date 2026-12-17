@@ -14,7 +14,11 @@ data class FileItemParcel(
     val isDirectory: Boolean,
     val size: Long,
     val lastModified: Long,
-    val isHidden: Boolean = name.startsWith(".")
+    val isHidden: Boolean = name.startsWith("."),
+    /** 创建时间（毫秒）；无法获取时为 0 */
+    val createdDate: Long = 0L,
+    /** 作者 / 所有者：Office 文档读取创建者元数据，其余文件显示系统所有者 */
+    val author: String = ""
 ) : Parcelable {
 
     val extension: String
@@ -26,7 +30,9 @@ data class FileItemParcel(
         isDirectory = parcel.readByte() != 0.toByte(),
         size = parcel.readLong(),
         lastModified = parcel.readLong(),
-        isHidden = parcel.readByte() != 0.toByte()
+        isHidden = parcel.readByte() != 0.toByte(),
+        createdDate = parcel.readLong(),
+        author = parcel.readString().orEmpty()
     )
 
     override fun writeToParcel(parcel: Parcel, flags: Int) {
@@ -36,6 +42,8 @@ data class FileItemParcel(
         parcel.writeLong(size)
         parcel.writeLong(lastModified)
         parcel.writeByte(if (isHidden) 1 else 0)
+        parcel.writeLong(createdDate)
+        parcel.writeString(author)
     }
 
     override fun describeContents(): Int = 0

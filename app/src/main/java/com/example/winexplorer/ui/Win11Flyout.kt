@@ -23,11 +23,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -86,8 +89,8 @@ fun Win11FlyoutMenu(
     anchorBounds: IntRect? = null,
     placement: Win11MenuPlacement = Win11MenuPlacement.BELOW_END,
     offsetPx: IntOffset = IntOffset.Zero,
-    minWidth: Dp = 212.dp,
-    maxWidth: Dp = 304.dp,
+    minWidth: Dp = 136.dp,
+    maxWidth: Dp = 272.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val win11 = LocalWin11Colors.current
@@ -148,8 +151,10 @@ fun Win11FlyoutMenu(
             ) {
                 Column(
                     modifier = Modifier
+                        // 宽度按最宽菜单项的固有宽度自适应，避免固定宽度造成右侧大片留白
                         .widthIn(min = minWidth, max = maxWidth)
-                        .padding(vertical = 5.dp),
+                        .width(IntrinsicSize.Max)
+                        .padding(vertical = 4.dp),
                     content = content
                 )
             }
@@ -169,7 +174,7 @@ fun Win11FlyoutMenuItem(
         textContent = {
             Text(
                 text = text,
-                fontSize = 12.sp,
+                fontSize = 13.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -211,7 +216,7 @@ internal fun Win11MenuRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 1.dp)
+            .padding(horizontal = 4.dp, vertical = 0.dp)
             .clip(RoundedCornerShape(4.dp))
             .background(bg)
             .hoverable(interaction, enabled = enabled)
@@ -222,31 +227,31 @@ internal fun Win11MenuRow(
                 onClick = onClick
             )
             .heightIn(min = 32.dp)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = 8.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         if (leadingIcon != null) {
             CompositionLocalProvider(LocalContentColor provides fg) {
-                // 最小 16dp 槽位（常见单图标居中）；若调用方传入「勾选标记 + 图标」组合则按内容展开
+                // Windows 11 菜单图标 16dp 高：单图标 / 「圆点 + 图标」组合都按内容展开，超出的高度约束到 16dp
                 Box(
                     modifier = Modifier
                         .widthIn(min = 16.dp)
-                        .heightIn(max = 18.dp),
+                        .heightIn(max = 16.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     leadingIcon()
                 }
             }
         }
-        Box(modifier = Modifier.weight(1f)) {
-            // 保留外层主题注入的用户字体，仅覆盖菜单字号/行高/颜色
+        Box {
+            // 保留外层主题注入的用户字体，仅覆盖菜单字号/行高/颜色；不设 weight 让菜单宽度按内容收敛
             val inheritedTextStyle = LocalTextStyle.current
             CompositionLocalProvider(
                 LocalContentColor provides fg,
                 LocalTextStyle provides inheritedTextStyle.copy(
                     fontSize = 13.sp,
-                    lineHeight = 18.sp,
+                    lineHeight = 19.sp,
                     letterSpacing = 0.sp,
                     color = fg
                 )
@@ -255,10 +260,14 @@ internal fun Win11MenuRow(
             }
         }
         if (trailingIcon != null) {
+            Spacer(Modifier.weight(1f))
             CompositionLocalProvider(
                 LocalContentColor provides if (enabled) win11.textSecondary else win11.textSecondary.copy(alpha = 0.45f)
             ) {
-                Box(contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier.heightIn(max = 16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
                     trailingIcon()
                 }
             }

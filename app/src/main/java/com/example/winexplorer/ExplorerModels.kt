@@ -10,7 +10,9 @@ enum class SortColumn(val label: String) {
     NAME("名称"),
     DATE_MODIFIED("修改日期"),
     TYPE("类型"),
-    SIZE("大小")
+    SIZE("大小"),
+    DATE_CREATED("创建日期"),
+    AUTHOR("作者")
 }
 
 enum class SortOrder {
@@ -242,6 +244,8 @@ fun sortFileItems(
             SortColumn.NAME -> a.name.compareTo(b.name, ignoreCase = true)
             SortColumn.DATE_MODIFIED -> a.lastModified.compareTo(b.lastModified)
             SortColumn.SIZE -> a.size.compareTo(b.size)
+            SortColumn.DATE_CREATED -> a.createdDate.compareTo(b.createdDate)
+            SortColumn.AUTHOR -> a.author.compareTo(b.author, ignoreCase = true)
             SortColumn.TYPE -> 0
         }
         val ordered = if (order == SortOrder.ASCENDING) raw else -raw

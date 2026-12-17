@@ -7,6 +7,11 @@ import android.widget.MediaController
 import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -462,6 +467,12 @@ fun RightInspectorPane(
                         InspectorRow("大小", "${formatFileSize(target.size)} (${target.size} 字节)")
                     }
                     InspectorRow("修改日期", formatTimestamp(target.lastModified))
+                    if (target.createdDate > 0L) {
+                        InspectorRow("创建日期", formatTimestamp(target.createdDate))
+                    }
+                    if (target.author.isNotBlank()) {
+                        InspectorRow("作者", target.author)
+                    }
                     InspectorRow("隐藏", if (target.isHidden) "是" else "否")
                     InspectorRow(
                         label = "路径",
@@ -474,7 +485,7 @@ fun RightInspectorPane(
                         Button(
                             onClick = { onOpenWith(target) },
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(6.dp)
+                            shape = RoundedCornerShape(4.dp)
                         ) {
                             Icon(AppIcons.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
@@ -483,7 +494,7 @@ fun RightInspectorPane(
                         OutlinedButton(
                             onClick = { onSelectDefaultApp(target) },
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(6.dp)
+                            shape = RoundedCornerShape(4.dp)
                         ) {
                             Icon(AppIcons.AppSettingsAlt, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
@@ -671,9 +682,9 @@ private fun LivePreviewBody(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(6.dp))
+                .clip(RoundedCornerShape(8.dp))
                 .background(win11.contentSurface)
-                .border(1.dp, win11.border, RoundedCornerShape(6.dp))
+                .border(1.dp, win11.border, RoundedCornerShape(8.dp))
                 .padding(8.dp),
             contentAlignment = Alignment.Center
         ) {
@@ -759,7 +770,7 @@ private fun LivePreviewBody(
             Button(
                 onClick = onOpenWith,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(6.dp)
+                shape = RoundedCornerShape(4.dp)
             ) {
                 Text("使用外部应用打开...", fontSize = 12.sp)
             }
@@ -1208,7 +1219,7 @@ fun OpenWithDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(4.dp))
                             .background(win11.selectionFill.copy(alpha = 0.5f))
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1220,12 +1231,12 @@ fun OpenWithDialog(
                             color = win11.textPrimary,
                             modifier = Modifier.weight(1f)
                         )
-                        TextButton(
-                            onClick = onClearDefault,
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
-                        ) {
-                            Text("清除默认", fontSize = 11.sp, color = Win11DangerRed)
-                        }
+                        Win11DialogButton(
+                            label = "清除默认",
+                            win11 = win11,
+                            danger = true,
+                            onClick = onClearDefault
+                        )
                     }
                 }
 
@@ -1254,12 +1265,12 @@ fun OpenWithDialog(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .clip(RoundedCornerShape(4.dp))
                                     .background(if (isSelected) win11.selectionFill else Color.Transparent)
                                     .border(
                                         1.dp,
                                         if (isSelected) win11.selectionBorder else Color.Transparent,
-                                        RoundedCornerShape(6.dp)
+                                        RoundedCornerShape(4.dp)
                                     )
                                     .clickable { selectedApp = app }
                                     .padding(horizontal = 10.dp, vertical = 8.dp),
@@ -1313,45 +1324,51 @@ fun OpenWithDialog(
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (state.apps.isEmpty()) {
-                    Button(onClick = {
+                    Win11DialogButton(
+                        label = "系统选择器",
+                        win11 = win11,
+                        primary = true,
+                        onClick = {
                             onFallbackSystemChooser()
                             dismissAnimated()
-                        }) {
-                        Text("系统选择器")
-                    }
+                        }
+                    )
                 } else {
                     val chosen = selectedApp
                     if (!state.isDefaultPickerMode) {
-                        OutlinedButton(
+                        Win11DialogButton(
+                            label = "仅一次",
+                            win11 = win11,
+                            enabled = chosen != null,
                             onClick = {
                                 if (chosen != null) {
                                     onLaunchOnce(chosen)
                                     dismissAnimated()
                                 }
-                            },
-                            enabled = chosen != null
-                        ) {
-                            Text("仅一次")
-                        }
+                            }
+                        )
                     }
-                    Button(
+                    Win11DialogButton(
+                        label = if (state.isDefaultPickerMode) "设为 .$extLabel 默认" else "始终",
+                        win11 = win11,
+                        primary = true,
+                        enabled = chosen != null,
                         onClick = {
-                                if (chosen != null) {
-                                    onLaunchAlways(chosen)
-                                    dismissAnimated()
-                                }
-                            },
-                        enabled = chosen != null
-                    ) {
-                        Text(if (state.isDefaultPickerMode) "设为 .$extLabel 默认" else "始终")
-                    }
+                            if (chosen != null) {
+                                onLaunchAlways(chosen)
+                                dismissAnimated()
+                            }
+                        }
+                    )
                 }
             }
         },
         dismissButton = {
-            TextButton(onClick = dismissAnimated) {
-                Text("取消")
-            }
+            Win11DialogButton(
+                label = "取消",
+                win11 = win11,
+                onClick = dismissAnimated
+            )
         }
     )
 }
@@ -1394,18 +1411,19 @@ fun CompressArchiveDialog(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ArchiveFormat.createOptions.forEach { option ->
-                        FilterChip(
+                        Win11ChoiceChip(
+                            label = option.label,
                             selected = format == option,
-                            onClick = { applyFormat(option) },
-                            label = { Text(option.label, fontSize = 12.sp) }
+                            win11 = win11,
+                            onClick = { applyFormat(option) }
                         )
                     }
                 }
-                OutlinedTextField(
+                Win11TextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("压缩包文件名") },
-                    singleLine = true,
+                    label = "压缩包文件名",
+                    win11 = win11,
                     modifier = Modifier
                         .fillMaxWidth()
                         .widthIn(min = 260.dp)
@@ -1418,7 +1436,11 @@ fun CompressArchiveDialog(
             }
         },
         confirmButton = {
-            Button(
+            Win11DialogButton(
+                label = "压缩",
+                win11 = win11,
+                primary = true,
+                enabled = name.trim().isNotEmpty(),
                 onClick = {
                     val trimmed = name.trim()
                     if (trimmed.isNotEmpty()) {
@@ -1427,16 +1449,15 @@ fun CompressArchiveDialog(
                         onConfirm(finalName, format)
                         dismissAnimated()
                     }
-                },
-                enabled = name.trim().isNotEmpty()
-            ) {
-                Text("压缩")
-            }
+                }
+            )
         },
         dismissButton = {
-            TextButton(onClick = dismissAnimated) {
-                Text("取消")
-            }
+            Win11DialogButton(
+                label = "取消",
+                win11 = win11,
+                onClick = dismissAnimated
+            )
         }
     )
 }
@@ -1468,11 +1489,10 @@ fun TextInputDialog(
                         color = LocalWin11Colors.current.textSecondary
                     )
                 }
-                OutlinedTextField(
+                Win11TextField(
                     value = value,
                     onValueChange = { value = it },
-                    label = { Text(label) },
-                    singleLine = true,
+                    label = label,
                     modifier = Modifier
                         .fillMaxWidth()
                         .widthIn(min = 260.dp)
@@ -1480,23 +1500,26 @@ fun TextInputDialog(
             }
         },
         confirmButton = {
-            Button(
+            Win11DialogButton(
+                label = confirmText,
+                win11 = LocalWin11Colors.current,
+                primary = true,
+                enabled = value.trim().isNotEmpty(),
                 onClick = {
                     val trimmed = value.trim()
                     if (trimmed.isNotEmpty()) {
                         onConfirm(trimmed)
                         dismissAnimated()
                     }
-                },
-                enabled = value.trim().isNotEmpty()
-            ) {
-                Text(confirmText)
-            }
+                }
+            )
         },
         dismissButton = {
-            TextButton(onClick = dismissAnimated) {
-                Text("取消")
-            }
+            Win11DialogButton(
+                label = "取消",
+                win11 = LocalWin11Colors.current,
+                onClick = dismissAnimated
+            )
         }
     )
 }
@@ -1522,20 +1545,23 @@ fun DeleteConfirmDialog(
         title = { Text("确认删除") },
         text = { Text("确定要永久删除 $targetDesc 吗？此操作直接作用于文件系统，无法撤销。") },
         confirmButton = {
-            Button(
+            Win11DialogButton(
+                label = "删除",
+                win11 = LocalWin11Colors.current,
+                primary = true,
+                danger = true,
                 onClick = {
                     onConfirm()
                     dismissAnimated()
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = Win11DangerRed)
-            ) {
-                Text("删除", color = Color.White)
-            }
+                }
+            )
         },
         dismissButton = {
-            TextButton(onClick = dismissAnimated) {
-                Text("取消")
-            }
+            Win11DialogButton(
+                label = "取消",
+                win11 = LocalWin11Colors.current,
+                onClick = dismissAnimated
+            )
         }
     )
 }
@@ -1560,17 +1586,22 @@ fun EjectVolumeConfirmDialog(
             )
         },
         confirmButton = {
-            Button(onClick = {
-                onConfirm()
-                dismissAnimated()
-            }) {
-                Text("弹出")
-            }
+            Win11DialogButton(
+                label = "弹出",
+                win11 = LocalWin11Colors.current,
+                primary = true,
+                onClick = {
+                    onConfirm()
+                    dismissAnimated()
+                }
+            )
         },
         dismissButton = {
-            TextButton(onClick = dismissAnimated) {
-                Text("取消")
-            }
+            Win11DialogButton(
+                label = "取消",
+                win11 = LocalWin11Colors.current,
+                onClick = dismissAnimated
+            )
         }
     )
 }
@@ -1619,29 +1650,39 @@ fun PropertiesDialog(
                     PropertyRow("包含", folderSummary)
                 }
                 PropertyRow("修改日期", formatTimestamp(item.lastModified))
+                if (item.createdDate > 0L) {
+                    PropertyRow("创建日期", formatTimestamp(item.createdDate))
+                }
+                if (item.author.isNotBlank()) {
+                    PropertyRow("作者", item.author)
+                }
                 PropertyRow("隐藏属性", if (item.isHidden) "隐藏" else "常规")
             }
         },
         dismissButton = {
-            OutlinedButton(
+            Win11DialogButton(
+                label = if (copiedPath) "已复制地址" else "复制地址",
+                win11 = LocalWin11Colors.current,
+                leadingIcon = {
+                    Icon(
+                        imageVector = if (copiedPath) Icons.Default.Check else AppIcons.ContentCopy,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                },
                 onClick = {
                     onCopyPath(item.path)
                     copiedPath = true
                 }
-            ) {
-                Icon(
-                    imageVector = if (copiedPath) Icons.Default.Check else AppIcons.ContentCopy,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(if (copiedPath) "已复制地址" else "复制地址")
-            }
+            )
         },
         confirmButton = {
-            Button(onClick = dismissAnimated) {
-                Text("确定")
-            }
+            Win11DialogButton(
+                label = "确定",
+                win11 = LocalWin11Colors.current,
+                primary = true,
+                onClick = dismissAnimated
+            )
         }
     )
 }
@@ -1675,9 +1716,9 @@ private fun PropertyRow(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(RoundedCornerShape(4.dp))
                     .background(win11.contentSurfaceAlt)
-                    .border(1.dp, win11.border, RoundedCornerShape(6.dp))
+                    .border(1.dp, win11.border, RoundedCornerShape(4.dp))
                     .padding(horizontal = 8.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1771,33 +1812,39 @@ fun OfficeCreatedPathDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = dismissAnimated) {
-                Text("关闭")
-            }
+            Win11DialogButton(
+                label = "关闭",
+                win11 = win11,
+                onClick = dismissAnimated
+            )
         },
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
+                Win11DialogButton(
+                    label = if (copiedFile) "已复制" else "复制地址",
+                    win11 = win11,
+                    leadingIcon = {
+                        Icon(
+                            imageVector = if (copiedFile) Icons.Default.Check else AppIcons.ContentCopy,
+                            contentDescription = null,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    },
                     onClick = {
                         onCopyPath(state.item.path)
                         copiedFile = true
                     }
-                ) {
-                    Icon(
-                        imageVector = if (copiedFile) Icons.Default.Check else AppIcons.ContentCopy,
-                        contentDescription = null,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(if (copiedFile) "已复制" else "复制地址")
-                }
+                )
                 if (state.fallbackUri != null) {
-                    Button(onClick = {
-                        onOpenWithWps()
-                        dismissAnimated()
-                    }) {
-                        Text("打开文档")
-                    }
+                    Win11DialogButton(
+                        label = "打开文档",
+                        win11 = win11,
+                        primary = true,
+                        onClick = {
+                            onOpenWithWps()
+                            dismissAnimated()
+                        }
+                    )
                 }
             }
         }

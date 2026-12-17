@@ -61,12 +61,6 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.util.UUID
 
-private val CONTENT_SEARCH_EXTENSIONS = setOf(
-    "txt", "md", "log", "json", "xml", "csv", "ini", "cfg", "conf", "yaml", "yml",
-    "kt", "java", "js", "ts", "html", "htm", "css", "py", "sh", "bat", "properties", "gradle"
-)
-private const val CONTENT_SEARCH_MAX_BYTES = 2L * 1024 * 1024
-
 /** 新窗口启动时携带的目标文件夹路径（由「在不同窗口中打开不同的文件夹」触发） */
 private const val EXTRA_START_PATH = "com.example.winexplorer.extra.START_PATH"
 
@@ -1221,7 +1215,8 @@ class MainActivity : ComponentActivity() {
                             isDirectory = false,
                             size = templateBytes.size.toLong(),
                             lastModified = System.currentTimeMillis(),
-                            isHidden = false
+                            isHidden = false,
+                            createdDate = System.currentTimeMillis()
                         )
                         if (items != null) {
                             uiState = uiState.copy(
@@ -1788,8 +1783,10 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * 「始终搜索文件名和内容」：在当前目录的文本类文件（≤2MB）中检索关键字。
-     * 仅匹配当前已加载的本地文件（SMB 路径与受保护无法读取的文件自动跳过）。
+     * 「始终搜索文件名和内容」：
+     * - 文本/代码/配置类文件（流式解码，支持 UTF-8 / UTF-16 / GBK），本地 ≤32 MB
+     * - Office Open XML 文档（docx / xlsx / pptx）提取正文 XML 检索
+     * - 本地受限目录经 Shizuku / SAF 读取流；SMB 路径下载 ≤4 MB 候选文件到临时缓存后检索
      */
     private fun scheduleContentSearch(rawQuery: String) {
         contentSearchJob?.cancel()
@@ -1800,33 +1797,56 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
-        val candidates = uiState.items.filter { item ->
+        val snapshot = uiState.items
+        val localCandidates = snapshot.filter { item ->
             !item.isDirectory &&
                 !item.path.startsWith(ExplorerUiState.SMB_PREFIX) &&
-                item.extension in CONTENT_SEARCH_EXTENSIONS &&
-                item.size in 1L..CONTENT_SEARCH_MAX_BYTES
+                ContentSearch.isSearchableExtension(item.extension) &&
+                item.size in 1L..ContentSearch.MAX_LOCAL_BYTES
+        }
+        val smbCandidates = snapshot.filter { item ->
+            !item.isDirectory &&
+                item.path.startsWith(ExplorerUiState.SMB_PREFIX) &&
+                ContentSearch.isSearchableExtension(item.extension) &&
+                item.size in 1L..ContentSearch.MAX_SMB_BYTES
         }
         contentSearchJob = lifecycleScope.launch {
             delay(250)
             val matches = withContext(Dispatchers.IO) {
                 val result = HashSet<String>()
-                for (item in candidates) {
-                    val file = File(item.path)
+                for (item in localCandidates) {
                     val hit = runCatching {
-                        if (!file.isFile || !file.canRead()) return@runCatching false
-                        val bytes = file.inputStream().use { input ->
-                            val buf = ByteArray(CONTENT_SEARCH_MAX_BYTES.toInt())
-                            var total = 0
-                            while (total < buf.size) {
-                                val n = input.read(buf, total, buf.size - total)
-                                if (n <= 0) break
-                                total += n
-                            }
-                            buf.copyOf(total)
+                        val direct = File(item.path).takeIf {
+                            it.isFile && it.canRead() && it.length() <= ContentSearch.MAX_LOCAL_BYTES
                         }
-                        String(bytes, Charsets.UTF_8).contains(query, ignoreCase = true)
+                        if (direct != null) {
+                            ContentSearch.searchFile(direct, item.extension, query, ContentSearch.MAX_LOCAL_BYTES)
+                        } else {
+                            val stream = shizukuManager.openReadStreamSync(item.path).getOrNull()
+                                ?: return@runCatching false
+                            stream.use {
+                                ContentSearch.searchStream(it, item.extension, query, ContentSearch.MAX_LOCAL_BYTES)
+                            }
+                        }
                     }.getOrDefault(false)
                     if (hit) result.add(item.path)
+                }
+                if (smbCandidates.isNotEmpty()) {
+                    val tempDir = File(cacheDir, "content_search").apply { mkdirs() }
+                    for (item in smbCandidates) {
+                        val tempFile = File(tempDir, "search_${System.nanoTime()}_${item.name.hashCode()}")
+                        try {
+                            val downloaded = smbManager.downloadToLocalFile(item.path, tempFile).getOrNull()
+                            if (downloaded != null &&
+                                ContentSearch.searchFile(downloaded, item.extension, query, ContentSearch.MAX_SMB_BYTES)
+                            ) {
+                                result.add(item.path)
+                            }
+                        } catch (_: Exception) {
+                        } finally {
+                            runCatching { if (tempFile.exists()) tempFile.delete() }
+                        }
+                    }
                 }
                 result
             }

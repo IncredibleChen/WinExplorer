@@ -2,14 +2,14 @@
 
 **WinExplorer** 是一款基于 **Kotlin + Jetpack Compose + Material 3** 构建的 Android 文件管理器，还原 **Windows 11 文件资源管理器** 的 Fluent 视觉、浮层动效与键鼠交互，并结合 **Shizuku** 特权服务、**SMB2/SMB3** 网络驱动器映射以及内置 **HTTP / WebDAV 文件共享服务器**，在平板、桌面模式与大屏设备上提供桌面级文件管理体验。
 
-> 当前版本：**v2.1**（`versionName 2.1` / `versionCode 12`） · 最新安装包见 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest)
+> 当前版本：**v2.4**（`versionName 2.4` / `versionCode 15`） · 最新安装包见 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest)
 
 ---
 
 ## 下载与安装
 
-- 前往 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest) 下载最新 `WinExplorer-v2.1-release.apk`。
-- Release 包经过 R8 混淆与资源裁剪，体积约 **1.96 MB**，使用调试签名（APK Signature Scheme v2/v3），可直接安装。
+- 前往 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest) 下载最新 `WinExplorer-v2.4-release.apk`。
+- Release 包经过 R8 混淆与资源裁剪，体积约 **1.93 MB**，使用调试签名（APK Signature Scheme v2/v3），可直接安装。
 - 系统要求：**Android 8.0+（minSdk 26）**。
 
 ---
@@ -18,7 +18,7 @@
 
 ### 1. Windows 11 视觉与交互
 - **Fluent 图标体系**：内置 Windows 11 风格文件夹、此电脑、磁盘、TF 卡 / USB 驱动器、网络、Microsoft Word / Excel / PowerPoint / PDF / 压缩包 / 音视频 / APK 等矢量图标（`ui/AppIcons.kt`）。
-- **Win11 浮层与对话框**：下拉菜单、右键菜单、子菜单统一使用 8dp 圆角、1dp 描边、12~16dp 阴影与 Fluent 减速曲线进出场动画（`Win11Flyout.kt`、`Win11Menus.kt`）；对话框关闭时先播完退场动画再卸载。
+- **Win11 浮层与对话框**：下拉菜单、右键菜单、子菜单统一使用 8dp 圆角、1dp 描边、12~16dp 阴影与 Fluent 减速曲线进出场动画（`Win11Flyout.kt`、`Win11Menus.kt`）；对话框关闭时先播完退场动画再卸载。所有弹窗内部输入框、按钮、开关、单选框与复选框已统一替换为 Win11 风格控件（`Win11Controls.kt`），带聚焦下划线、悬停/按下颜色过渡与按压缩放动效，并保留表单展开/收起动画。
 - **完整布局**：顶部命令工具栏 + 标签页栏 + 后退/前进/上一级/刷新/面包屑地址栏 + 实时搜索框 + 左侧「快速访问 / 外置设备 / 网络」导航窗格 + 文件区域 + 右侧详细信息/预览窗格 + 底部状态栏。
 - **浅色 / 深色主题**：颜色统一取自 `ui/theme/Color.kt` 中的 Win11 设计令牌。
 
@@ -30,7 +30,9 @@
 ### 3. 视图与列宽管理
 - **8 种视图模式**：超大图标、大图标、中图标、小图标、列表、详细信息、平铺、内容；支持紧凑视图、项目复选框、显示扩展名、显示隐藏文件等显示选项。
 - **排序与分组**：按名称、修改日期、类型、大小升/降序排序，支持按列分组。
-- **详细信息列**：列间 8dp 拖拽手柄调整宽度，双击左列自适应；右键/长按列头可选择显示哪些列（名称列始终显示）。
+- **详细信息列**：支持 **名称、修改日期、类型、大小、创建日期、作者** 6 列；列间 8dp 拖拽手柄调整宽度，双击左列自适应；右键/长按列头可选择显示哪些列（名称列始终显示）。
+  - **创建日期**：读取文件系统状态时间（`st_ctime`）并回退到 NIO `creationTime`；SMB 使用远端 `creationTime`。
+  - **作者**：Office 文档（docx / xlsx / pptx）读取 `docProps/core.xml` 的 `dc:creator`；其余文件显示系统所有者（`root` / `system` / `media_rw` / `u0_aXXX` 等）。属性弹窗与右侧详细信息窗格同步展示创建日期与作者。
 - **「将列调整为合适的大小」**：支持单列适配与所有列适配，列宽变化使用 240ms Fluent 曲线平滑过渡；拖拽时保持跟手。
 - **窄屏适配**：宽度不足时自动隐藏「类型」列，工具栏与地址栏折叠为紧凑布局，快速访问改为抽屉。
 
@@ -60,7 +62,7 @@
 ### 8. 文件夹选项
 - **常规**：启动位置、浏览文件夹方式（同窗口 / 不同窗口）、单击或双击打开、隐私（最近使用的文件、常用文件夹、清除历史）。
 - **查看**：应用到所有文件夹、重置文件夹、导航窗格、紧凑视图、项目复选框、隐藏项目、隐藏扩展名等高级显示设置。
-- **搜索**：搜索未建立索引位置时的行为、包含隐藏文件、同时搜索文件名和内容。
+- **搜索**：实时按文件名过滤；支持「始终搜索文件名和内容」——覆盖文本 / 代码 / 配置类文件（UTF-8、UTF-16、GBK 自动识别，本地 ≤32 MB）与 Office Open XML 文档（docx / xlsx / pptx 正文提取，本地 ≤32 MB），受限目录经 Shizuku / SAF 流式读取，SMB 路径下载 ≤4 MB 候选文件后检索。
 
 ### 9. 「此电脑」与存储设备
 - 结合 Android `StorageManager`、SAF 授权与 Shizuku 特权挂载探测，识别内部存储、TF / SD 卡、USB OTG 外接存储与网络位置。
@@ -207,6 +209,8 @@ WinExplorer/
 │       │   ├── FolderOptionsManager.kt           # 文件夹选项持久化与 DetailsColumnStore 列宽/列可见性存储
 │       │   ├── FontSettingsManager.kt            # 自定义字体导入、持久化与 FontFamily 组合回退
 │       │   ├── ArchiveManager.kt                 # ZIP/7Z/TAR 压缩与 ZIP/7Z/TAR/RAR 解压
+│       │   ├── ContentSearch.kt                  # 内容搜索：文本流式解码、Office OOXML 正文提取
+│       │   ├── FileMetadata.kt                   # 创建日期、作者（Office core.xml / 系统 uid）解析
 │       │   ├── OfficePreviewParser.kt            # docx / xlsx / pptx 解析
 │       │   ├── OfficeTemplateHelper.kt           # 新建 Office 文档模板并交 WPS 打开
 │       │   ├── PdfPreviewRenderer.kt             # PDF 逐页位图渲染
@@ -223,6 +227,7 @@ WinExplorer/
 │       │       ├── DetailsColumns.kt             # 列宽模型、拖拽手柄、列头菜单、选择详细信息
 │       │       ├── Win11Flyout.kt                # Win11 浮层菜单核心（定位/动效/菜单行）
 │       │       ├── Win11Menus.kt                 # DropdownMenu/DropdownMenuItem/AlertDialog 兼容层与对话框动画
+│       │       ├── Win11Controls.kt              # Win11 输入框/按钮/开关/单选/选择块控件与交互动效
 │       │       ├── FontSettingsDialog.kt         # 字体设置对话框与公共 Win11 对话框组件
 │       │       ├── FolderOptionsDialog.kt        # 文件夹选项对话框
 │       │       ├── AppIcons.kt                   # 自绘 ImageVector 图标
@@ -241,11 +246,10 @@ WinExplorer/
 ## 已知限制
 
 1. **多窗口依赖系统桌面模式**：普通全屏模式下新窗口为独立任务（最近任务可见），平板自由窗口 / 桌面模式才表现为浮动窗口；同屏分屏未接入。
-2. **内容搜索范围有限**：仅搜索 UTF-8 文本类文件且大小不超过 2 MB，SMB 路径与不可读文件会被跳过。
+2. **内容搜索范围**：覆盖常见文本 / 代码 / 配置类文件与 docx / xlsx / pptx 文档；受限于移动端性能，本地读取上限 32 MB、SMB 仅检索 ≤4 MB 的候选文件；PDF、加密文档与其它二进制格式不参与内容匹配。
 3. **RAR 仅支持解压**，不支持创建。
-4. **详细信息列固定 4 列**：名称、修改日期、类型、大小；暂不支持创建日期、作者等字段。
+4. **创建日期 / 作者来源**：外置存储与 SAF 文档提供程序可能不暴露创建时间，此时创建日期显示 `-`；普通文件的「创建日期」在部分文件系统上取 inode 状态变更时间；SAF 与 SMB 文件可能没有作者信息（显示 `-`）。
 5. **自定义字体兼容性**：部分复杂 `.ttc` 字体在 API 29+ 可能无法构建平台 `FontFamily`，会自动回退为系统默认字体。
-6. **部分早期弹窗内部控件**：少数旧弹窗内部输入框/按钮仍为 Material 默认外观，仅外层容器与动效统一为 Win11 风格。
 
 ---
 
@@ -253,6 +257,9 @@ WinExplorer/
 
 | 版本 | 日期 | 主要更新 |
 | :--- | :--- | :--- |
+| **v2.4** | 2026-12-17 | 菜单宽度改为按最宽内容自适应（`IntrinsicSize.Max`，136~272dp），不再固定撑满宽度，减少菜单右侧留白；菜单项文本取消 `weight(1f)` 强制拉伸，仅子菜单箭头使用弹性占位 |
+| **v2.3** | 2026-12-17 | 对照 Windows 11 调整控件比例与圆角：菜单项收紧至 32dp 行高、16dp 图标、13sp 文字、200~288dp 宽度；复选框 20dp/4dp 圆角、单选 20dp、开关滑块 12dp，列表复选框统一替换 Material Checkbox；全界面圆角收敛为 Windows 体系（控件/列表行 4dp、浮层/对话框/卡片/选项卡 8dp，移除 6dp 圆角） |
+| **v2.2** | 2026-12-17 | 详细信息列新增「创建日期」「作者」（含 Office 文档作者元数据、SMB 创建时间、排序/适配/列显隐/属性展示）；全部旧弹窗内部输入框、按钮、开关、单选框替换为 Win11 风格与动效；内容搜索扩展至更多文本/代码类型、docx/xlsx/pptx、GBK/UTF-16、Shizuku/SAF 流与 SMB（≤4 MB），本地上限提升至 32 MB |
 | **v2.1** | 2026-12-17 | 硬件快捷键统一到 Activity 层，修复 F2/Delete 失效；新增 Delete 删除确认、Enter 打开、Alt+Enter 属性、Ctrl+Shift+N 新建文件夹、Alt+↑ 上级；复制/剪切/粘贴等全量快捷键；输入框编辑保护 |
 | **v2.0** | 2026-12-17 | 下拉菜单字体跟随自定义字体设置；修复列头菜单勾选项文字空白；列宽适配增加平滑过渡动效 |
 | **v1.9** | 2026-12-17 | 下拉菜单统一为 Win11 浮层，对话框接入进出场动画，标签关闭占位动画，窄屏侧栏抽屉动画 |

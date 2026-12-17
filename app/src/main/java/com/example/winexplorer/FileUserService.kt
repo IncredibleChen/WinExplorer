@@ -218,6 +218,8 @@ class FileUserService : IFileService.Stub() {
                         dos.writeLong(size)
                         dos.writeLong(modified)
                         dos.writeBoolean(name.startsWith("."))
+                        dos.writeLong(FileMetadata.createdDateMillis(file))
+                        dos.writeUTF(FileMetadata.authorOf(file))
                     }
                     dos.flush()
                 }
@@ -906,7 +908,9 @@ class FileUserService : IFileService.Stub() {
             isDirectory = dir,
             size = if (dir) 0L else length(),
             lastModified = lastModified(),
-            isHidden = name.startsWith(".")
+            isHidden = name.startsWith("."),
+            createdDate = FileMetadata.createdDateMillis(this),
+            author = FileMetadata.authorOf(this)
         )
     }
 

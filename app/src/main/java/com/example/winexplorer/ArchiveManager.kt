@@ -357,7 +357,8 @@ object ArchiveManager {
                         isDirectory = false,
                         size = tempFile.length(),
                         lastModified = System.currentTimeMillis(),
-                        isHidden = finalName.startsWith(".")
+                        isHidden = finalName.startsWith("."),
+                        createdDate = System.currentTimeMillis()
                     )
             }
         } else {
@@ -438,7 +439,8 @@ object ArchiveManager {
                     isDirectory = true,
                     size = 0L,
                     lastModified = System.currentTimeMillis(),
-                    isHidden = folderName.startsWith(".")
+                    isHidden = folderName.startsWith("."),
+                    createdDate = System.currentTimeMillis()
                 )
             )
         } catch (e: Exception) {

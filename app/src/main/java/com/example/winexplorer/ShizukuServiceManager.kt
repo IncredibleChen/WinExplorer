@@ -452,7 +452,9 @@ class ShizukuServiceManager(
                     isDirectory = isDir,
                     size = if (isDir) 0L else child.length(),
                     lastModified = child.lastModified(),
-                    isHidden = child.name.startsWith(".")
+                    isHidden = child.name.startsWith("."),
+                    createdDate = FileMetadata.createdDateMillis(child),
+                    author = FileMetadata.authorOf(child)
                 )
             }
         } catch (_: Exception) {
@@ -533,6 +535,8 @@ class ShizukuServiceManager(
                     val size = dis.readLong()
                     val modified = dis.readLong()
                     val isHidden = dis.readBoolean()
+                    val created = dis.readLong()
+                    val author = dis.readUTF()
                     list.add(
                         FileItemParcel(
                             name = name,
@@ -540,7 +544,9 @@ class ShizukuServiceManager(
                             isDirectory = isDir,
                             size = size,
                             lastModified = modified,
-                            isHidden = isHidden
+                            isHidden = isHidden,
+                            createdDate = created,
+                            author = author
                         )
                     )
                 }
@@ -887,7 +893,9 @@ class ShizukuServiceManager(
                     isDirectory = isDir,
                     size = if (isDir) 0L else f.length(),
                     lastModified = f.lastModified(),
-                    isHidden = f.name.startsWith(".")
+                    isHidden = f.name.startsWith("."),
+                    createdDate = FileMetadata.createdDateMillis(f),
+                    author = FileMetadata.authorOf(f)
                 )
             }
         } catch (_: Exception) {
@@ -958,7 +966,8 @@ class ShizukuServiceManager(
                     isDirectory = false,
                     size = 0L,
                     lastModified = System.currentTimeMillis(),
-                    isHidden = resolvedName.startsWith(".")
+                    isHidden = resolvedName.startsWith("."),
+                    createdDate = System.currentTimeMillis()
                 )
                 Result.success(item)
             } catch (e: Exception) {
@@ -983,7 +992,9 @@ class ShizukuServiceManager(
                         isDirectory = false,
                         size = destFile.length(),
                         lastModified = destFile.lastModified(),
-                        isHidden = destFile.name.startsWith(".")
+                        isHidden = destFile.name.startsWith("."),
+                        createdDate = FileMetadata.createdDateMillis(destFile),
+                        author = FileMetadata.authorOf(destFile)
                     )
                 )
             } catch (e: Exception) {

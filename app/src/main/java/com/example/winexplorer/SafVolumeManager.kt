@@ -354,7 +354,8 @@ class SafVolumeManager(private val context: Context) {
                 isDirectory = false,
                 size = 0L,
                 lastModified = System.currentTimeMillis(),
-                isHidden = targetName.startsWith(".")
+                isHidden = targetName.startsWith("."),
+                createdDate = System.currentTimeMillis()
             )
             Result.success(stat)
         } catch (e: Exception) {

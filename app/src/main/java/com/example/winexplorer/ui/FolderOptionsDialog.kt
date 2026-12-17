@@ -118,11 +118,10 @@ fun FolderOptionsDialog(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
-                        IconButton(onClick = requestClose, modifier = Modifier.size(32.dp)) {
+                        Win11IconButton(onClick = requestClose, buttonSize = 32.dp) {
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "关闭",
-                                tint = win11.textPrimary,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -151,7 +150,7 @@ fun FolderOptionsDialog(
                             .fillMaxWidth()
                             .padding(horizontal = 14.dp)
                             .height(panelHeight),
-                        shape = RoundedCornerShape(topStart = 0.dp, topEnd = 6.dp, bottomStart = 6.dp, bottomEnd = 6.dp),
+                        shape = RoundedCornerShape(topStart = 0.dp, topEnd = 8.dp, bottomStart = 8.dp, bottomEnd = 8.dp),
                         color = win11.contentSurfaceAlt,
                         border = BorderStroke(1.dp, win11.border)
                     ) {
@@ -239,7 +238,7 @@ private fun FolderOptionsTab(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    val shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)
+    val shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)
     Box(
         modifier = Modifier
             .padding(end = 2.dp)
@@ -525,13 +524,13 @@ private fun FolderSearchTab(
                 label = "始终搜索文件名和内容（此过程可能需要几分钟）(C)",
                 checked = draft.searchContent,
                 win11 = win11,
-                supportingText = "同时搜索文本类文件（≤2 MB）的内部内容",
+                supportingText = "搜索文本/代码与 Office 文档（docx/xlsx/pptx）内容，本地 ≤32 MB、SMB ≤4 MB",
                 onCheckedChange = { onChange(draft.copy(searchContent = it)) }
             )
         }
 
         Text(
-            text = "提示：内容搜索仅对当前文件夹中的文本类文件生效（如 txt / md / log / json / 代码文件等），SMB 网络路径与无法读取的文件会被跳过。",
+            text = "提示：内容搜索覆盖常见文本/代码/配置类文件与 Office 文档（docx / xlsx / pptx）；本地受限目录经 Shizuku / SAF 读取，上限 32 MB；SMB 路径仅搜索 ≤4 MB 的候选文件，PDF 等二进制格式不参与内容匹配。",
             fontSize = 10.sp,
             color = win11.textSecondary,
             maxLines = 4,

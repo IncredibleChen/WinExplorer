@@ -74,7 +74,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -1071,7 +1070,7 @@ private fun ShizukuStatusBanner(
             OutlinedButton(
                 onClick = onRequestAllFilesAccess,
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                shape = RoundedCornerShape(6.dp)
+                shape = RoundedCornerShape(4.dp)
             ) {
                 Text("授予所有文件访问权限", fontSize = 12.sp, maxLines = 1)
             }
@@ -1085,7 +1084,7 @@ private fun ShizukuStatusBanner(
         Button(
             onClick = primaryAction,
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-            shape = RoundedCornerShape(6.dp)
+            shape = RoundedCornerShape(4.dp)
         ) {
             Text(primaryLabel, fontSize = 12.sp, maxLines = 1)
         }
@@ -1724,7 +1723,7 @@ private fun ToolbarIconButton(
 
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(4.dp))
             .background(bgColor)
             .hoverable(interactionSource)
             .clickable(enabled = enabled, onClick = onClick)
@@ -1826,7 +1825,7 @@ private fun AddressNavigationBar(
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 38.dp),
-                shape = RoundedCornerShape(6.dp),
+                shape = RoundedCornerShape(4.dp),
                 color = win11.contentSurfaceAlt,
                 border = androidx.compose.foundation.BorderStroke(
                     1.dp,
@@ -2122,7 +2121,7 @@ private fun SearchInputBox(
     }
     Surface(
         modifier = modifier.heightIn(min = 38.dp),
-        shape = RoundedCornerShape(6.dp),
+        shape = RoundedCornerShape(4.dp),
         color = win11.contentSurfaceAlt,
         border = androidx.compose.foundation.BorderStroke(1.dp, win11.border)
     ) {
@@ -2330,7 +2329,7 @@ private fun SidebarNavItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(4.dp))
             .background(bg)
             .hoverable(interactionSource)
             .clickable(onClick = onClick)
@@ -3802,7 +3801,7 @@ private fun FileDetailRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (showItemCheckBoxes) {
-                Checkbox(
+                Win11ItemCheckbox(
                     checked = isSelected,
                     onCheckedChange = { actions.onItemToggleCheck(item) },
                     modifier = Modifier.size(30.dp)
@@ -3866,6 +3865,32 @@ private fun FileDetailRow(
                             .width(colWidth)
                             .padding(end = 4.dp)
                     )
+
+                    SortColumn.DATE_CREATED -> Text(
+                        text = if (item.createdDate > 0L) {
+                            if (isCompact) {
+                                formatTimestamp(item.createdDate).substringBefore(' ')
+                            } else {
+                                formatTimestamp(item.createdDate)
+                            }
+                        } else {
+                            "-"
+                        },
+                        fontSize = if (isCompact) 11.sp else 12.sp,
+                        color = secondaryTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.width(colWidth)
+                    )
+
+                    SortColumn.AUTHOR -> Text(
+                        text = item.author.ifBlank { "-" },
+                        fontSize = 12.sp,
+                        color = secondaryTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.width(colWidth)
+                    )
                 }
                 if (index < columns.lastIndex) {
                     Spacer(Modifier.width(COLUMN_HANDLE_WIDTH))
@@ -3926,7 +3951,7 @@ private fun FileCompactListTile(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (showItemCheckBoxes) {
-                Checkbox(
+                Win11ItemCheckbox(
                     checked = isSelected,
                     onCheckedChange = { actions.onItemToggleCheck(item) },
                     modifier = Modifier.size(26.dp)
@@ -3988,7 +4013,7 @@ private fun FileTileCard(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (showItemCheckBoxes) {
-                Checkbox(
+                Win11ItemCheckbox(
                     checked = isSelected,
                     onCheckedChange = { actions.onItemToggleCheck(item) },
                     modifier = Modifier.size(28.dp)
@@ -4068,7 +4093,7 @@ private fun FileContentRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (showItemCheckBoxes) {
-                Checkbox(
+                Win11ItemCheckbox(
                     checked = isSelected,
                     onCheckedChange = { actions.onItemToggleCheck(item) },
                     modifier = Modifier.size(28.dp)
@@ -4169,7 +4194,7 @@ private fun FileGridIconCard(
                 )
             }
             if (showItemCheckBoxes) {
-                Checkbox(
+                Win11ItemCheckbox(
                     checked = isSelected,
                     onCheckedChange = { actions.onItemToggleCheck(item) },
                     modifier = Modifier
@@ -4230,11 +4255,11 @@ private fun ItemShellWithContextMenu(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(6.dp))
+                .clip(RoundedCornerShape(4.dp))
                 .background(rowBg)
                 .then(
                     if (isSelected) {
-                        Modifier.border(1.dp, win11.selectionBorder, RoundedCornerShape(6.dp))
+                        Modifier.border(1.dp, win11.selectionBorder, RoundedCornerShape(4.dp))
                     } else {
                         Modifier
                     }

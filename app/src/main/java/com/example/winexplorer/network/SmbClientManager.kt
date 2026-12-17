@@ -279,13 +279,20 @@ class SmbClientManager(private val context: Context) {
                 } catch (_: Exception) {
                     0L
                 }
+                val createdMillis = try {
+                    info.creationTime.toEpochMillis()
+                } catch (_: Exception) {
+                    0L
+                }
                 FileItemParcel(
                     name = name,
                     path = itemPath,
                     isDirectory = isDir,
                     size = if (isDir) 0L else info.endOfFile,
                     lastModified = modifiedMillis,
-                    isHidden = isHidden
+                    isHidden = isHidden,
+                    createdDate = createdMillis,
+                    author = ""
                 )
             }
         }

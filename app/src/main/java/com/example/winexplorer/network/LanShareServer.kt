@@ -1,6 +1,7 @@
 package com.example.winexplorer.network
 
 import com.example.winexplorer.FileItemParcel
+import com.example.winexplorer.FileMetadata
 import com.example.winexplorer.LanShareStatus
 import com.example.winexplorer.ShizukuServiceManager
 import com.example.winexplorer.describeFileType
@@ -74,7 +75,9 @@ class LanShareServer(
                     isDirectory = isDir,
                     size = if (isDir) 0L else f.length(),
                     lastModified = f.lastModified(),
-                    isHidden = f.name.startsWith(".")
+                    isHidden = f.name.startsWith("."),
+                    createdDate = FileMetadata.createdDateMillis(f),
+                    author = FileMetadata.authorOf(f)
                 )
             }
         }

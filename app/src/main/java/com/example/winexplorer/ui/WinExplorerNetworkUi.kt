@@ -1,5 +1,11 @@
 package com.example.winexplorer.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -401,7 +407,7 @@ private fun LocalShareStatusCard(
                 ) {
                     val primaryUrl = status.urls.first()
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(8.dp),
                         color = win11.contentSurface,
                         border = BorderStroke(1.dp, win11.border),
                         modifier = Modifier.weight(1f)
@@ -652,133 +658,151 @@ fun MapNetworkDriveDialog(
                     color = win11.textSecondary
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    Win11TextField(
                         value = driveLetter,
                         onValueChange = { if (it.length <= 4) driveLetter = it },
-                        label = { Text("驱动器号") },
-                        singleLine = true,
+                        label = "驱动器号",
+                        win11 = win11,
                         modifier = Modifier.width(96.dp)
                     )
-                    OutlinedTextField(
+                    Win11TextField(
                         value = host,
                         onValueChange = {
                             host = it
                             testResultMsg = null
                         },
-                        label = { Text("服务器 IP / 主机名") },
-                        placeholder = { Text("192.168.1.10") },
-                        singleLine = true,
+                        label = "服务器 IP / 主机名",
+                        placeholder = "192.168.1.10",
+                        win11 = win11,
                         modifier = Modifier.weight(1f)
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    Win11TextField(
                         value = shareName,
                         onValueChange = {
                             shareName = it
                             testResultMsg = null
                         },
-                        label = { Text("共享文件夹名称") },
-                        placeholder = { Text("例如 Shared / Users") },
-                        singleLine = true,
+                        label = "共享文件夹名称",
+                        placeholder = "例如 Shared / Users",
+                        win11 = win11,
                         modifier = Modifier.weight(1f)
                     )
-                    OutlinedTextField(
+                    Win11TextField(
                         value = portText,
                         onValueChange = { portText = it.filter { ch -> ch.isDigit() } },
-                        label = { Text("端口") },
-                        singleLine = true,
+                        label = "端口",
+                        win11 = win11,
                         modifier = Modifier.width(86.dp)
                     )
                 }
-                OutlinedTextField(
+                Win11TextField(
                     value = displayName,
                     onValueChange = { displayName = it },
-                    label = { Text("显示别名（可选）") },
-                    placeholder = { Text("例如 客厅电脑 / 办公 NAS") },
-                    singleLine = true,
+                    label = "显示别名（可选）",
+                    placeholder = "例如 客厅电脑 / 办公 NAS",
+                    win11 = win11,
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.clickable { isGuest = !isGuest }
-                ) {
-                    Checkbox(checked = isGuest, onCheckedChange = { isGuest = it })
-                    Text("使用来宾 / 匿名凭据（无需账号密码）", fontSize = 12.sp)
-                }
+                Win11CheckRow(
+                    label = "使用来宾 / 匿名凭据（无需账号密码）",
+                    checked = isGuest,
+                    win11 = win11,
+                    onCheckedChange = { isGuest = it }
+                )
 
-                if (!isGuest) {
-                    OutlinedTextField(
-                        value = username,
-                        onValueChange = { username = it },
-                        label = { Text("Windows 用户名") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        label = { Text("密码") },
-                        singleLine = true,
-                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                        trailingIcon = {
-                            IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                                Icon(
-                                    imageVector = if (passwordVisible) AppIcons.VisibilityOff else AppIcons.Visibility,
-                                    contentDescription = null
-                                )
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = domain,
-                        onValueChange = { domain = it },
-                        label = { Text("域 / 工作组（可选）") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                AnimatedVisibility(
+                    visible = !isGuest,
+                    enter = fadeIn(tween(160)) + expandVertically(tween(180)),
+                    exit = fadeOut(tween(110)) + shrinkVertically(tween(140))
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Win11TextField(
+                            value = username,
+                            onValueChange = { username = it },
+                            label = "Windows 用户名",
+                            win11 = win11,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Win11TextField(
+                            value = password,
+                            onValueChange = { password = it },
+                            label = "密码",
+                            isPassword = !passwordVisible,
+                            win11 = win11,
+                            trailingIcon = {
+                                Win11IconButton(
+                                    onClick = { passwordVisible = !passwordVisible },
+                                    buttonSize = 28.dp
+                                ) {
+                                    Icon(
+                                        imageVector = if (passwordVisible) AppIcons.VisibilityOff else AppIcons.Visibility,
+                                        contentDescription = if (passwordVisible) "隐藏密码" else "显示密码",
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Win11TextField(
+                            value = domain,
+                            onValueChange = { domain = it },
+                            label = "域 / 工作组（可选）",
+                            win11 = win11,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
 
                 val feedback = testResultMsg
-                if (feedback != null) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(
-                                if (feedback.first) Win11SuccessGreen.copy(alpha = 0.12f)
-                                else Win11DangerRed.copy(alpha = 0.12f)
+                AnimatedVisibility(
+                    visible = feedback != null,
+                    enter = fadeIn(tween(160)) + expandVertically(tween(170)),
+                    exit = fadeOut(tween(100)) + shrinkVertically(tween(130))
+                ) {
+                    if (feedback != null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(
+                                    if (feedback.first) Win11SuccessGreen.copy(alpha = 0.12f)
+                                    else Win11DangerRed.copy(alpha = 0.12f)
+                                )
+                                .padding(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (feedback.first) Icons.Default.CheckCircle else AppIcons.ErrorOutline,
+                                contentDescription = null,
+                                tint = if (feedback.first) Win11SuccessGreen else Win11DangerRed,
+                                modifier = Modifier.size(16.dp)
                             )
-                            .padding(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (feedback.first) Icons.Default.CheckCircle else AppIcons.ErrorOutline,
-                            contentDescription = null,
-                            tint = if (feedback.first) Win11SuccessGreen else Win11DangerRed,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = feedback.second,
-                            fontSize = 11.sp,
-                            color = if (feedback.first) Win11SuccessGreen else Win11DangerRed
-                        )
+                            Text(
+                                text = feedback.second,
+                                fontSize = 11.sp,
+                                color = if (feedback.first) Win11SuccessGreen else Win11DangerRed
+                            )
+                        }
                     }
                 }
             }
         },
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
+                Win11DialogButton(
+                    label = "测试连接",
+                    win11 = win11,
                     enabled = !testing,
+                    loading = testing,
                     onClick = {
                         val cfg = buildConfig()
                         if (cfg.host.isBlank() || cfg.shareName.isBlank()) {
                             testResultMsg = false to "请先填写服务器地址与共享文件夹名称"
-                            return@OutlinedButton
+                            return@Win11DialogButton
                         }
                         testing = true
                         testResultMsg = null
@@ -792,30 +816,29 @@ fun MapNetworkDriveDialog(
                             }
                         }
                     }
-                ) {
-                    if (testing) {
-                        CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(4.dp))
-                    }
-                    Text("测试连接")
-                }
-                Button(
+                )
+                Win11DialogButton(
+                    label = "完成并连接",
+                    win11 = win11,
+                    primary = true,
                     onClick = {
                         val cfg = buildConfig()
                         if (cfg.host.isBlank() || cfg.shareName.isBlank()) {
                             testResultMsg = false to "请先填写服务器地址与共享文件夹名称"
-                            return@Button
+                            return@Win11DialogButton
                         }
                         onSaveConnection(cfg)
                         dismissAnimated()
                     }
-                ) {
-                    Text("完成并连接")
-                }
+                )
             }
         },
         dismissButton = {
-            TextButton(onClick = dismissAnimated) { Text("取消") }
+            Win11DialogButton(
+                label = "取消",
+                win11 = win11,
+                onClick = dismissAnimated
+            )
         }
     )
 }
@@ -931,7 +954,7 @@ fun FileSharingDialog(
                                         color = win11.accent,
                                         modifier = Modifier.weight(1f)
                                     )
-                                    IconButton(onClick = { onCopyText(url) }, modifier = Modifier.size(28.dp)) {
+                                    Win11IconButton(onClick = { onCopyText(url) }, buttonSize = 28.dp) {
                                         Icon(AppIcons.ContentCopy, contentDescription = "复制", modifier = Modifier.size(16.dp))
                                     }
                                 }
@@ -946,18 +969,18 @@ fun FileSharingDialog(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    Win11TextField(
                         value = shareName,
                         onValueChange = { shareName = it },
-                        label = { Text("共享名称") },
-                        singleLine = true,
+                        label = "共享名称",
+                        win11 = win11,
                         modifier = Modifier.weight(1f)
                     )
-                    OutlinedTextField(
+                    Win11TextField(
                         value = portText,
                         onValueChange = { portText = it.filter { ch -> ch.isDigit() } },
-                        label = { Text("端口") },
-                        singleLine = true,
+                        label = "端口",
+                        win11 = win11,
                         modifier = Modifier.width(88.dp)
                     )
                 }
@@ -965,32 +988,19 @@ fun FileSharingDialog(
                 // 权限级别（对应 Windows 读取 / 读取和写入）
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("共享权限级别", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = win11.textPrimary)
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { allowWrite = false }
-                    ) {
-                        RadioButton(selected = !allowWrite, onClick = { allowWrite = false })
-                        Text("读取（电脑仅可浏览与下载）", fontSize = 12.sp)
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(enabled = !isSelectedFilesMode) { allowWrite = true }
-                    ) {
-                        RadioButton(
-                            selected = allowWrite,
-                            enabled = !isSelectedFilesMode,
-                            onClick = { if (!isSelectedFilesMode) allowWrite = true }
-                        )
-                        Text(
-                            text = if (isSelectedFilesMode) "读取和写入（仅共享整个文件夹时可用）" else "读取和写入（允许电脑上传、新建文件夹、删除）",
-                            fontSize = 12.sp,
-                            color = if (isSelectedFilesMode) win11.textSecondary else win11.textPrimary
-                        )
-                    }
+                    Win11RadioRow(
+                        label = "读取（电脑仅可浏览与下载）",
+                        selected = !allowWrite,
+                        win11 = win11,
+                        onClick = { allowWrite = false }
+                    )
+                    Win11RadioRow(
+                        label = if (isSelectedFilesMode) "读取和写入（仅共享整个文件夹时可用）" else "读取和写入（允许电脑上传、新建文件夹、删除）",
+                        selected = allowWrite,
+                        win11 = win11,
+                        enabled = !isSelectedFilesMode,
+                        onClick = { if (!isSelectedFilesMode) allowWrite = true }
+                    )
                 }
 
                 Row(
@@ -999,55 +1009,68 @@ fun FileSharingDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text("受密码保护的共享", fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                    Switch(checked = requirePassword, onCheckedChange = { requirePassword = it })
+                    Win11Switch(
+                        checked = requirePassword,
+                        onCheckedChange = { requirePassword = it },
+                        win11 = win11
+                    )
                 }
 
-                if (requirePassword) {
+                AnimatedVisibility(
+                    visible = requirePassword,
+                    enter = fadeIn(tween(160)) + expandVertically(tween(180)),
+                    exit = fadeOut(tween(110)) + shrinkVertically(tween(140))
+                ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
+                        Win11TextField(
                             value = username,
                             onValueChange = { username = it },
-                            label = { Text("用户名") },
-                            singleLine = true,
+                            label = "用户名",
+                            win11 = win11,
                             modifier = Modifier.weight(1f)
                         )
-                        OutlinedTextField(
+                        Win11TextField(
                             value = password,
                             onValueChange = { password = it },
-                            label = { Text("访问密码") },
-                            singleLine = true,
+                            label = "访问密码",
+                            win11 = win11,
+                            isPassword = true,
                             modifier = Modifier.weight(1f)
                         )
                     }
                 }
 
                 if (shareableFiles.isNotEmpty()) {
-                    HorizontalDivider()
-                    OutlinedButton(
+                    HorizontalDivider(color = win11.border)
+                    Win11DialogButton(
+                        label = "通过 Android 系统分享 / 附近分享发送 (${shareableFiles.size} 个文件)",
+                        win11 = win11,
+                        modifier = Modifier.fillMaxWidth(),
+                        leadingIcon = {
+                            Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                        },
                         onClick = {
                             onSystemShare(shareableFiles)
                             dismissAnimated()
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("通过 Android 系统分享 / 附近分享发送 (${shareableFiles.size} 个文件)", fontSize = 12.sp)
-                    }
+                        }
+                    )
                 }
             }
         },
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (lanShareStatus.isRunning) {
-                    OutlinedButton(
-                        onClick = onStopLanShare,
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Win11DangerRed)
-                    ) {
-                        Text("停止共享")
-                    }
+                    Win11DialogButton(
+                        label = "停止共享",
+                        win11 = win11,
+                        danger = true,
+                        onClick = onStopLanShare
+                    )
                 }
-                Button(
+                Win11DialogButton(
+                    label = if (lanShareStatus.isRunning) "重启并应用设置" else "启动局域网共享",
+                    win11 = win11,
+                    primary = true,
                     onClick = {
                         val port = (portText.toIntOrNull() ?: 5280).coerceIn(1024, 65535)
                         onStartLanShare(
@@ -1064,13 +1087,15 @@ fun FileSharingDialog(
                             )
                         )
                     }
-                ) {
-                    Text(if (lanShareStatus.isRunning) "重启并应用设置" else "启动局域网共享")
-                }
+                )
             }
         },
         dismissButton = {
-            TextButton(onClick = dismissAnimated) { Text("关闭") }
+            Win11DialogButton(
+                label = "关闭",
+                win11 = win11,
+                onClick = dismissAnimated
+            )
         }
     )
 }
