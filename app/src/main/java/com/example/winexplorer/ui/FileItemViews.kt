@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -213,9 +212,9 @@ internal fun FileDetailRow(
                 }
             }
 
-            IconButton(
+            Win11IconButton(
                 onClick = openContextMenu,
-                modifier = Modifier.size(28.dp)
+                buttonSize = 28.dp
             ) {
                 Icon(
                     imageVector = Icons.Default.MoreVert,
@@ -363,7 +362,7 @@ internal fun FileTileCard(
                     )
                 }
             }
-            IconButton(onClick = openContextMenu, modifier = Modifier.size(24.dp)) {
+            Win11IconButton(onClick = openContextMenu, buttonSize = 24.dp) {
                 Icon(Icons.Default.MoreVert, contentDescription = "更多操作: ${item.name}", modifier = Modifier.size(15.dp))
             }
         }
@@ -448,7 +447,7 @@ internal fun FileContentRow(
                     color = win11.textSecondary
                 )
             }
-            IconButton(onClick = openContextMenu, modifier = Modifier.size(26.dp)) {
+            Win11IconButton(onClick = openContextMenu, buttonSize = 26.dp) {
                 Icon(Icons.Default.MoreVert, contentDescription = "更多操作: ${item.name}", modifier = Modifier.size(16.dp))
             }
         }

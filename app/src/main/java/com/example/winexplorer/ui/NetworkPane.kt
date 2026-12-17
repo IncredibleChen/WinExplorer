@@ -24,15 +24,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -115,29 +110,34 @@ fun NetworkPane(
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
+                val scanIcon: (@Composable () -> Unit)? = if (!isScanning) {
+                    {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                } else {
+                    null
+                }
+                Win11DialogButton(
+                    label = if (isScanning) "扫描中..." else "扫描局域网",
+                    win11 = win11,
                     onClick = onScanNetwork,
                     enabled = !isScanning,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                ) {
-                    if (isScanning) {
-                        CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(6.dp))
-                        Text("扫描中...", fontSize = 12.sp)
-                    } else {
-                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("扫描局域网", fontSize = 12.sp)
-                    }
-                }
-                Button(
+                    loading = isScanning,
+                    leadingIcon = scanIcon
+                )
+                Win11DialogButton(
+                    label = "映射网络驱动器",
+                    win11 = win11,
                     onClick = { onOpenMapNetworkDrive(null) },
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Icon(AppIcons.AddLink, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("映射网络驱动器", fontSize = 12.sp)
-                }
+                    primary = true,
+                    leadingIcon = {
+                        Icon(AppIcons.AddLink, contentDescription = null, modifier = Modifier.size(16.dp))
+                    }
+                )
             }
         }
 
@@ -203,9 +203,11 @@ fun NetworkPane(
                                 modifier = Modifier.weight(1f)
                             )
                             Spacer(Modifier.width(8.dp))
-                            TextButton(onClick = { onOpenMapNetworkDrive(null) }) {
-                                Text("立即添加", fontSize = 12.sp)
-                            }
+                            Win11DialogButton(
+                                label = "立即添加",
+                                win11 = win11,
+                                onClick = { onOpenMapNetworkDrive(null) }
+                            )
                         }
                     }
                 }
@@ -355,22 +357,22 @@ internal fun LocalShareStatusCard(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(
-                        onClick = onOpenShareDialog,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                    ) {
-                        Text(if (status.isRunning) "共享设置" else "开启共享", fontSize = 12.sp)
-                    }
+                    Win11DialogButton(
+                        label = if (status.isRunning) "共享设置" else "开启共享",
+                        win11 = win11,
+                        onClick = onOpenShareDialog
+                    )
                     if (status.isRunning) {
-                        Button(
+                        Win11DialogButton(
+                            label = "停止共享",
+                            win11 = win11,
                             onClick = onStopShare,
-                            colors = ButtonDefaults.buttonColors(containerColor = Win11DangerRed),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                        ) {
-                            Icon(AppIcons.StopCircle, contentDescription = null, modifier = Modifier.size(15.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("停止共享", fontSize = 12.sp)
-                        }
+                            primary = true,
+                            danger = true,
+                            leadingIcon = {
+                                Icon(AppIcons.StopCircle, contentDescription = null, modifier = Modifier.size(15.dp))
+                            }
+                        )
                     }
                 }
             }
@@ -398,14 +400,14 @@ internal fun LocalShareStatusCard(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    OutlinedButton(
+                    Win11DialogButton(
+                        label = "复制地址",
+                        win11 = win11,
                         onClick = { onCopyUrl(primaryUrl) },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                    ) {
-                        Icon(AppIcons.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("复制地址", fontSize = 12.sp)
-                    }
+                        leadingIcon = {
+                            Icon(AppIcons.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
+                        }
+                    )
                 }
             }
         }
@@ -465,10 +467,10 @@ fun SmbDriveTileCard(
                     maxLines = 1
                 )
             }
-            IconButton(onClick = onEdit, modifier = Modifier.size(28.dp)) {
+            Win11IconButton(onClick = onEdit, buttonSize = 28.dp) {
                 Icon(Icons.Default.Edit, contentDescription = "编辑", modifier = Modifier.size(16.dp), tint = win11.textSecondary)
             }
-            IconButton(onClick = onDisconnect, modifier = Modifier.size(28.dp)) {
+            Win11IconButton(onClick = onDisconnect, buttonSize = 28.dp) {
                 Icon(AppIcons.LinkOff, contentDescription = "断开映射", modifier = Modifier.size(16.dp), tint = Win11DangerRed)
             }
         }
@@ -534,13 +536,17 @@ internal fun DiscoveredHostCard(
                 )
             }
             if (host.smbOpen) {
-                TextButton(onClick = onConnectSmb) {
-                    Text("连接", fontSize = 12.sp)
-                }
+                Win11DialogButton(
+                    label = "连接",
+                    win11 = win11,
+                    onClick = onConnectSmb
+                )
             } else if (host.httpSharePort != null) {
-                TextButton(onClick = { onCopyHttpUrl(host.httpSharePort) }) {
-                    Text("复制地址", fontSize = 12.sp)
-                }
+                Win11DialogButton(
+                    label = "复制地址",
+                    win11 = win11,
+                    onClick = { onCopyHttpUrl(host.httpSharePort) }
+                )
             }
         }
     }

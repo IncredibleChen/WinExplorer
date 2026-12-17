@@ -29,7 +29,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -89,24 +88,30 @@ fun ThisPcDrivesPane(
                 color = win11.textPrimary
             )
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = onOpenMapNetworkDrive) {
-                    Icon(
-                        imageVector = AppIcons.AddLink,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text("映射网络驱动器", fontSize = 12.sp)
-                }
-                TextButton(onClick = onRefreshVolumes) {
-                    Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text("扫描设备", fontSize = 12.sp)
-                }
+                Win11DialogButton(
+                    label = "映射网络驱动器",
+                    win11 = win11,
+                    onClick = onOpenMapNetworkDrive,
+                    leadingIcon = {
+                        Icon(
+                            imageVector = AppIcons.AddLink,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                )
+                Win11DialogButton(
+                    label = "扫描设备",
+                    win11 = win11,
+                    onClick = onRefreshVolumes,
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                )
             }
         }
 
@@ -261,16 +266,11 @@ internal fun DriveTileCard(
                 )
             }
             if (onEject != null) {
-                TextButton(
-                    onClick = onEject,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = "弹出",
-                        fontSize = 12.sp,
-                        color = win11.accent
-                    )
-                }
+                Win11DialogButton(
+                    label = "弹出",
+                    win11 = win11,
+                    onClick = onEject
+                )
             }
         }
     }

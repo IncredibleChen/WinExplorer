@@ -40,13 +40,10 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -411,27 +408,40 @@ internal fun FileViewportPane(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                TextButton(onClick = actions::refresh) { Text("重试") }
+                                Win11DialogButton(
+                                    label = "重试",
+                                    win11 = win11,
+                                    onClick = actions::refresh
+                                )
                                 if (isExternalErrPath) {
-                                    Button(onClick = { actions.requestSafAccess(state.currentPath) }) {
-                                        Text("授权访问外置设备 (SAF)")
-                                    }
+                                    Win11DialogButton(
+                                        label = "授权访问外置设备 (SAF)",
+                                        win11 = win11,
+                                        onClick = { actions.requestSafAccess(state.currentPath) },
+                                        primary = true
+                                    )
                                 }
                                 if (!state.hasAllFilesAccess && !state.isSmbPath) {
-                                    OutlinedButton(onClick = actions::requestAllFilesAccess) {
-                                        Text("授予所有文件访问权限")
-                                    }
+                                    Win11DialogButton(
+                                        label = "授予所有文件访问权限",
+                                        win11 = win11,
+                                        onClick = actions::requestAllFilesAccess
+                                    )
                                 }
                                 when (state.shizukuState) {
                                     ShizukuConnectionState.PERMISSION_REQUIRED -> {
-                                        OutlinedButton(onClick = actions::requestShizukuPermission) {
-                                            Text("授权 Shizuku")
-                                        }
+                                        Win11DialogButton(
+                                            label = "授权 Shizuku",
+                                            win11 = win11,
+                                            onClick = actions::requestShizukuPermission
+                                        )
                                     }
                                     ShizukuConnectionState.NOT_RUNNING -> {
-                                        OutlinedButton(onClick = actions::openShizukuApp) {
-                                            Text("打开 Shizuku")
-                                        }
+                                        Win11DialogButton(
+                                            label = "打开 Shizuku",
+                                            win11 = win11,
+                                            onClick = actions::openShizukuApp
+                                        )
                                     }
                                     ShizukuConnectionState.BINDING,
                                     ShizukuConnectionState.CONNECTED -> Unit

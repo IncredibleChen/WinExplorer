@@ -4,14 +4,14 @@
 
 **WinExplorer** 是一款基于 **Kotlin + Jetpack Compose + Material 3** 构建的 Android 文件管理器，还原 **Windows 11 文件资源管理器** 的 Fluent 视觉、浮层动效与键鼠交互，并结合 **Shizuku** 特权服务、**SMB2/SMB3** 网络驱动器映射以及内置 **HTTP / WebDAV 文件共享服务器**，在平板、桌面模式与大屏设备上提供桌面级文件管理体验。
 
-> 当前版本：**v2.6**（`versionName 2.6` / `versionCode 17`） · 最新安装包见 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest)
+> 当前版本：**v2.7**（`versionName 2.7` / `versionCode 18`） · 最新安装包见 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest)
 
 ---
 
 ## 下载与安装
 
-- 前往 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest) 下载最新安装包 `WinExplorer-v2.6-release.apk`；若 Release 页面尚未更新到 v2.6，可按下方教程从源码构建。
-- Release 包经过 R8 混淆与资源裁剪，体积约 **1.95 MB**，使用调试签名（APK Signature Scheme v2/v3），可直接安装。
+- 前往 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest) 下载最新安装包 `WinExplorer-v2.7-release.apk`；若 Release 页面尚未更新到 v2.7，可按下方教程从源码构建。
+- Release 包经过 R8 混淆与资源裁剪，体积约 **1.93 MB**，使用调试签名（APK Signature Scheme v2/v3），可直接安装。
 - 系统要求：**Android 8.0+（minSdk 26）**。
 
 ---
@@ -210,6 +210,7 @@ WinExplorer/
 │       │   ├── MainActivity.kt                   # Activity 宿主：生命周期、权限/SAF 启动器、广播、外部应用与动作路由
 │       │   ├── ExplorerViewModel.kt              # ViewModel + StateFlow：UI 状态、标签页、导航/选择/排序、目录加载与内容搜索
 │       │   ├── ExplorerStateLogic.kt             # 纯状态推导逻辑（选择/路径规范化/排序切换），可 JVM 单测
+│       │   ├── ExplorerDialogStates.kt           # 打开方式 / Office 创建完成弹窗状态（跨配置变更保留）
 │       │   ├── WinExplorerApp.kt                 # Application：单例管理器与 Shizuku 引用计数
 │       │   ├── ExplorerModels.kt                 # UI 状态、排序/分组、枚举、显示名称与大小格式化
 │       │   ├── FileItemParcel.kt                 # 文件项 Parcelable 模型
@@ -279,6 +280,7 @@ WinExplorer/
 
 | 版本 | 日期 | 主要更新 |
 | :--- | :--- | :--- |
+| **v2.7** | 2026-12-17 | 稳定性与一致性修复：ViewModel 初始化仅在首次创建执行，打开方式/Office 创建完成弹窗与临时 URI/WPS 路径/Saf 卷状态迁入 ViewModel，Activity 因深色模式/字体缩放重建时保留标签页与弹窗状态；Activity 销毁时清理 ViewModel 宿主回调；StateFlow 改为生命周期感知收集（STOPPED 暂停）；局域网共享增加单文件上传上限（2 GB、保留 64 MB 可用空间）与共享根目录 canonicalPath 越界校验；全部残留 Material 按钮/图标按钮替换为 Win11 控件；列宽拖拽手柄补充无障碍语义与自定义动作 |
 | **v2.6** | 2026-12-17 | 架构重构：`ExplorerUiState`、标签页、按键请求迁移到 `ExplorerViewModel`（`AndroidViewModel` + `StateFlow` 单一数据源），`MainActivity` 仅保留生命周期/启动器/广播与平台动作；选择、路径规范化、列头排序抽离到 `ExplorerStateLogic` 并补 8 项单测（共 24 项）；`WinExplorerScreen.kt` 按功能拆为工具栏/地址栏/侧栏/文件视图/文件项/状态栏，`WinExplorerDialogs.kt` 拆出预览窗格与此电脑面板，网络 UI 拆为 `NetworkPane.kt` 与 `NetworkDialogs.kt`；行为与界面保持不变 |
 | **v2.5** | 2026-12-17 | 修复内容搜索结果不刷新（补全 `visibleItems` 记忆化键）、目录加载旧请求覆盖竞态（Job 取消 + 路径校验）、内容搜索协作取消；`visibleItems` 按 UiState 缓存；Office 作者改为后台异步补全；预览图片使用 RGB_565、文本预览支持编码探测与 64 KB 截断；新增文件列表键盘导航与 Ctrl+F / Ctrl+L；补齐 16 项 JVM 单元测试；依赖迁入 version catalog、清理 Lint 警告；局域网共享有界线程池、常量时间密码比较、请求行/请求头长度与数量上限；控件补充无障碍语义 |
 | **v2.4** | 2026-12-17 | 菜单宽度改为按最宽内容自适应（`IntrinsicSize.Max`，136~272dp），不再固定撑满宽度，减少菜单右侧留白；菜单项文本取消 `weight(1f)` 强制拉伸，仅子菜单箭头使用弹性占位 |

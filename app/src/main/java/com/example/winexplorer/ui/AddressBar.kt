@@ -29,7 +29,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -225,9 +224,9 @@ internal fun AddressNavigationBar(
                                     } else false
                                 }
                         )
-                        IconButton(
+                        Win11IconButton(
                             onClick = { isEditingPath = false },
-                            modifier = Modifier.size(24.dp)
+                            buttonSize = 24.dp
                         ) {
                             Icon(
                                 Icons.Default.Close,
@@ -284,10 +283,10 @@ internal fun NavActionIcon(
     onClick: () -> Unit
 ) {
     val win11 = LocalWin11Colors.current
-    IconButton(
+    Win11IconButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.size(36.dp)
+        buttonSize = 36.dp
     ) {
         Icon(
             imageVector = icon,
@@ -368,9 +367,9 @@ internal fun BreadcrumbAddressContent(
             }
         }
 
-        IconButton(
+        Win11IconButton(
             onClick = onSwitchToEdit,
-            modifier = Modifier.size(26.dp)
+            buttonSize = 26.dp
         ) {
             Icon(
                 imageVector = Icons.Default.Edit,

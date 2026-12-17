@@ -28,13 +28,10 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -104,6 +101,7 @@ internal fun ShizukuStatusBanner(
         ShizukuConnectionState.CONNECTED -> return
     }
 
+    val win11 = LocalWin11Colors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -127,27 +125,23 @@ internal fun ShizukuStatusBanner(
             overflow = TextOverflow.Ellipsis
         )
         if (shizukuState == ShizukuConnectionState.NOT_RUNNING) {
-            OutlinedButton(
-                onClick = onRequestAllFilesAccess,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                shape = RoundedCornerShape(4.dp)
-            ) {
-                Text("授予所有文件访问权限", fontSize = 12.sp, maxLines = 1)
-            }
+            Win11DialogButton(
+                label = "授予所有文件访问权限",
+                win11 = win11,
+                onClick = onRequestAllFilesAccess
+            )
         }
-        TextButton(
-            onClick = onRefresh,
-            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-        ) {
-            Text("检测", fontSize = 12.sp)
-        }
-        Button(
+        Win11DialogButton(
+            label = "检测",
+            win11 = win11,
+            onClick = onRefresh
+        )
+        Win11DialogButton(
+            label = primaryLabel,
+            win11 = win11,
             onClick = primaryAction,
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-            shape = RoundedCornerShape(4.dp)
-        ) {
-            Text(primaryLabel, fontSize = 12.sp, maxLines = 1)
-        }
+            primary = true
+        )
     }
 }
 

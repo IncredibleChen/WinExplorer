@@ -12,6 +12,7 @@ import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.io.PushbackInputStream
@@ -45,6 +46,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 /** 单行请求行 / 请求头最大字节数，防止恶意超长行耗尽内存 */
 private const val MAX_LINE_BYTES = 16 * 1024
+/** 单个上传文件（PUT / WebDAV 表单）的大小上限与保留可用空间 */
+private const val MAX_UPLOAD_BYTES = 2L * 1024 * 1024 * 1024
+private const val MIN_FREE_SPACE_RESERVE = 64L * 1024 * 1024
 
 class LanShareServer(
     private val config: LanShareStatus,
@@ -75,6 +79,10 @@ class LanShareServer(
     }
 
     private val rootDir: String = config.sharedPath.trimEnd('/').ifEmpty { "/" }
+    /** 共享根目录规范路径：用于阻止符号链接把访问/写入带出共享根目录 */
+    private val rootCanonicalPath: String by lazy {
+        runCatching { File(rootDir).canonicalPath }.getOrDefault(rootDir)
+    }
     private val selectedFilesMap: Map<String, FileItemParcel> = buildSelectedItemsMap()
 
     private fun buildSelectedItemsMap(): Map<String, FileItemParcel> {
@@ -636,11 +644,21 @@ $innerResponses</D:multistatus>"""
         }
         val contentLength = headers["content-length"]?.toLongOrNull() ?: -1L
         val isChunked = headers["transfer-encoding"]?.contains("chunked", ignoreCase = true) == true
-        val bodyStream: InputStream = when {
+        val uploadLimit = maxUploadBytesFor(parentFs)
+        if (uploadLimit <= 0L) {
+            sendTextResponse(out, "507 Insufficient Storage", "存储空间不足")
+            return
+        }
+        if (contentLength > uploadLimit) {
+            sendTextResponse(out, "413 Payload Too Large", "上传内容超过大小限制")
+            return
+        }
+        val rawBody: InputStream = when {
             isChunked -> ChunkedInputStream(rawIn)
             contentLength >= 0 -> BoundedInputStream(rawIn, contentLength)
             else -> BoundedInputStream(rawIn, 0L)
         }
+        val bodyStream: InputStream = CappedInputStream(rawBody, uploadLimit)
 
         val res = shizukuManager.writeStreamSync(parentFs, fileName, bodyStream, overwrite = true)
         if (res.isSuccess) {
@@ -648,7 +666,12 @@ $innerResponses</D:multistatus>"""
             out.write(resp.toByteArray(StandardCharsets.US_ASCII))
             out.flush()
         } else {
-            sendTextResponse(out, "500 Internal Server Error", res.exceptionOrNull()?.message ?: "写入失败")
+            val errMsg = res.exceptionOrNull()?.message ?: "写入失败"
+            if (errMsg.contains("上传内容超过大小限制")) {
+                sendTextResponse(out, "413 Payload Too Large", errMsg)
+            } else {
+                sendTextResponse(out, "500 Internal Server Error", errMsg)
+            }
         }
     }
 
@@ -702,6 +725,16 @@ $innerResponses</D:multistatus>"""
             ?.trim('"')
         if (boundaryToken.isNullOrBlank() || contentLength <= 0) {
             sendTextResponse(out, "400 Bad Request", "无效的上传表单")
+            return
+        }
+        val uploadLimit = maxUploadBytesFor(dirFs)
+        if (uploadLimit <= 0L) {
+            sendTextResponse(out, "507 Insufficient Storage", "存储空间不足")
+            return
+        }
+        if (contentLength > uploadLimit) {
+            drainSmallBody(rawIn, headers)
+            sendTextResponse(out, "413 Payload Too Large", "上传内容超过大小限制")
             return
         }
 
@@ -895,11 +928,36 @@ $innerResponses</D:multistatus>"""
     }
 
     private fun resolveFsPath(relPath: String): String? {
+        if (relPath.indexOf('\u0000') >= 0) return null
         val segments = relPath.split('/').filter { it.isNotEmpty() }
         if (segments.any { it == "." || it == ".." }) return null
         if (segments.isEmpty()) return rootDir
         val base = if (rootDir == "/") "" else rootDir
-        return "$base/${segments.joinToString("/")}"
+        val candidate = "$base/${segments.joinToString("/")}"
+        if (!isWithinSharedRoot(candidate)) return null
+        return candidate
+    }
+
+    /**
+     * 阻止共享目录内符号链接（或路径编码）把文件访问带出共享根目录：
+     * 优先比较规范路径；若受限目录无法 canonicalize（Shizuku 场景），回退到已拒绝 . / .. 的词法结果。
+     */
+    private fun isWithinSharedRoot(fsPath: String): Boolean {
+        if (rootDir == "/") return true
+        val canonical = runCatching { File(fsPath).canonicalPath }.getOrNull()
+        if (canonical != null) {
+            val root = rootCanonicalPath.trimEnd('/')
+            return canonical == root || canonical.startsWith("$root/")
+        }
+        val normalizedRoot = rootDir.trimEnd('/')
+        return fsPath == normalizedRoot || fsPath.startsWith("$normalizedRoot/")
+    }
+
+    /** 上传允许的最大字节数：单文件上限与当前可用空间（保留 64 MB 安全余量）取较小值 */
+    private fun maxUploadBytesFor(parentFs: String): Long {
+        val freeBytes = runCatching { android.os.StatFs(parentFs).availableBytes }.getOrDefault(Long.MAX_VALUE)
+        val usable = (freeBytes - MIN_FREE_SPACE_RESERVE).coerceAtLeast(0L)
+        return minOf(MAX_UPLOAD_BYTES, usable)
     }
 
     private fun queryFsItemInfo(fsPath: String, relPath: String): FileItemParcel? {
@@ -1144,6 +1202,44 @@ $innerResponses</D:multistatus>"""
             val r = input.read(buf, 0, minOf(buf.size.toLong(), remaining).toInt())
             if (r <= 0) break
             remaining -= r
+        }
+    }
+
+    /** 读取超过上限时抛出 IOException；写路径捕获后回滚半截文件并返回 413 */
+    private class CappedInputStream(
+        private val delegate: InputStream,
+        private val maxBytes: Long
+    ) : InputStream() {
+        private var count = 0L
+        private var eofChecked = false
+
+        override fun read(): Int {
+            if (count >= maxBytes) {
+                if (eofChecked) return -1
+                eofChecked = true
+                val extra = delegate.read()
+                if (extra < 0) return -1
+                throw IOException("上传内容超过大小限制")
+            }
+            val b = delegate.read()
+            if (b >= 0) count++
+            return b
+        }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (len == 0) return 0
+            if (count >= maxBytes) {
+                if (eofChecked) return -1
+                eofChecked = true
+                val extra = delegate.read()
+                if (extra < 0) return -1
+                throw IOException("上传内容超过大小限制")
+            }
+            eofChecked = false
+            val toRead = minOf(len.toLong(), maxBytes - count).toInt()
+            val r = delegate.read(b, off, toRead)
+            if (r > 0) count += r
+            return r
         }
     }
 

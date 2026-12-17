@@ -75,6 +75,18 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
     private val _keyRequests = MutableStateFlow(ExplorerKeyRequests())
     val keyRequests: StateFlow<ExplorerKeyRequests> = _keyRequests.asStateFlow()
 
+    private val _openWithState = MutableStateFlow<OpenWithDialogState?>(null)
+    val openWithState: StateFlow<OpenWithDialogState?> = _openWithState.asStateFlow()
+
+    private val _officeCreatedDialogState = MutableStateFlow<OfficeCreatedDialogState?>(null)
+    val officeCreatedDialogState: StateFlow<OfficeCreatedDialogState?> = _officeCreatedDialogState.asStateFlow()
+
+    /** 以下临时状态由 ViewModel 持有，保证 Activity 因配置变化重建时不丢失 */
+    var pendingPreviewUri: android.net.Uri? = null
+    var pendingRefreshAfterExternalEdit: Boolean = false
+    var activeWpsEditTargetPath: String? = null
+    var pendingSafVolumeId: String? = null
+
     /** 宿主回调：Toast、新窗口、SAF 授权选择器、Activity 是否处于可拉起系统界面的 RESUMED 状态 */
     var onToast: ((String) -> Unit)? = null
     var onOpenNewWindow: ((String) -> Unit)? = null
@@ -116,8 +128,10 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
         setState(transform(_uiState.value))
     }
 
-    /** 使用 Activity 解析出的启动路径与持久化的文件夹/视图选项初始化第一个标签页 */
+    /** 使用 Activity 解析出的启动路径与持久化的文件夹/视图选项初始化第一个标签页（仅首次创建时执行） */
     fun initialize(startPath: String, folderOptions: FolderOptionsState, viewDefaults: FolderViewDefaults?) {
+        // Activity 因配置变化（深色模式/字体缩放等）重建时 ViewModel 仍存活，保留已有标签页与状态
+        if (_tabs.value.isNotEmpty()) return
         val initial = ExplorerUiState(currentPath = startPath).copy(
             folderOptions = folderOptions,
             isCompactView = folderOptions.compactView,
@@ -137,6 +151,22 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
         tabIdCounter = 1
         _tabs.value = listOf(ExplorerTab("tab-1", initial))
         _uiState.value = initial
+    }
+
+    fun setOpenWithState(state: OpenWithDialogState?) {
+        _openWithState.value = state
+    }
+
+    fun setOfficeCreatedDialogState(state: OfficeCreatedDialogState?) {
+        _officeCreatedDialogState.value = state
+    }
+
+    /** Activity 销毁时解除宿主回调，避免 ViewModel 持有已销毁的 Activity 或向其启动系统界面 */
+    fun clearHostCallbacks() {
+        onToast = null
+        onOpenNewWindow = null
+        onSafAccessRequested = null
+        canLaunchSafPicker = { false }
     }
 
     // ---------------------------------------------------------------------

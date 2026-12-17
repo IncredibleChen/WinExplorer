@@ -21,7 +21,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,6 +34,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -199,10 +203,31 @@ internal fun ColumnResizeHandle(
     val currentOnDrag by rememberUpdatedState(onDrag)
     val currentOnDragEnd by rememberUpdatedState(onDragEnd)
     val currentOnDoubleTap by rememberUpdatedState(onDoubleTap)
+    val density = LocalDensity.current
+    val stepPx = with(density) { 16.dp.toPx() }
     Box(
         modifier = modifier
             .width(COLUMN_HANDLE_WIDTH)
             .fillMaxHeight()
+            .semantics {
+                contentDescription = "调整列宽，双击自动适配左侧列"
+                onClick(label = "自动适配列宽") {
+                    currentOnDoubleTap()
+                    true
+                }
+                customActions = listOf(
+                    CustomAccessibilityAction("向左调整列宽") {
+                        currentOnDrag(-stepPx)
+                        currentOnDragEnd()
+                        true
+                    },
+                    CustomAccessibilityAction("向右调整列宽") {
+                        currentOnDrag(stepPx)
+                        currentOnDragEnd()
+                        true
+                    }
+                )
+            }
             .pointerInput(Unit) {
                 detectDragGestures(
                     onDragStart = { dragging = true },

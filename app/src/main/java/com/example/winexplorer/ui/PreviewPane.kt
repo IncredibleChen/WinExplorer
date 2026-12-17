@@ -29,15 +29,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -116,7 +112,7 @@ fun RightInspectorPane(
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (onCollapse != null) {
-                    IconButton(onClick = onCollapse, modifier = Modifier.size(26.dp)) {
+                    Win11IconButton(onClick = onCollapse, buttonSize = 26.dp) {
                         Icon(
                             imageVector = AppIcons.ChevronRight,
                             contentDescription = "收起窗格",
@@ -125,7 +121,7 @@ fun RightInspectorPane(
                         )
                     }
                 }
-                IconButton(onClick = onClose, modifier = Modifier.size(26.dp)) {
+                Win11IconButton(onClick = onClose, buttonSize = 26.dp) {
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "关闭窗格",
@@ -210,24 +206,25 @@ fun RightInspectorPane(
 
                     if (!target.isDirectory) {
                         Spacer(Modifier.height(6.dp))
-                        Button(
+                        Win11DialogButton(
+                            label = "打开方式...",
+                            win11 = win11,
                             onClick = { onOpenWith(target) },
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(4.dp)
-                        ) {
-                            Icon(AppIcons.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("打开方式...", fontSize = 12.sp)
-                        }
-                        OutlinedButton(
+                            primary = true,
+                            leadingIcon = {
+                                Icon(AppIcons.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                            }
+                        )
+                        Win11DialogButton(
+                            label = "默认打开方式",
+                            win11 = win11,
                             onClick = { onSelectDefaultApp(target) },
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(4.dp)
-                        ) {
-                            Icon(AppIcons.AppSettingsAlt, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("默认打开方式", fontSize = 12.sp)
-                        }
+                            leadingIcon = {
+                                Icon(AppIcons.AppSettingsAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+                            }
+                        )
                     }
                 }
             }
@@ -496,13 +493,13 @@ internal fun LivePreviewBody(
         }
 
         if (!item.isDirectory) {
-            Button(
+            Win11DialogButton(
+                label = "使用外部应用打开...",
+                win11 = win11,
                 onClick = onOpenWith,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(4.dp)
-            ) {
-                Text("使用外部应用打开...", fontSize = 12.sp)
-            }
+                primary = true
+            )
         }
     }
 }
@@ -775,17 +772,23 @@ internal fun PdfPreviewBody(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            TextButton(onClick = onPrev, enabled = pageIndex > 0 && !rendering) {
-                Text("‹ 上一页", fontSize = 11.sp)
-            }
+            Win11DialogButton(
+                label = "‹ 上一页",
+                win11 = win11,
+                onClick = onPrev,
+                enabled = pageIndex > 0 && !rendering
+            )
             Text(
                 text = if (rendering) "渲染中… ${pageIndex + 1} / $pageCount" else "第 ${pageIndex + 1} / $pageCount 页",
                 fontSize = 11.sp,
                 color = win11.textSecondary
             )
-            TextButton(onClick = onNext, enabled = pageIndex < pageCount - 1 && !rendering) {
-                Text("下一页 ›", fontSize = 11.sp)
-            }
+            Win11DialogButton(
+                label = "下一页 ›",
+                win11 = win11,
+                onClick = onNext,
+                enabled = pageIndex < pageCount - 1 && !rendering
+            )
         }
         Box(
             modifier = Modifier

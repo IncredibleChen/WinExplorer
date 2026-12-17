@@ -4,14 +4,14 @@
 
 **WinExplorer** is an Android file manager built with **Kotlin + Jetpack Compose + Material 3**. It recreates the Fluent visuals, flyout motion and keyboard/mouse workflow of **Windows 11 File Explorer**, and combines **Shizuku** privileged access, **SMB2/SMB3** network drive mapping and a built-in **HTTP / WebDAV file sharing server** to deliver a desktop-class file management experience on tablets, desktop-mode devices and large screens.
 
-> Current version: **v2.6** (`versionName 2.6` / `versionCode 17`) · Latest APK available at [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest)
+> Current version: **v2.7** (`versionName 2.7` / `versionCode 18`) · Latest APK available at [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest)
 
 ---
 
 ## Download & Installation
 
-- Download the latest APK `WinExplorer-v2.6-release.apk` from [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest); if the Release page is not yet updated to v2.6, build from source using the instructions below.
-- The Release build is optimized with R8 minification and resource shrinking, weighs about **1.95 MB**, and is signed with the debug key (APK Signature Scheme v2/v3) for direct installation.
+- Download the latest APK `WinExplorer-v2.7-release.apk` from [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest); if the Release page is not yet updated to v2.7, build from source using the instructions below.
+- The Release build is optimized with R8 minification and resource shrinking, weighs about **1.93 MB**, and is signed with the debug key (APK Signature Scheme v2/v3) for direct installation.
 - Requirements: **Android 8.0+ (minSdk 26)**.
 
 ---
@@ -210,6 +210,7 @@ WinExplorer/
 │       │   ├── MainActivity.kt                   # Activity host: lifecycle, permission/SAF launchers, broadcasts, external app launching & action routing
 │       │   ├── ExplorerViewModel.kt              # ViewModel + StateFlow: UI state, tabs, navigation/selection/sorting, directory loading & content search
 │       │   ├── ExplorerStateLogic.kt             # Pure state logic (selection / path normalization / sort toggle), JVM-testable
+│       │   ├── ExplorerDialogStates.kt           # Open-with / Office-created dialog state (survives config changes)
 │       │   ├── WinExplorerApp.kt                 # Application: singleton managers & Shizuku ref-counting
 │       │   ├── ExplorerModels.kt                 # UI state, sorting/grouping, enums, formatting helpers
 │       │   ├── FileItemParcel.kt                 # File item Parcelable model
@@ -278,6 +279,7 @@ WinExplorer/
 
 | Version | Date | Highlights |
 | :--- | :--- | :--- |
+| **v2.7** | 2026-12-17 | Stability & consistency fixes: ViewModel initialization now runs once; open-with / Office-created dialog state and temporary URI, WPS path and SAF volume state moved into the ViewModel so tabs and dialogs survive configuration changes (dark mode / font scale); host callbacks cleared when the Activity is destroyed; StateFlow collection is lifecycle-aware (paused while STOPPED); LAN share adds upload limits (2 GB per file, 64 MB free-space reserve) and canonicalPath containment against symlink escapes; all remaining Material buttons/icon buttons replaced with Win11 controls; column resize handle gains accessibility semantics and custom actions |
 | **v2.6** | 2026-12-17 | Architecture refactor: `ExplorerUiState`, tabs and key requests moved into `ExplorerViewModel` (`AndroidViewModel` + `StateFlow` single source of truth); `MainActivity` keeps lifecycle/launchers/broadcasts and platform actions; selection, path normalization and header sorting extracted into `ExplorerStateLogic` with 8 new unit tests (24 total); `WinExplorerScreen.kt` split into toolbar/address bar/sidebar/file view/item views/status bar, `WinExplorerDialogs.kt` split out preview pane and This PC pane, network UI split into `NetworkPane.kt` and `NetworkDialogs.kt`; behavior and UI unchanged |
 | **v2.5** | 2026-12-17 | Fixed content search results not refreshing (completed `visibleItems` remember keys), stale directory load overwriting the current folder (job cancellation + path guard), and non-cancellable content search; cached `visibleItems` per UiState; Office author resolution moved to async background enrichment; preview images use RGB_565 and text preview detects encoding with 64 KB truncation; added file-list keyboard navigation and Ctrl+F / Ctrl+L; 16 JVM unit tests; dependencies moved to version catalog and lint warnings cleaned up; LAN share bounded thread pool, constant-time password comparison, request line/header limits; accessibility roles/semantics on controls |
 | **v2.4** | 2026-12-17 | Adaptive menu width based on widest content (`IntrinsicSize.Max`, 136–272dp) instead of filling max width, reducing trailing whitespace; removed forced `weight(1f)` on menu text, reserving flexible space only for submenu arrows |

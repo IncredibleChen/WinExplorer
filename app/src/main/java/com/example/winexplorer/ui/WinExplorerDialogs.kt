@@ -44,6 +44,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import com.example.winexplorer.ArchiveFormat
 import com.example.winexplorer.FileItemParcel
+import com.example.winexplorer.OfficeCreatedDialogState
+import com.example.winexplorer.OpenWithDialogState
 import com.example.winexplorer.ResolvedAppOption
 import com.example.winexplorer.StorageVolumeParcel
 import com.example.winexplorer.describeFileType
@@ -51,22 +53,6 @@ import com.example.winexplorer.formatFileSize
 import com.example.winexplorer.formatTimestamp
 import com.example.winexplorer.ui.theme.LocalWin11Colors
 import com.example.winexplorer.ui.theme.Win11SuccessGreen
-
-data class OpenWithDialogState(
-    val item: FileItemParcel,
-    val apps: List<ResolvedAppOption>,
-    val isDefaultPickerMode: Boolean,
-    val currentDefaultLabel: String?
-)
-
-data class OfficeCreatedDialogState(
-    val item: FileItemParcel,
-    val parentDir: String,
-    val mimeType: String,
-    val fallbackUri: Uri?,
-    val hint: String
-)
-
 
 @Composable
 fun OpenWithDialog(

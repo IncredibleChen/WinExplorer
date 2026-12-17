@@ -32,7 +32,6 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.text.font.FontFamily
@@ -43,14 +42,17 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collect
 import androidx.lifecycle.lifecycleScope
 import com.example.winexplorer.network.LanShareCoordinator
 import com.example.winexplorer.network.SmbClientManager
-import com.example.winexplorer.ui.OfficeCreatedDialogState
 import com.example.winexplorer.ui.OfficeCreatedPathDialog
 import com.example.winexplorer.ui.OpenWithDialog
-import com.example.winexplorer.ui.OpenWithDialogState
 import com.example.winexplorer.ui.WinExplorerActions
 import com.example.winexplorer.ui.WinExplorerScreen
 import com.example.winexplorer.ui.theme.WinExplorerTheme
@@ -101,12 +103,6 @@ class MainActivity : ComponentActivity() {
     private val activeTabId: String
         get() = viewModel.activeTabId.value
 
-    private var openWithState by mutableStateOf<OpenWithDialogState?>(null)
-    private var officeCreatedDialogState by mutableStateOf<OfficeCreatedDialogState?>(null)
-    private var pendingPreviewUri by mutableStateOf<Uri?>(null)
-    private var pendingRefreshAfterExternalEdit = false
-    private var activeWpsEditTargetPath: String? = null
-
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { _ -> }
@@ -116,8 +112,6 @@ class MainActivity : ComponentActivity() {
     ) { _ ->
         viewModel.syncStoragePermissionState(reloadIfGranted = true)
     }
-
-    private var pendingSafVolumeId: String? = null
 
     private val legacyStoragePermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -130,8 +124,8 @@ class MainActivity : ComponentActivity() {
     ) { result ->
         val uri = result.data?.data
         if (result.resultCode == RESULT_OK && uri != null) {
-            val savedId = shizukuManager.safManager.saveGrantedTreeUri(uri, pendingSafVolumeId)
-            pendingSafVolumeId = null
+            val savedId = shizukuManager.safManager.saveGrantedTreeUri(uri, viewModel.pendingSafVolumeId)
+            viewModel.pendingSafVolumeId = null
             if (savedId != null) {
                 viewModel.loadVolumes(autoAuthorizeNew = false)
                 if (!uiState.isVirtualRoot && !uiState.isSmbPath) {
@@ -141,7 +135,7 @@ class MainActivity : ComponentActivity() {
                 showToast("无法识别所选外置设备目录")
             }
         } else {
-            pendingSafVolumeId = null
+            viewModel.pendingSafVolumeId = null
         }
     }
 
@@ -179,7 +173,7 @@ class MainActivity : ComponentActivity() {
                 ?: intent.getStringExtra("CurrentPath")
                 ?: intent.getStringExtra("CloseFile")
                 ?: return
-            val targetPath = activeWpsEditTargetPath ?: return
+            val targetPath = viewModel.activeWpsEditTargetPath ?: return
             if (savedPath == targetPath || targetPath.startsWith(ExplorerUiState.SMB_PREFIX)) return
 
             lifecycleScope.launch(Dispatchers.IO) {
@@ -261,7 +255,7 @@ class MainActivity : ComponentActivity() {
         viewModel.onToast = { message -> showToast(message) }
         viewModel.onOpenNewWindow = { path -> openFolderInNewWindow(path) }
         viewModel.onSafAccessRequested = { path, volId ->
-            pendingSafVolumeId = volId
+            viewModel.pendingSafVolumeId = volId
             try {
                 safAccessLauncher.launch(shizukuManager.safManager.buildOpenDocumentTreeIntent(volId ?: path))
             } catch (_: Exception) {
@@ -276,13 +270,15 @@ class MainActivity : ComponentActivity() {
         actions = createExplorerActions()
 
         setContent {
-            val uiState by viewModel.uiState.collectAsState()
-            val tabs by viewModel.tabs.collectAsState()
-            val activeTabId by viewModel.activeTabId.collectAsState()
-            val keyRequests by viewModel.keyRequests.collectAsState()
-            val connectionState by shizukuManager.connectionState.collectAsState()
-            val serverUid by shizukuManager.serverUid.collectAsState()
-            val lanShareStatus by LanShareCoordinator.status.collectAsState()
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle(lifecycle)
+            val tabs by viewModel.tabs.collectAsStateWithLifecycle(lifecycle)
+            val activeTabId by viewModel.activeTabId.collectAsStateWithLifecycle(lifecycle)
+            val keyRequests by viewModel.keyRequests.collectAsStateWithLifecycle(lifecycle)
+            val openWithState by viewModel.openWithState.collectAsStateWithLifecycle(lifecycle)
+            val officeCreatedDialogState by viewModel.officeCreatedDialogState.collectAsStateWithLifecycle(lifecycle)
+            val connectionState by shizukuManager.connectionState.collectAsStateWithLifecycle(lifecycle)
+            val serverUid by shizukuManager.serverUid.collectAsStateWithLifecycle(lifecycle)
+            val lanShareStatus by LanShareCoordinator.status.collectAsStateWithLifecycle(lifecycle)
             val focusRequester = remember { FocusRequester() }
 
             LaunchedEffect(connectionState, serverUid) {
@@ -352,10 +348,10 @@ class MainActivity : ComponentActivity() {
                     if (picker != null) {
                         OpenWithDialog(
                             state = picker,
-                            onDismiss = { openWithState = null },
+                            onDismiss = { viewModel.setOpenWithState(null) },
                             onLaunchOnce = { chosen ->
-                                val uri = pendingPreviewUri
-                                openWithState = null
+                                val uri = viewModel.pendingPreviewUri
+                                viewModel.setOpenWithState(null)
                                 if (uri != null) {
                                     launchWithComponent(picker.item, uri, chosen.componentName)
                                 }
@@ -364,9 +360,9 @@ class MainActivity : ComponentActivity() {
                                 defaultAppManager.setDefaultComponent(picker.item.name, chosen.componentName)
                                 val ext = picker.item.extension.ifEmpty { "此类型" }
                                 showToast("已将 ${chosen.label} 设为 .$ext 默认打开方式")
-                                val uri = pendingPreviewUri
+                                val uri = viewModel.pendingPreviewUri
                                 val shouldLaunch = !picker.isDefaultPickerMode
-                                openWithState = null
+                                viewModel.setOpenWithState(null)
                                 if (shouldLaunch && uri != null) {
                                     launchWithComponent(picker.item, uri, chosen.componentName)
                                 }
@@ -374,20 +370,22 @@ class MainActivity : ComponentActivity() {
                             onClearDefault = {
                                 defaultAppManager.clearDefaultComponent(picker.item.name)
                                 showToast("已清除默认打开方式")
-                                val uri = pendingPreviewUri
+                                val uri = viewModel.pendingPreviewUri
                                 if (uri != null) {
                                     val refreshedApps = defaultAppManager.queryAppsForFile(picker.item.name, uri)
-                                    openWithState = picker.copy(
-                                        apps = refreshedApps,
-                                        currentDefaultLabel = null
+                                    viewModel.setOpenWithState(
+                                        picker.copy(
+                                            apps = refreshedApps,
+                                            currentDefaultLabel = null
+                                        )
                                     )
                                 } else {
-                                    openWithState = null
+                                    viewModel.setOpenWithState(null)
                                 }
                             },
                             onFallbackSystemChooser = {
-                                val uri = pendingPreviewUri
-                                openWithState = null
+                                val uri = viewModel.pendingPreviewUri
+                                viewModel.setOpenWithState(null)
                                 if (uri != null) {
                                     launchSystemChooser(picker.item, uri)
                                 }
@@ -399,7 +397,7 @@ class MainActivity : ComponentActivity() {
                     if (officeCreated != null) {
                         OfficeCreatedPathDialog(
                             state = officeCreated,
-                            onDismiss = { officeCreatedDialogState = null },
+                            onDismiss = { viewModel.setOfficeCreatedDialogState(null) },
                             onCopyPath = { copyText ->
                                 val cm = getSystemService(ClipboardManager::class.java)
                                 cm?.setPrimaryClip(ClipData.newPlainText("path", copyText))
@@ -407,10 +405,10 @@ class MainActivity : ComponentActivity() {
                             },
                             onOpenWithWps = {
                                 val uri = officeCreated.fallbackUri
-                                officeCreatedDialogState = null
+                                viewModel.setOfficeCreatedDialogState(null)
                                 if (uri != null) {
-                                    activeWpsEditTargetPath = officeCreated.item.path
-                                    pendingRefreshAfterExternalEdit = true
+                                    viewModel.activeWpsEditTargetPath = officeCreated.item.path
+                                    viewModel.pendingRefreshAfterExternalEdit = true
                                     val ok = OfficeTemplateHelper.launchWpsEditor(
                                         this@MainActivity,
                                         uri,
@@ -437,8 +435,8 @@ class MainActivity : ComponentActivity() {
         shizukuManager.refreshState()
         viewModel.syncStoragePermissionState(reloadIfGranted = true)
         viewModel.loadVolumes(autoAuthorizeNew = true)
-        if (pendingRefreshAfterExternalEdit) {
-            pendingRefreshAfterExternalEdit = false
+        if (viewModel.pendingRefreshAfterExternalEdit) {
+            viewModel.pendingRefreshAfterExternalEdit = false
             if (!uiState.isVirtualRoot && !uiState.isSmbPath) {
                 viewModel.loadDirectory(uiState.currentPath, allowAutoSafPrompt = false)
             }
@@ -446,6 +444,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        viewModel.clearHostCallbacks()
         try {
             unregisterReceiver(mediaMountReceiver)
         } catch (_: Exception) {
@@ -988,12 +987,14 @@ class MainActivity : ComponentActivity() {
                         } else {
                             null
                         }
-                        officeCreatedDialogState = OfficeCreatedDialogState(
-                            item = created,
-                            parentDir = parent,
-                            mimeType = type.mimeType,
-                            fallbackUri = fallbackUri,
-                            hint = "已在当前网络目录创建空白文档。由于 WPS 无法直接就地写入 SMB 网络路径，您可以复制上方地址或先打开本地缓存副本。"
+                        viewModel.setOfficeCreatedDialogState(
+                            OfficeCreatedDialogState(
+                                item = created,
+                                parentDir = parent,
+                                mimeType = type.mimeType,
+                                fallbackUri = fallbackUri,
+                                hint = "已在当前网络目录创建空白文档。由于 WPS 无法直接就地写入 SMB 网络路径，您可以复制上方地址或先打开本地缓存副本。"
+                            )
                         )
                     }.onFailure { err ->
                         showToast(err.message ?: "创建${type.label}失败")
@@ -1036,8 +1037,8 @@ class MainActivity : ComponentActivity() {
                             type.mimeType
                         )
                         if (launchedInPlace) {
-                            activeWpsEditTargetPath = matchedCreated.path
-                            pendingRefreshAfterExternalEdit = true
+                            viewModel.activeWpsEditTargetPath = matchedCreated.path
+                            viewModel.pendingRefreshAfterExternalEdit = true
                             showToast("已就地创建: ${matchedCreated.name}")
                             return@onSuccess
                         }
@@ -1058,13 +1059,15 @@ class MainActivity : ComponentActivity() {
                     } else {
                         "文件已就地创建在当前目录。未检测到 WPS for Pad，您可复制上方文件地址或使用其他 Office 应用打开。"
                     }
-                    activeWpsEditTargetPath = matchedCreated.path
-                    officeCreatedDialogState = OfficeCreatedDialogState(
-                        item = matchedCreated,
-                        parentDir = parent,
-                        mimeType = type.mimeType,
-                        fallbackUri = fallbackUri,
-                        hint = hint
+                    viewModel.activeWpsEditTargetPath = matchedCreated.path
+                    viewModel.setOfficeCreatedDialogState(
+                        OfficeCreatedDialogState(
+                            item = matchedCreated,
+                            parentDir = parent,
+                            mimeType = type.mimeType,
+                            fallbackUri = fallbackUri,
+                            hint = hint
+                        )
                     )
                 }.onFailure { err ->
                     showToast(err.message ?: "创建${type.label}失败")
@@ -1612,12 +1615,14 @@ class MainActivity : ComponentActivity() {
     ) {
         val apps = defaultAppManager.queryAppsForFile(item.name, uri)
         val currentDefaultLabel = apps.firstOrNull { it.isDefault }?.label
-        pendingPreviewUri = uri
-        openWithState = OpenWithDialogState(
-            item = item,
-            apps = apps,
-            isDefaultPickerMode = isDefaultPickerMode,
-            currentDefaultLabel = currentDefaultLabel
+        viewModel.pendingPreviewUri = uri
+        viewModel.setOpenWithState(
+            OpenWithDialogState(
+                item = item,
+                apps = apps,
+                isDefaultPickerMode = isDefaultPickerMode,
+                currentDefaultLabel = currentDefaultLabel
+            )
         )
     }
 
@@ -1638,8 +1643,8 @@ class MainActivity : ComponentActivity() {
                     targetComponent = component
                 )
                 if (ok) {
-                    activeWpsEditTargetPath = item.path
-                    pendingRefreshAfterExternalEdit = true
+                    viewModel.activeWpsEditTargetPath = item.path
+                    viewModel.pendingRefreshAfterExternalEdit = true
                     return true
                 }
             }
@@ -1652,8 +1657,8 @@ class MainActivity : ComponentActivity() {
                     targetComponent = component
                 )
                 if (ok) {
-                    activeWpsEditTargetPath = item.path
-                    pendingRefreshAfterExternalEdit = true
+                    viewModel.activeWpsEditTargetPath = item.path
+                    viewModel.pendingRefreshAfterExternalEdit = true
                     return true
                 }
             }
@@ -1664,8 +1669,8 @@ class MainActivity : ComponentActivity() {
                 targetComponent = component
             )
             if (ok) {
-                activeWpsEditTargetPath = item.path
-                pendingRefreshAfterExternalEdit = true
+                viewModel.activeWpsEditTargetPath = item.path
+                viewModel.pendingRefreshAfterExternalEdit = true
                 return true
             }
         }
@@ -1734,4 +1739,19 @@ class MainActivity : ComponentActivity() {
     private fun showToast(message: String) {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
+}
+
+/**
+ * 生命周期感知的 StateFlow 收集：仅在 Activity 至少 STARTED 时收集并触发 Compose 重组，
+ * 进入后台 / STOPPED 时暂停收集（保留最后状态），回到前台后立即同步最新值。
+ */
+@Composable
+private fun <T> StateFlow<T>.collectAsStateWithLifecycle(owner: Lifecycle): State<T> {
+    val state = remember { mutableStateOf(value) }
+    LaunchedEffect(this, owner) {
+        owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            collect { state.value = it }
+        }
+    }
+    return state
 }
