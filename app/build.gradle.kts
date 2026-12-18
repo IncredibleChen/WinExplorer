@@ -14,8 +14,8 @@ android {
         applicationId = "com.example.winexplorer"
         minSdk = 26
         targetSdk = 37
-        versionCode = 18
-        versionName = "2.7"
+        versionCode = 20
+        versionName = "2.9"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

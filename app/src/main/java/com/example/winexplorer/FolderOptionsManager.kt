@@ -34,7 +34,12 @@ data class FolderOptionsState(
     val showNetwork: Boolean = true,
     // 搜索
     val searchIncludeHidden: Boolean = true,
-    val searchContent: Boolean = false
+    val searchContent: Boolean = false,
+    // 显示（4K 高分屏缩放 / 帧率上限）
+    /** 帧率上限：0 = 跟随系统，30 / 60 / 90 / 120 / 144 Hz */
+    val frameRateLimit: Int = 0,
+    /** 界面缩放：0 = 自动（4K 优化），其余为手动目标分辨率档位（360 / 720 / 1080 / 1440(2K) / 2160(4K)） */
+    val uiScaleMode: Int = 0
 )
 
 data class FolderViewDefaults(
@@ -72,7 +77,13 @@ class FolderOptionsManager(context: Context) {
             showThisPc = prefs.getBoolean(KEY_SHOW_THIS_PC, defaults.showThisPc),
             showNetwork = prefs.getBoolean(KEY_SHOW_NETWORK, defaults.showNetwork),
             searchIncludeHidden = prefs.getBoolean(KEY_SEARCH_INCLUDE_HIDDEN, defaults.searchIncludeHidden),
-            searchContent = prefs.getBoolean(KEY_SEARCH_CONTENT, defaults.searchContent)
+            searchContent = prefs.getBoolean(KEY_SEARCH_CONTENT, defaults.searchContent),
+            frameRateLimit = DisplaySettingsLogic.normalizedFrameRate(
+                prefs.getInt(KEY_FRAME_RATE_LIMIT, defaults.frameRateLimit)
+            ),
+            uiScaleMode = DisplaySettingsLogic.normalizedUiScale(
+                prefs.getInt(KEY_UI_SCALE_MODE, defaults.uiScaleMode)
+            )
         )
     }
 
@@ -92,6 +103,8 @@ class FolderOptionsManager(context: Context) {
             putBoolean(KEY_SHOW_NETWORK, state.showNetwork)
             putBoolean(KEY_SEARCH_INCLUDE_HIDDEN, state.searchIncludeHidden)
             putBoolean(KEY_SEARCH_CONTENT, state.searchContent)
+            putInt(KEY_FRAME_RATE_LIMIT, state.frameRateLimit)
+            putInt(KEY_UI_SCALE_MODE, state.uiScaleMode)
         }
     }
 
@@ -177,6 +190,8 @@ class FolderOptionsManager(context: Context) {
         private const val KEY_SHOW_NETWORK = "show_network"
         private const val KEY_SEARCH_INCLUDE_HIDDEN = "search_include_hidden"
         private const val KEY_SEARCH_CONTENT = "search_content"
+        private const val KEY_FRAME_RATE_LIMIT = "frame_rate_limit"
+        private const val KEY_UI_SCALE_MODE = "ui_scale_mode"
         private const val KEY_VIEW_APPLIED = "view_applied"
         private const val KEY_VIEW_MODE = "view_mode"
         private const val KEY_SORT_COLUMN = "sort_column"

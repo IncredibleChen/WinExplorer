@@ -37,6 +37,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,20 +46,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.winexplorer.DisplaySettingsLogic
 import com.example.winexplorer.FolderOptionsState
 import com.example.winexplorer.ItemClickMode
 import com.example.winexplorer.R
 import com.example.winexplorer.StartLocation
 import com.example.winexplorer.ui.theme.LocalWin11Colors
 import com.example.winexplorer.ui.theme.Win11Colors
+import kotlin.math.roundToInt
 
-private val FolderOptionsTabs = listOf("常规", "查看", "搜索")
+private val FolderOptionsTabs = listOf("常规", "查看", "搜索", "显示")
 
 /**
  * Windows 11「文件夹选项」风格对话框：
  * - 常规：启动位置、浏览方式、单击/双击打开方式、隐私（最近使用/常用文件夹/清除历史）
  * - 查看：应用到文件夹 / 重置文件夹 + 高级设置（导航窗格、文件和文件夹）
  * - 搜索：搜索未建立索引位置时的行为（包括系统目录、搜索文件名和内容）
+ * - 显示：4K 高分屏界面缩放与 144/120/90/60/30 帧率上限
  * 底部：确定 / 取消 / 应用（仅在有改动时可用）。
  */
 @Composable
@@ -191,7 +196,13 @@ fun FolderOptionsDialog(
                                 }
                             )
 
-                            else -> FolderSearchTab(
+                            2 -> FolderSearchTab(
+                                win11 = win11,
+                                draft = draft,
+                                onChange = { draft = it }
+                            )
+
+                            else -> FolderDisplayTab(
                                 win11 = win11,
                                 draft = draft,
                                 onChange = { draft = it }
@@ -535,5 +546,109 @@ private fun FolderSearchTab(
             maxLines = 4,
             overflow = TextOverflow.Ellipsis
         )
+    }
+}
+
+@Composable
+private fun FolderDisplayTab(
+    win11: Win11Colors,
+    draft: FolderOptionsState,
+    onChange: (FolderOptionsState) -> Unit
+) {
+    val resources = LocalResources.current
+    val displayMetrics = resources.displayMetrics
+    val windowSize = LocalWindowInfo.current.containerSize
+    val widthPx = windowSize.width
+    val heightPx = windowSize.height
+    val effectiveScale = DisplaySettingsLogic.computeUiScale(
+        draft.uiScaleMode,
+        widthPx,
+        heightPx,
+        displayMetrics.density
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Win11GroupBox(title = "帧率上限", win11 = win11) {
+            Text(
+                text = "控制窗口请求的屏幕刷新率上限，降低刷新率可减少耗电与发热。设备不支持目标刷新率时自动选择最接近的可用显示模式。",
+                fontSize = 11.sp,
+                color = win11.textSecondary,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+            DisplayOptionChips(
+                labels = DisplaySettingsLogic.FRAME_RATE_OPTIONS.map { DisplaySettingsLogic.frameRateLabel(it) },
+                selectedIndex = DisplaySettingsLogic.FRAME_RATE_OPTIONS.indexOf(
+                    DisplaySettingsLogic.normalizedFrameRate(draft.frameRateLimit)
+                ),
+                win11 = win11,
+                onSelect = { index ->
+                    onChange(draft.copy(frameRateLimit = DisplaySettingsLogic.FRAME_RATE_OPTIONS[index]))
+                }
+            )
+        }
+
+        Win11GroupBox(title = "界面缩放（适配 4K / 高分屏）", win11 = win11) {
+            Text(
+                text = "自动模式在窗口长边 ≥ 3200 px 时按屏幕像素与系统密度自动放大界面（最高 1.75×）；手动档按所选分辨率换算缩放（窗口长边 ÷ 目标分辨率长边，限制 50%～200%），同时作用于控件与文字。",
+                fontSize = 11.sp,
+                color = win11.textSecondary,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+            DisplayOptionChips(
+                labels = DisplaySettingsLogic.UI_SCALE_OPTIONS.map { DisplaySettingsLogic.uiScaleLabel(it) },
+                selectedIndex = DisplaySettingsLogic.UI_SCALE_OPTIONS.indexOf(
+                    DisplaySettingsLogic.normalizedUiScale(draft.uiScaleMode)
+                ),
+                win11 = win11,
+                onSelect = { index ->
+                    onChange(draft.copy(uiScaleMode = DisplaySettingsLogic.UI_SCALE_OPTIONS[index]))
+                }
+            )
+            Text(
+                text = "当前窗口：${widthPx} × ${heightPx} px · 系统密度 ${displayMetrics.densityDpi} dpi · 应用后缩放 ${(effectiveScale * 100).roundToInt()}%",
+                fontSize = 10.sp,
+                color = win11.accent,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun DisplayOptionChips(
+    labels: List<String>,
+    selectedIndex: Int,
+    win11: Win11Colors,
+    onSelect: (Int) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        labels.chunked(3).forEachIndexed { rowIndex, rowLabels ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                rowLabels.forEachIndexed { colIndex, label ->
+                    val index = rowIndex * 3 + colIndex
+                    Win11ChoiceChip(
+                        label = label,
+                        selected = selectedIndex == index,
+                        onClick = { onSelect(index) },
+                        modifier = Modifier.weight(1f),
+                        win11 = win11
+                    )
+                }
+                repeat(3 - rowLabels.size) {
+                    Spacer(Modifier.weight(1f))
+                }
+            }
+        }
     }
 }

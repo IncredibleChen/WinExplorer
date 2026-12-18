@@ -4,14 +4,14 @@
 
 **WinExplorer** is an Android file manager built with **Kotlin + Jetpack Compose + Material 3**. It recreates the Fluent visuals, flyout motion and keyboard/mouse workflow of **Windows 11 File Explorer**, and combines **Shizuku** privileged access, **SMB2/SMB3** network drive mapping and a built-in **HTTP / WebDAV file sharing server** to deliver a desktop-class file management experience on tablets, desktop-mode devices and large screens.
 
-> Current version: **v2.7** (`versionName 2.7` / `versionCode 18`) · Latest APK available at [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest)
+> Current version: **v2.9** (`versionName 2.9` / `versionCode 20`) · Latest APK available at [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest)
 
 ---
 
 ## Download & Installation
 
-- Download the latest APK `WinExplorer-v2.7-release.apk` from [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest); if the Release page is not yet updated to v2.7, build from source using the instructions below.
-- The Release build is optimized with R8 minification and resource shrinking, weighs about **1.93 MB**, and is signed with the debug key (APK Signature Scheme v2/v3) for direct installation.
+- Download the latest APK `WinExplorer-v2.9-release.apk` from [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest); if the Release page is not yet updated to v2.9, build from source using the instructions below.
+- The Release build is optimized with R8 minification and resource shrinking, weighs about **1.95 MB**, and is signed with the debug key (APK Signature Scheme v2/v3) for direct installation.
 - Requirements: **Android 8.0+ (minSdk 26)**.
 
 ---
@@ -90,6 +90,10 @@
 - **ViewModel + StateFlow**: `ExplorerViewModel` (`AndroidViewModel`) holds `ExplorerUiState`, the tab list, active tab and key-request counters in `StateFlow` as the single source of truth; `MainActivity` keeps only lifecycle, permission/SAF launchers, system broadcasts and external app launching, injecting them into the ViewModel through callbacks.
 - **Pure state logic**: path normalization, click/Shift/Ctrl selection, checkbox toggling and header sort toggling are extracted into `ExplorerStateLogic` and covered by JVM unit tests (24 tests in total).
 - **Feature-split UI**: `CommandToolbar.kt` (toolbar & status banner), `AddressBar.kt` (navigation & search), `SidebarPane.kt` (sidebar), `FileViewport.kt` (file view, headers, blank-area menu), `FileItemViews.kt` (item rows/cards & context menu), `ExplorerStatusBar.kt` (status bar), `PreviewPane.kt` (preview/details pane), `ThisPcPane.kt`, `NetworkPane.kt` / `NetworkDialogs.kt`, `WinExplorerDialogs.kt`, etc. for faster incremental builds and easier maintenance.
+
+### 13. Display Adaptation (4K / High Refresh Rate)
+- **4K / high-DPI UI scaling**: "Folder Options → Display" offers "Auto (4K optimized)" plus 360p / 720p / 1080p / 2K / 4K presets. Auto mode scales the UI up to 1.75× when the window's long side is ≥ 3200 px, based on screen pixels and system density; manual presets derive the scale as "window long-side pixels ÷ target resolution long side (360p=640 / 720p=1280 / 1080p=1920 / 2K=2560 / 4K=3840)" clamped to 0.5×–2.0× (e.g. 1080p on a 4K screen gives 2.0×, 4K on a 4K screen gives native 1.0×); scaling applies to both controls and text via `LocalDensity`. All UI icons are vector assets and stay sharp at 4K.
+- **Frame rate limit**: System default / 144 / 120 / 90 / 60 / 30 Hz. It prefers the highest display mode of the same physical resolution that does not exceed the target (`preferredDisplayModeId`) and falls back to `preferredRefreshRate` when unavailable. Changes apply immediately and are re-applied when returning to the foreground.
 
 ---
 
@@ -211,6 +215,7 @@ WinExplorer/
 │       │   ├── ExplorerViewModel.kt              # ViewModel + StateFlow: UI state, tabs, navigation/selection/sorting, directory loading & content search
 │       │   ├── ExplorerStateLogic.kt             # Pure state logic (selection / path normalization / sort toggle), JVM-testable
 │       │   ├── ExplorerDialogStates.kt           # Open-with / Office-created dialog state (survives config changes)
+│       │   ├── DisplaySettingsLogic.kt           # 4K UI scale & frame-rate mode selection pure logic (JVM-testable)
 │       │   ├── WinExplorerApp.kt                 # Application: singleton managers & Shizuku ref-counting
 │       │   ├── ExplorerModels.kt                 # UI state, sorting/grouping, enums, formatting helpers
 │       │   ├── FileItemParcel.kt                 # File item Parcelable model
@@ -279,6 +284,8 @@ WinExplorer/
 
 | Version | Date | Highlights |
 | :--- | :--- | :--- |
+| **v2.9** | 2026-12-18 | Manual UI scaling presets changed from percentages to resolution tiers: 360p / 720p / 1080p / 2K / 4K, computed as "window long-side pixels ÷ target resolution long side" (clamped 0.5×–2.0×) while Auto keeps the 4K-optimized logic; updated `DisplaySettingsLogic` and its 8 unit tests |
+| **v2.8** | 2026-12-18 | Display adaptation: new "Display" tab in Folder Options with 4K/high-DPI UI scaling (Auto 4K-optimized + 80%–150% manual presets, applied to controls and text via LocalDensity) and frame-rate limit (System / 144 / 120 / 90 / 60 / 30 Hz, selecting same-resolution display modes and persisted); added `DisplaySettingsLogic` with 8 unit tests (32 total) |
 | **v2.7** | 2026-12-17 | Stability & consistency fixes: ViewModel initialization now runs once; open-with / Office-created dialog state and temporary URI, WPS path and SAF volume state moved into the ViewModel so tabs and dialogs survive configuration changes (dark mode / font scale); host callbacks cleared when the Activity is destroyed; StateFlow collection is lifecycle-aware (paused while STOPPED); LAN share adds upload limits (2 GB per file, 64 MB free-space reserve) and canonicalPath containment against symlink escapes; all remaining Material buttons/icon buttons replaced with Win11 controls; column resize handle gains accessibility semantics and custom actions |
 | **v2.6** | 2026-12-17 | Architecture refactor: `ExplorerUiState`, tabs and key requests moved into `ExplorerViewModel` (`AndroidViewModel` + `StateFlow` single source of truth); `MainActivity` keeps lifecycle/launchers/broadcasts and platform actions; selection, path normalization and header sorting extracted into `ExplorerStateLogic` with 8 new unit tests (24 total); `WinExplorerScreen.kt` split into toolbar/address bar/sidebar/file view/item views/status bar, `WinExplorerDialogs.kt` split out preview pane and This PC pane, network UI split into `NetworkPane.kt` and `NetworkDialogs.kt`; behavior and UI unchanged |
 | **v2.5** | 2026-12-17 | Fixed content search results not refreshing (completed `visibleItems` remember keys), stale directory load overwriting the current folder (job cancellation + path guard), and non-cancellable content search; cached `visibleItems` per UiState; Office author resolution moved to async background enrichment; preview images use RGB_565 and text preview detects encoding with 64 KB truncation; added file-list keyboard navigation and Ctrl+F / Ctrl+L; 16 JVM unit tests; dependencies moved to version catalog and lint warnings cleaned up; LAN share bounded thread pool, constant-time password comparison, request line/header limits; accessibility roles/semantics on controls |

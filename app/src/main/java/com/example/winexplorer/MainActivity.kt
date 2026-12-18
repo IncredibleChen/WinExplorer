@@ -38,11 +38,16 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.focus.FocusRequester
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -312,6 +317,22 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            val systemDensity = LocalDensity.current
+            val windowSize = LocalWindowInfo.current.containerSize
+            val displayOptions = uiState.folderOptions
+            val uiScale = DisplaySettingsLogic.computeUiScale(
+                displayOptions.uiScaleMode,
+                windowSize.width,
+                windowSize.height,
+                systemDensity.density
+            )
+            val scaledDensity = Density(systemDensity.density * uiScale, systemDensity.fontScale)
+
+            LaunchedEffect(displayOptions.frameRateLimit) {
+                applyFrameRateLimit(displayOptions.frameRateLimit)
+            }
+
+            CompositionLocalProvider(LocalDensity provides scaledDensity) {
             WinExplorerTheme(fontFamily = appFontFamily) {
                 Box(
                     modifier = Modifier
@@ -427,11 +448,55 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+            }
         }
+    }
+
+    private fun currentDisplay(): android.view.Display? {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            display
+        } else {
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay
+        }
+    }
+
+    /**
+     * 应用帧率上限设置：优先选择与当前分辨率匹配、刷新率不超过目标的最高显示模式；
+     * 设备无可用模式时回退为 preferredRefreshRate；「跟随系统」则清除两项偏好。
+     */
+    private fun applyFrameRateLimit(fpsLimit: Int) {
+        val limit = DisplaySettingsLogic.normalizedFrameRate(fpsLimit)
+        val attrs = window.attributes
+        if (limit == DisplaySettingsLogic.FRAME_RATE_SYSTEM) {
+            if (attrs.preferredDisplayModeId == 0 && attrs.preferredRefreshRate == 0f) return
+            attrs.preferredDisplayModeId = 0
+            attrs.preferredRefreshRate = 0f
+            window.attributes = attrs
+            return
+        }
+        val display = currentDisplay()
+        val modes = display?.supportedModes?.map {
+            DisplayModeInfo(it.modeId, it.physicalWidth, it.physicalHeight, it.refreshRate)
+        }.orEmpty()
+        val currentMode = display?.mode
+        val selectedId = DisplaySettingsLogic.chooseModeId(
+            modes = modes,
+            currentWidth = currentMode?.physicalWidth ?: 0,
+            currentHeight = currentMode?.physicalHeight ?: 0,
+            targetFps = limit
+        )
+        val modeId = selectedId ?: 0
+        val targetRate = limit.toFloat()
+        if (attrs.preferredDisplayModeId == modeId && attrs.preferredRefreshRate == targetRate) return
+        attrs.preferredDisplayModeId = modeId
+        attrs.preferredRefreshRate = targetRate
+        window.attributes = attrs
     }
 
     override fun onResume() {
         super.onResume()
+        applyFrameRateLimit(viewModel.currentState.folderOptions.frameRateLimit)
         shizukuManager.refreshState()
         viewModel.syncStoragePermissionState(reloadIfGranted = true)
         viewModel.loadVolumes(autoAuthorizeNew = true)
