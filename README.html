@@ -542,7 +542,7 @@
           基于 <strong>Kotlin + Jetpack Compose + Material 3</strong> 构建，还原 Windows 11 资源管理器的 Fluent 图标、Win11 浮层与对话框动效、桌面级键鼠快捷键，并整合 <strong>Shizuku 特权服务</strong>、<strong>SMB2/SMB3 映射网络驱动器</strong>、<strong>压缩解压 / Office 与 PDF 预览</strong> 与 <strong>HTTP/WebDAV 局域网文件共享</strong>。
         </p>
         <div class="pill-row">
-          <span class="pill">v4.3 · versionCode 30</span>
+          <span class="pill">v4.4 · versionCode 31</span>
           <span class="pill">Android 8.0+ (minSdk 26)</span>
           <span class="pill">Kotlin 2.2.10 · AGP 9.5.3</span>
           <span class="pill">Shizuku 13.1.5</span>
@@ -603,7 +603,7 @@
           </div>
           <div class="feature-item">
             <h4>WebDAV 与统一远程连接管理</h4>
-            <p>网络页「连接管理」统一维护 SMB 与 WebDAV 连接（Keystore 加密保存密码、测试连接、打开、编辑、删除），支持 WebDAV 列目录、预览打开、上传下载、重命名、删除、新建文件夹/文件与粘贴。共享地址运行期间每 4 秒自动刷新（Wi-Fi 重连 / IP 变化无需重启共享）；共享卡片提供「Windows 挂载」帮助对话框：先做手机本机 HTTP 自检、列出候选地址与自测地址并给出浏览器打不开的排查清单，再提供按当前地址 / 用户名 / 密码预填好的「一键准备并映射」命令（启动 <code>WebClient</code>、必要时写入 <code>BasicAuthLevel=2</code>、带凭据执行 <code>net use</code>）与备用 UNC 命令，复制即可运行。</p>
+            <p>网络页「连接管理」统一维护 SMB 与 WebDAV 连接（Keystore 加密保存密码、测试连接、打开、编辑、删除），支持 WebDAV 列目录、预览打开、上传下载、重命名、删除、新建文件夹/文件与粘贴。共享地址运行期间每 4 秒自动刷新（Wi-Fi 重连 / IP 变化无需重启共享）；共享卡片提供「Windows 挂载」帮助对话框：先做手机本机 HTTP 自检、列出候选地址与自测地址，给出浏览器打不开的排查清单与电脑端端口连通性检测命令（<code>Test-NetConnection</code> + <code>curl.exe</code>），再提供按当前地址 / 用户名 / 密码预填好的「一键准备并映射」命令（启动 <code>WebClient</code>、必要时写入 <code>BasicAuthLevel=2</code>、带凭据执行 <code>net use</code>）与备用 UNC 命令，复制即可运行。</p>
           </div>
           <div class="feature-item">
             <h4>默认打开方式</h4>

@@ -88,6 +88,7 @@ fun WindowsMountHelpDialog(
         )
     }
     val localTestUrl = remember(url) { ShareHelpLogic.localLoopbackUrl(url) }
+    val portTestCommand = remember(url) { ShareHelpLogic.buildPortTestCommand(url) }
     val lanUrls = remember(url, allUrls) {
         (listOf(url) + allUrls).distinct().filter { it.startsWith("http://") && !it.startsWith("http://127.0.0.1") }
     }
@@ -293,7 +294,12 @@ fun WindowsMountHelpDialog(
                             HelpBullet("电脑关闭 VPN、Clash 等代理软件（或把 192.168.0.0/16 设为直连绕过）；手机也不要同时开 VPN。")
                             HelpBullet("确认手机端共享仍显示「运行中」；地址端口以卡片当前显示为准（5280 被占用时会自动换成其它端口）。")
                             HelpBullet("在手机浏览器打开 $localTestUrl —— 能看到共享页说明服务本身正常，问题在网络连通性。")
+                            HelpBullet("电脑 ping 能通但页面打不开：运行下方「端口连通性检测」；若 TcpTestSucceeded 为 False，说明电脑到手机的 TCP 端口被拦截——多为路由器「AP 隔离 / 客户端隔离 / 无线隔离」、电脑安全软件或 VPN / 加速器虚拟网卡（如 natpierce）抢占路由；可临时禁用这些程序或用手机热点直连电脑验证。")
                         }
+                        HelpCommandRow(
+                            command = portTestCommand,
+                            onCopy = { onCopyText(portTestCommand) }
+                        )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,

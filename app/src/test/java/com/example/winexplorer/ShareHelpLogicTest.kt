@@ -99,6 +99,18 @@ class ShareHelpLogicTest {
     }
 
     @Test
+    fun portTestCommandDerivesHostPortAndCurl() {
+        assertEquals(
+            "Test-NetConnection 192.168.3.142 -Port 5280; curl.exe -v --max-time 5 http://192.168.3.142:5280/",
+            ShareHelpLogic.buildPortTestCommand("http://192.168.3.142:5280/")
+        )
+        assertEquals(
+            "Test-NetConnection dav.example.com -Port 80; curl.exe -v --max-time 5 http://dav.example.com/",
+            ShareHelpLogic.buildPortTestCommand("http://dav.example.com/")
+        )
+    }
+
+    @Test
     fun localLoopbackUrlUsesSamePort() {
         assertEquals("http://127.0.0.1:5280/", ShareHelpLogic.localLoopbackUrl("http://192.168.3.142:5280/"))
         assertEquals("http://127.0.0.1:38547/", ShareHelpLogic.localLoopbackUrl("http://192.168.3.142:38547/"))

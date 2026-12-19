@@ -22,6 +22,22 @@ object ShareHelpLogic {
     /** 修改注册表后必须重启 WebClient 服务才会生效 */
     const val PS_RESTART_WEB_CLIENT = "Restart-Service WebClient -Force"
 
+    /**
+     * 生成电脑端「端口连通性检测」命令（普通 PowerShell 即可运行）：
+     * Test-NetConnection 判断 TCP 端口是否可达，curl 查看 HTTP 响应头。
+     * 用于区分「电脑 ping 得通但 TCP 被隔离 / 安全软件拦截」（TcpTestSucceeded=False）
+     * 与「HTTP 层异常」（curl 有响应）。
+     */
+    fun buildPortTestCommand(url: String): String {
+        val trimmed = url.trim().trimEnd('/')
+        val authority = trimmed.substringAfter("://", trimmed).substringBefore('/')
+        val host = authority.substringBefore(':')
+        val port = authority.substringAfter(':', "").toIntOrNull() ?: 80
+        val target = if (host.isEmpty()) "192.168.1.2" else host
+        val httpUrl = if (trimmed.startsWith("http")) trimmed else "http://$target:$port"
+        return "Test-NetConnection $target -Port $port; curl.exe -v --max-time 5 $httpUrl/"
+    }
+
     /** 由共享地址推导手机本机自测地址（127.0.0.1 + 相同端口），用于验证共享服务本身是否在监听 */
     fun localLoopbackUrl(url: String): String {
         val trimmed = url.trim()
