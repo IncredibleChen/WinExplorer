@@ -477,6 +477,25 @@ class ShizukuServiceManager(
         listDirectorySync(path)
     }
 
+    /** 内置终端：在 Shizuku 特权进程中执行 shell 命令 */
+    data class ShellCommandResult(val exitCode: Int, val output: String)
+
+    suspend fun execShellCommand(command: String, workingDir: String): Result<ShellCommandResult> =
+        withContext(Dispatchers.IO) {
+            val service = activeService()
+                ?: return@withContext Result.failure(IllegalStateException("Shizuku 服务未连接，无法使用终端"))
+            try {
+                val raw = service.execShellCommand(command, workingDir)
+                val nl = raw.indexOf('\n')
+                val head = if (nl >= 0) raw.substring(0, nl) else raw
+                val exitCode = head.removePrefix("EXIT:").trim().toIntOrNull() ?: 0
+                val output = if (nl >= 0) raw.substring(nl + 1) else ""
+                Result.success(ShellCommandResult(exitCode, output))
+            } catch (e: Exception) {
+                Result.failure(IllegalStateException(e.message ?: "执行命令失败"))
+            }
+        }
+
     private fun tryLocalList(path: String): List<FileItemParcel>? {
         return try {
             val dir = resolveLocalReadableDirectory(path) ?: return null

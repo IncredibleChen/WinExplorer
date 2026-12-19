@@ -87,6 +87,7 @@ import com.example.winexplorer.SmbConnectionConfig
 import com.example.winexplorer.SortColumn
 import com.example.winexplorer.SortOrder
 import com.example.winexplorer.StorageVolumeParcel
+import com.example.winexplorer.WebDavConnectionConfig
 import com.example.winexplorer.ViewMode
 import com.example.winexplorer.ui.theme.LocalWin11Colors
 import com.example.winexplorer.ui.theme.WinExplorerTheme
@@ -141,6 +142,18 @@ interface WinExplorerActions {
     fun onItemOpen(item: FileItemParcel)
     fun onOpenWith(item: FileItemParcel)
     fun onSelectDefaultApp(item: FileItemParcel)
+
+    /** 打开内置文本 / 代码编辑器 */
+    fun openTextEditor(item: FileItemParcel)
+
+    /** 打开压缩包浏览对话框（查看目录结构 / 预览 / 按需提取） */
+    fun openArchiveBrowser(item: FileItemParcel)
+
+    /** 在当前目录打开内置终端（Shizuku Shell） */
+    fun openTerminal()
+
+    /** 打开当前目录的空间分析与重复文件查找 */
+    fun openSpaceAnalysis()
     fun clearSelection()
     fun selectAll()
     fun copySelected()
@@ -164,6 +177,9 @@ interface WinExplorerActions {
     suspend fun testSmbConnection(config: SmbConnectionConfig): Result<Unit>
     fun saveSmbConnection(config: SmbConnectionConfig)
     fun removeSmbConnection(id: String)
+    suspend fun testWebDavConnection(config: WebDavConnectionConfig): Result<Unit>
+    fun saveWebDavConnection(config: WebDavConnectionConfig)
+    fun removeWebDavConnection(id: String)
     fun startLanShare(config: LanShareStatus)
     fun stopLanShare()
     fun shareViaSystem(items: List<FileItemParcel>)
@@ -240,6 +256,8 @@ fun WinExplorerScreen(
     var compactDrawerOpen by remember { mutableStateOf(false) }
     var ejectTargetVolume by remember { mutableStateOf<StorageVolumeParcel?>(null) }
     var rightPaneCollapsed by remember { mutableStateOf(false) }
+    var remoteConnectionsOpen by remember { mutableStateOf(false) }
+    var remoteEditTarget by remember { mutableStateOf<WebDavConnectionConfig?>(null) }
 
     LaunchedEffect(state.rightPaneMode) {
         rightPaneCollapsed = false
@@ -511,12 +529,12 @@ fun WinExplorerScreen(
                         }
                     },
                     onShare = {
-                        val targetDir = if (state.isVirtualRoot || state.isSmbPath) {
+                        val targetDir = if (state.isVirtualRoot || state.isRemotePath) {
                             ExplorerUiState.DEFAULT_ROOT_PATH
                         } else {
                             state.currentPath
                         }
-                        val itemsToShare = if (state.isSmbPath || state.isVirtualRoot) emptyList() else selectedItems
+                        val itemsToShare = if (state.isRemotePath || state.isVirtualRoot) emptyList() else selectedItems
                         openShareDialog(targetDir, itemsToShare)
                     },
                     onDelete = {
@@ -659,6 +677,17 @@ fun WinExplorerScreen(
                                                 onEditSmbConnection = { conn -> openMapDriveDialog(conn, null) },
                                                 onDeleteSmbConnection = { conn -> actions.removeSmbConnection(conn.id) },
                                                 onOpenSmbConnection = { conn -> actions.navigateTo(conn.rootSmbPath) },
+                                                webDavConnections = state.webDavConnections,
+                                                onOpenWebDavConnection = { conn -> actions.navigateTo(conn.rootPath) },
+                                                onEditWebDavConnection = { conn ->
+                                                    remoteEditTarget = conn
+                                                    remoteConnectionsOpen = true
+                                                },
+                                                onDeleteWebDavConnection = { conn -> actions.removeWebDavConnection(conn.id) },
+                                                onOpenRemoteConnections = {
+                                                    remoteEditTarget = null
+                                                    remoteConnectionsOpen = true
+                                                },
                                                 onOpenLanShareDialog = {
                                                     val targetDir = if (state.lanShareStatus.sharedPath.isNotBlank()) {
                                                         state.lanShareStatus.sharedPath
@@ -712,7 +741,7 @@ fun WinExplorerScreen(
                                                     path = state.currentPath,
                                                     isDirectory = true,
                                                     size = 0L,
-                                                    lastModified = if (state.isSmbPath) 0L else dirFile.lastModified(),
+                                                    lastModified = if (state.isRemotePath) 0L else dirFile.lastModified(),
                                                     isHidden = dirName.startsWith(".")
                                                 )
                                                 activeDialog = ActiveDialog.PROPERTIES
@@ -720,7 +749,7 @@ fun WinExplorerScreen(
                                             onRequestNewFolder = { activeDialog = ActiveDialog.NEW_FOLDER },
                                             onRequestNewFile = { activeDialog = ActiveDialog.NEW_FILE },
                                             onRequestShareCurrentDir = {
-                                                if (!state.isSmbPath) {
+                                                if (!state.isRemotePath) {
                                                     openShareDialog(state.currentPath, emptyList())
                                                 }
                                             },
@@ -862,6 +891,27 @@ fun WinExplorerScreen(
                 )
             }
         }
+    }
+
+    if (remoteConnectionsOpen) {
+        RemoteConnectionsDialog(
+            smbConnections = state.smbConnections,
+            webDavConnections = state.webDavConnections,
+            actions = actions,
+            initialEditWebDav = remoteEditTarget,
+            onAddSmb = {
+                remoteConnectionsOpen = false
+                openMapDriveDialog(null, null)
+            },
+            onEditSmb = { conn ->
+                remoteConnectionsOpen = false
+                openMapDriveDialog(conn, null)
+            },
+            onDismiss = {
+                remoteConnectionsOpen = false
+                remoteEditTarget = null
+            }
+        )
     }
 
     // 各类文件操作弹窗
@@ -1093,6 +1143,10 @@ private val noOpActions = object : WinExplorerActions {
     override fun onItemOpen(item: FileItemParcel) {}
     override fun onOpenWith(item: FileItemParcel) {}
     override fun onSelectDefaultApp(item: FileItemParcel) {}
+    override fun openTextEditor(item: FileItemParcel) {}
+    override fun openArchiveBrowser(item: FileItemParcel) {}
+    override fun openTerminal() {}
+    override fun openSpaceAnalysis() {}
     override fun clearSelection() {}
     override fun selectAll() {}
     override fun copySelected() {}
@@ -1118,6 +1172,9 @@ private val noOpActions = object : WinExplorerActions {
         Result.success(Unit)
     override fun saveSmbConnection(config: SmbConnectionConfig) {}
     override fun removeSmbConnection(id: String) {}
+    override suspend fun testWebDavConnection(config: WebDavConnectionConfig): Result<Unit> = Result.success(Unit)
+    override fun saveWebDavConnection(config: WebDavConnectionConfig) {}
+    override fun removeWebDavConnection(id: String) {}
     override fun startLanShare(config: LanShareStatus) {}
     override fun stopLanShare() {}
     override fun shareViaSystem(items: List<FileItemParcel>) {}

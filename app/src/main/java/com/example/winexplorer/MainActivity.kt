@@ -58,8 +58,14 @@ import kotlinx.coroutines.flow.collect
 import androidx.lifecycle.lifecycleScope
 import com.example.winexplorer.network.LanShareCoordinator
 import com.example.winexplorer.network.SmbClientManager
+import java.io.FileInputStream
+import com.example.winexplorer.network.WebDavClientManager
 import com.example.winexplorer.ui.OfficeCreatedPathDialog
 import com.example.winexplorer.ui.OpenWithDialog
+import com.example.winexplorer.ui.ArchiveBrowserDialog
+import com.example.winexplorer.ui.SpaceAnalysisDialog
+import com.example.winexplorer.ui.TerminalDialog
+import com.example.winexplorer.ui.TextEditorDialog
 import com.example.winexplorer.ui.WinExplorerActions
 import com.example.winexplorer.ui.WinExplorerScreen
 import com.example.winexplorer.ui.theme.WinExplorerTheme
@@ -81,6 +87,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var shizukuManager: ShizukuServiceManager
     private lateinit var defaultAppManager: DefaultAppManager
     private lateinit var smbManager: SmbClientManager
+    private lateinit var webDavManager: WebDavClientManager
     private lateinit var fontSettingsManager: FontSettingsManager
     private var appFontFamily by mutableStateOf<FontFamily?>(null)
     private var retainedAppShizuku = false
@@ -183,7 +190,9 @@ class MainActivity : ComponentActivity() {
                 ?: intent.getStringExtra("CloseFile")
                 ?: return
             val targetPath = viewModel.activeWpsEditTargetPath ?: return
-            if (savedPath == targetPath || targetPath.startsWith(ExplorerUiState.SMB_PREFIX)) return
+            if (savedPath == targetPath || targetPath.startsWith(ExplorerUiState.SMB_PREFIX) ||
+                targetPath.startsWith(ExplorerUiState.WEBDAV_PREFIX)
+            ) return
 
             lifecycleScope.launch(Dispatchers.IO) {
                 val input = shizukuManager.openReadStreamSync(savedPath).getOrNull() ?: return@launch
@@ -237,6 +246,7 @@ class MainActivity : ComponentActivity() {
         shizukuManager = viewModel.shizukuManager
         defaultAppManager = viewModel.defaultAppManager
         smbManager = viewModel.smbManager
+        webDavManager = viewModel.webDavManager
         fontSettingsManager = viewModel.fontSettingsManager
         appFontFamily = runCatching {
             fontSettingsManager.resolveFontFamily(fontSettingsManager.loadState())
@@ -288,6 +298,10 @@ class MainActivity : ComponentActivity() {
             val keyRequests by viewModel.keyRequests.collectAsStateWithLifecycle(lifecycle)
             val openWithState by viewModel.openWithState.collectAsStateWithLifecycle(lifecycle)
             val officeCreatedDialogState by viewModel.officeCreatedDialogState.collectAsStateWithLifecycle(lifecycle)
+            val textEditorState by viewModel.textEditorState.collectAsStateWithLifecycle(lifecycle)
+            val archiveBrowserState by viewModel.archiveBrowserState.collectAsStateWithLifecycle(lifecycle)
+            val terminalState by viewModel.terminalState.collectAsStateWithLifecycle(lifecycle)
+            val spaceAnalysisState by viewModel.spaceAnalysisState.collectAsStateWithLifecycle(lifecycle)
             val connectionState by shizukuManager.connectionState.collectAsStateWithLifecycle(lifecycle)
             val serverUid by shizukuManager.serverUid.collectAsStateWithLifecycle(lifecycle)
             val lanShareStatus by LanShareCoordinator.status.collectAsStateWithLifecycle(lifecycle)
@@ -426,6 +440,60 @@ class MainActivity : ComponentActivity() {
                                     launchSystemChooser(picker.item, uri)
                                 }
                             }
+                        )
+                    }
+
+                    val editor = textEditorState
+                    if (editor != null) {
+                        TextEditorDialog(
+                            state = editor,
+                            onTextChange = viewModel::updateTextEditorText,
+                            onSave = viewModel::saveTextEditor,
+                            onClose = viewModel::closeTextEditor
+                        )
+                    }
+
+                    val archiveBrowser = archiveBrowserState
+                    if (archiveBrowser != null) {
+                        ArchiveBrowserDialog(
+                            state = archiveBrowser,
+                            onQueryChange = viewModel::setArchiveQuery,
+                            onToggleSelect = viewModel::toggleArchiveSelected,
+                            onPreview = viewModel::previewArchiveEntry,
+                            onClosePreview = viewModel::closeArchivePreview,
+                            onSelectAll = viewModel::selectAllArchiveFiles,
+                            onClearSelection = viewModel::clearArchiveSelection,
+                            onExtract = viewModel::extractArchiveSelected,
+                            onCancelExtract = viewModel::cancelArchiveExtract,
+                            onClose = viewModel::closeArchiveBrowser
+                        )
+                    }
+
+                    if (terminalState.isOpen) {
+                        TerminalDialog(
+                            state = terminalState,
+                            onInputChange = viewModel::updateTerminalInput,
+                            onSubmit = viewModel::runTerminalCommand,
+                            onQuickCommand = viewModel::runTerminalQuickCommand,
+                            onClear = viewModel::clearTerminal,
+                            onClose = viewModel::closeTerminal
+                        )
+                    }
+
+                    if (spaceAnalysisState.isOpen) {
+                        SpaceAnalysisDialog(
+                            state = spaceAnalysisState,
+                            onFilterChange = viewModel::updateSpaceFilter,
+                            onRescan = viewModel::rescanSpaceAnalysis,
+                            onCancelScan = viewModel::cancelSpaceScan,
+                            onStartDuplicateScan = viewModel::startDuplicateScan,
+                            onToggleDuplicate = viewModel::toggleDuplicateSelection,
+                            onDeleteSelectedDuplicates = viewModel::deleteSelectedDuplicates,
+                            onLocate = { file ->
+                                viewModel.closeSpaceAnalysis()
+                                viewModel.navigateTo(file.path.substringBeforeLast('/', "").ifEmpty { "/" })
+                            },
+                            onClose = viewModel::closeSpaceAnalysis
                         )
                     }
 
@@ -946,6 +1014,22 @@ class MainActivity : ComponentActivity() {
             openAppPickerForFile(item, isDefaultPickerMode = true)
         }
 
+        override fun openTextEditor(item: FileItemParcel) {
+            viewModel.openTextEditor(item)
+        }
+
+        override fun openArchiveBrowser(item: FileItemParcel) {
+            viewModel.openArchiveBrowser(item)
+        }
+
+        override fun openTerminal() {
+            viewModel.openTerminal(uiState.currentPath)
+        }
+
+        override fun openSpaceAnalysis() {
+            viewModel.openSpaceAnalysis(uiState.currentPath)
+        }
+
         override fun clearSelection() {
             viewModel.clearSelection()
         }
@@ -969,12 +1053,14 @@ class MainActivity : ComponentActivity() {
 
             lifecycleScope.launch {
                 uiState = uiState.copy(isLoading = true)
+                val involvesDav = destDirPath.startsWith(ExplorerUiState.WEBDAV_PREFIX) ||
+                    clipboard.items.any { it.path.startsWith(ExplorerUiState.WEBDAV_PREFIX) }
                 val involvesSmb = destDirPath.startsWith(ExplorerUiState.SMB_PREFIX) ||
                     clipboard.items.any { it.path.startsWith(ExplorerUiState.SMB_PREFIX) }
-                val result = if (!involvesSmb) {
-                    shizukuManager.pasteFiles(clipboard.items, destDirPath, clipboard.mode)
-                } else {
-                    pasteCrossFilesystem(clipboard.items, destDirPath, clipboard.mode)
+                val result = when {
+                    involvesDav -> pasteWebDav(clipboard.items, destDirPath, clipboard.mode)
+                    involvesSmb -> pasteCrossFilesystem(clipboard.items, destDirPath, clipboard.mode)
+                    else -> shizukuManager.pasteFiles(clipboard.items, destDirPath, clipboard.mode)
                 }
                 result.onSuccess {
                     if (clipboard.mode == ClipboardMode.CUT) {
@@ -999,10 +1085,10 @@ class MainActivity : ComponentActivity() {
             val parent = uiState.currentPath
             if (parent == ExplorerUiState.THIS_PC_PATH || parent == ExplorerUiState.NETWORK_PATH) return
             lifecycleScope.launch {
-                val res = if (parent.startsWith(ExplorerUiState.SMB_PREFIX)) {
-                    smbManager.createDirectory(parent, name)
-                } else {
-                    shizukuManager.createDirectory(parent, name)
+                val res = when {
+                    parent.startsWith(ExplorerUiState.SMB_PREFIX) -> smbManager.createDirectory(parent, name)
+                    parent.startsWith(ExplorerUiState.WEBDAV_PREFIX) -> webDavManager.createDirectory(parent, name)
+                    else -> shizukuManager.createDirectory(parent, name)
                 }
                 res.onSuccess {
                     showToast("已创建文件夹: $name")
@@ -1017,10 +1103,10 @@ class MainActivity : ComponentActivity() {
             val parent = uiState.currentPath
             if (parent == ExplorerUiState.THIS_PC_PATH || parent == ExplorerUiState.NETWORK_PATH) return
             lifecycleScope.launch {
-                val res = if (parent.startsWith(ExplorerUiState.SMB_PREFIX)) {
-                    smbManager.createFile(parent, name)
-                } else {
-                    shizukuManager.createFile(parent, name)
+                val res = when {
+                    parent.startsWith(ExplorerUiState.SMB_PREFIX) -> smbManager.createFile(parent, name)
+                    parent.startsWith(ExplorerUiState.WEBDAV_PREFIX) -> webDavManager.createFile(parent, name)
+                    else -> shizukuManager.createFile(parent, name)
                 }
                 res.onSuccess {
                     showToast("已创建文件: $name")
@@ -1034,6 +1120,10 @@ class MainActivity : ComponentActivity() {
         override fun createOfficeDocumentAndOpenWps(type: OfficeDocType) {
             val parent = uiState.currentPath
             if (uiState.isVirtualRoot) return
+            if (parent.startsWith(ExplorerUiState.WEBDAV_PREFIX)) {
+                showToast("暂不支持在 WebDAV 目录创建 Office 文档")
+                return
+            }
             lifecycleScope.launch {
                 val templateBytes = withContext(Dispatchers.Default) {
                     OfficeTemplateHelper.buildTemplateBytes(type)
@@ -1174,10 +1264,10 @@ class MainActivity : ComponentActivity() {
 
         override fun renameItem(item: FileItemParcel, newName: String) {
             lifecycleScope.launch {
-                val res = if (item.path.startsWith(ExplorerUiState.SMB_PREFIX)) {
-                    smbManager.renameItem(item.path, newName)
-                } else {
-                    shizukuManager.renameFile(item.path, newName)
+                val res = when {
+                    item.path.startsWith(ExplorerUiState.SMB_PREFIX) -> smbManager.renameItem(item.path, newName)
+                    item.path.startsWith(ExplorerUiState.WEBDAV_PREFIX) -> webDavManager.renameItem(item.path, newName)
+                    else -> shizukuManager.renameFile(item.path, newName)
                 }
                 res.onSuccess {
                     showToast("已重命名为 $newName")
@@ -1194,7 +1284,10 @@ class MainActivity : ComponentActivity() {
             lifecycleScope.launch {
                 uiState = uiState.copy(isLoading = true)
                 val smbTargets = targets.filter { it.startsWith(ExplorerUiState.SMB_PREFIX) }
-                val localTargets = targets.filterNot { it.startsWith(ExplorerUiState.SMB_PREFIX) }
+                val davTargets = targets.filter { it.startsWith(ExplorerUiState.WEBDAV_PREFIX) }
+                val localTargets = targets.filterNot {
+                    it.startsWith(ExplorerUiState.SMB_PREFIX) || it.startsWith(ExplorerUiState.WEBDAV_PREFIX)
+                }
 
                 var failure: Throwable? = null
                 if (localTargets.isNotEmpty()) {
@@ -1205,6 +1298,12 @@ class MainActivity : ComponentActivity() {
                         smbManager.deleteItem(smbPath).onFailure {
                             failure = it
                         }
+                        if (failure != null) break
+                    }
+                }
+                if (failure == null) {
+                    for (davPath in davTargets) {
+                        webDavManager.deleteItem(davPath).onFailure { failure = it }
                         if (failure != null) break
                     }
                 }
@@ -1416,6 +1515,26 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        override suspend fun testWebDavConnection(config: WebDavConnectionConfig): Result<Unit> =
+            viewModel.webDavManager.testConnection(config)
+
+        override fun saveWebDavConnection(config: WebDavConnectionConfig) {
+            viewModel.saveWebDavConnection(config)
+            val saved = viewModel.currentState.webDavConnections.firstOrNull {
+                it.id == config.id || it.baseUrl == config.baseUrl.trimEnd('/') + "/"
+            } ?: return
+            showToast("已保存 WebDAV 连接：${saved.displayName}")
+        }
+
+        override fun removeWebDavConnection(id: String) {
+            val removed = uiState.webDavConnections.firstOrNull { it.id == id }
+            viewModel.removeWebDavConnection(id)
+            showToast("已移除 WebDAV 连接")
+            if (removed != null && uiState.currentPath.startsWith(removed.rootPath)) {
+                navigateTo(ExplorerUiState.NETWORK_PATH)
+            }
+        }
+
         override fun startLanShare(config: LanShareStatus) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 val granted = ContextCompat.checkSelfPermission(
@@ -1521,7 +1640,9 @@ class MainActivity : ComponentActivity() {
     /** 将标签页弹出为独立窗口（新任务窗口），多标签时原窗口移除该标签。 */
     /** 切换到下一个标签页（Ctrl+Tab 循环）。 */
     private suspend fun prepareFileForAccess(item: FileItemParcel): Result<File> {
-        if (!item.path.startsWith(ExplorerUiState.SMB_PREFIX)) {
+        val isSmb = item.path.startsWith(ExplorerUiState.SMB_PREFIX)
+        val isDav = item.path.startsWith(ExplorerUiState.WEBDAV_PREFIX)
+        if (!isSmb && !isDav) {
             return shizukuManager.preparePreviewFile(item)
         }
         return withContext(Dispatchers.IO) {
@@ -1534,10 +1655,77 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 val targetFile = File(previewDir, item.name)
-                smbManager.downloadToLocalFile(item.path, targetFile)
+                if (isDav) {
+                    webDavManager.downloadToLocalFile(item.path, targetFile)
+                } else {
+                    smbManager.downloadToLocalFile(item.path, targetFile)
+                }
             } catch (e: Exception) {
                 Result.failure(e)
             }
+        }
+    }
+
+    /**
+     * WebDAV 参与的粘贴：
+     * - 本地 -> WebDAV：上传文件流（剪切时删除本地源文件）；
+     * - WebDAV -> 本地/SAF：下载到临时文件后写入目标目录（剪切时删除远端文件）；
+     * - 暂不支持文件夹与远程之间的互相复制，会返回明确错误。
+     */
+    private suspend fun pasteWebDav(
+        items: List<FileItemParcel>,
+        destDirPath: String,
+        mode: ClipboardMode
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        val destIsDav = destDirPath.startsWith(ExplorerUiState.WEBDAV_PREFIX)
+        val tempDir = File(cacheDir, "dav_paste").apply { mkdirs() }
+        try {
+            for (item in items) {
+                if (item.isDirectory) {
+                    return@withContext Result.failure(
+                        IllegalStateException("暂不支持对 WebDAV 文件夹执行复制/移动：${item.name}")
+                    )
+                }
+                val srcIsDav = item.path.startsWith(ExplorerUiState.WEBDAV_PREFIX)
+                val srcIsSmb = item.path.startsWith(ExplorerUiState.SMB_PREFIX)
+                if (destIsDav) {
+                    if (srcIsDav || srcIsSmb) {
+                        return@withContext Result.failure(IllegalStateException("暂不支持在远程连接之间直接复制文件"))
+                    }
+                    val input = shizukuManager.openReadStreamSync(item.path)
+                        .getOrElse { return@withContext Result.failure(it) }
+                    input.use { stream ->
+                        webDavManager.uploadFromStream(destDirPath, item.name, stream)
+                            .getOrElse { return@withContext Result.failure(it) }
+                    }
+                    if (mode == ClipboardMode.CUT) {
+                        shizukuManager.deleteFiles(listOf(item.path))
+                            .getOrElse { return@withContext Result.failure(it) }
+                    }
+                } else {
+                    if (!srcIsDav) {
+                        return@withContext Result.failure(IllegalStateException("WebDAV 文件仅支持复制/移动到本地目录"))
+                    }
+                    val tmp = File(tempDir, "dav_${System.currentTimeMillis()}_${item.name.replace('/', '_')}")
+                    try {
+                        webDavManager.downloadToLocalFile(item.path, tmp)
+                            .getOrElse { return@withContext Result.failure(it) }
+                        FileInputStream(tmp).use { ins ->
+                            shizukuManager.writeStreamSync(destDirPath, item.name, ins, overwrite = false)
+                                .getOrElse { return@withContext Result.failure(it) }
+                        }
+                    } finally {
+                        runCatching { tmp.delete() }
+                    }
+                    if (mode == ClipboardMode.CUT) {
+                        webDavManager.deleteItem(item.path)
+                            .getOrElse { return@withContext Result.failure(it) }
+                    }
+                }
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(IllegalStateException(e.message ?: "远程粘贴失败"))
         }
     }
 

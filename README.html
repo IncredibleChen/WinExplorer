@@ -542,7 +542,7 @@
           基于 <strong>Kotlin + Jetpack Compose + Material 3</strong> 构建，还原 Windows 11 资源管理器的 Fluent 图标、Win11 浮层与对话框动效、桌面级键鼠快捷键，并整合 <strong>Shizuku 特权服务</strong>、<strong>SMB2/SMB3 映射网络驱动器</strong>、<strong>压缩解压 / Office 与 PDF 预览</strong> 与 <strong>HTTP/WebDAV 局域网文件共享</strong>。
         </p>
         <div class="pill-row">
-          <span class="pill">v3.5 · versionCode 26</span>
+          <span class="pill">v4.0 · versionCode 27</span>
           <span class="pill">Android 8.0+ (minSdk 26)</span>
           <span class="pill">Kotlin 2.2.10 · AGP 9.5.3</span>
           <span class="pill">Shizuku 13.1.5</span>
@@ -588,6 +588,22 @@
           <div class="feature-item">
             <h4>扩展内容搜索</h4>
             <p>搜索覆盖常见文本/代码/配置类文件（自动识别 UTF-8 / UTF-16 / GBK）与 docx / xlsx / pptx 正文；本地经 Shizuku / SAF 流式读取上限 32 MB，SMB 路径检索 ≤4 MB 候选文件。</p>
+          </div>
+          <div class="feature-item">
+            <h4>内置编辑器与压缩包浏览</h4>
+            <p>右键文本文件「编辑文本」：等宽字体 + 基础语法高亮，支持 UTF-8 / UTF-16 / GBK 编码保存，超大文件只读提示、超长文本自动关闭高亮；右键压缩包「浏览压缩包」：不解压即可查看目录树、筛选与预览文本，勾选后仅提取所选内容并带进度与取消。</p>
+          </div>
+          <div class="feature-item">
+            <h4>内置终端 / ADB Shell</h4>
+            <p>工具栏「终端」按钮或目录空白处右键「在终端中打开」即可定位当前目录执行 shell 命令，深色等宽终端、快捷命令、清屏，15 秒超时与输出上限，依赖 Shizuku 特权进程。</p>
+          </div>
+          <div class="feature-item">
+            <h4>空间分析与重复文件</h4>
+            <p>「更多 → 空间分析」或空白右键「空间分析」：分类占用比例条、Top 30 大文件、按名称/扩展名/类别筛选与定位；重复文件仅对同大小候选做 SHA-256 校验，默认保留每组一份，勾选后确认删除其余副本。</p>
+          </div>
+          <div class="feature-item">
+            <h4>WebDAV 与统一远程连接管理</h4>
+            <p>网络页「连接管理」统一维护 SMB 与 WebDAV 连接（Keystore 加密保存密码、测试连接、打开、编辑、删除），支持 WebDAV 列目录、预览打开、上传下载、重命名、删除、新建文件夹/文件与粘贴。</p>
           </div>
           <div class="feature-item">
             <h4>默认打开方式</h4>

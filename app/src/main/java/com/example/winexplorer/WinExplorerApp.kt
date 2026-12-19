@@ -18,6 +18,10 @@ class WinExplorerApp : Application() {
         SmbClientManager(applicationContext)
     }
 
+    val webDavManager: com.example.winexplorer.network.WebDavClientManager by lazy {
+        com.example.winexplorer.network.WebDavClientManager(applicationContext)
+    }
+
     private val activeShizukuClients = AtomicInteger(0)
 
     fun retainShizukuClient() {

@@ -44,6 +44,7 @@ import com.example.winexplorer.DiscoveredNetworkHost
 import com.example.winexplorer.LanShareStatus
 import com.example.winexplorer.R
 import com.example.winexplorer.SmbConnectionConfig
+import com.example.winexplorer.WebDavConnectionConfig
 import com.example.winexplorer.ui.theme.LocalWin11Colors
 import com.example.winexplorer.ui.theme.Win11DangerRed
 import com.example.winexplorer.ui.theme.Win11SuccessGreen
@@ -63,7 +64,12 @@ fun NetworkPane(
     onStopLanShare: () -> Unit,
     onCopyUrl: (String) -> Unit,
     modifier: Modifier = Modifier,
-    onBlankContextMenu: (Offset) -> Unit = {}
+    onBlankContextMenu: (Offset) -> Unit = {},
+    webDavConnections: List<WebDavConnectionConfig> = emptyList(),
+    onOpenWebDavConnection: (WebDavConnectionConfig) -> Unit = {},
+    onEditWebDavConnection: (WebDavConnectionConfig) -> Unit = {},
+    onDeleteWebDavConnection: (WebDavConnectionConfig) -> Unit = {},
+    onOpenRemoteConnections: () -> Unit = {}
 ) {
     val win11 = LocalWin11Colors.current
 
@@ -121,6 +127,14 @@ fun NetworkPane(
                 } else {
                     null
                 }
+                Win11DialogButton(
+                    label = "连接管理",
+                    win11 = win11,
+                    onClick = onOpenRemoteConnections,
+                    leadingIcon = {
+                        Icon(AppIcons.AppSettingsAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+                    }
+                )
                 Win11DialogButton(
                     label = if (isScanning) "扫描中..." else "扫描局域网",
                     win11 = win11,
@@ -222,6 +236,35 @@ fun NetworkPane(
                         onOpen = { onOpenSmbConnection(conn) },
                         onEdit = { onEditSmbConnection(conn) },
                         onDisconnect = { onDeleteSmbConnection(conn) }
+                    )
+                }
+            }
+
+            // 2.5 WebDAV 远程连接
+            if (webDavConnections.isNotEmpty()) {
+                item(
+                    key = "__header_webdav__",
+                    span = { GridItemSpan(maxLineSpan) },
+                    contentType = "section_header"
+                ) {
+                    Text(
+                        text = "WebDAV 远程连接 (${webDavConnections.size})",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = win11.textPrimary,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+                items(
+                    items = webDavConnections,
+                    key = { "dav_${it.id}" },
+                    contentType = { "webdav_tile" }
+                ) { conn ->
+                    WebDavTileCard(
+                        connection = conn,
+                        onOpen = { onOpenWebDavConnection(conn) },
+                        onEdit = { onEditWebDavConnection(conn) },
+                        onDelete = { onDeleteWebDavConnection(conn) }
                     )
                 }
             }
@@ -547,6 +590,63 @@ internal fun DiscoveredHostCard(
                     win11 = win11,
                     onClick = { onCopyHttpUrl(host.httpSharePort) }
                 )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun WebDavTileCard(
+    connection: WebDavConnectionConfig,
+    onOpen: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val win11 = LocalWin11Colors.current
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = win11.contentSurfaceAlt,
+        border = BorderStroke(1.dp, win11.border),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Image(
+                painter = painterResource(R.drawable.win11_ic_network_drive),
+                contentDescription = null,
+                modifier = Modifier.size(36.dp)
+            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    text = connection.displayName,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = win11.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = connection.baseUrl,
+                    fontSize = 11.sp,
+                    color = win11.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "WebDAV" + if (connection.username.isNotBlank()) " · ${connection.username}" else "",
+                    fontSize = 10.sp,
+                    color = win11.accent,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Win11DialogButton(label = "打开", win11 = win11, onClick = onOpen)
+                Win11DialogButton(label = "编辑", win11 = win11, onClick = onEdit)
+                Win11DialogButton(label = "删除", win11 = win11, danger = true, onClick = onDelete)
             }
         }
     }

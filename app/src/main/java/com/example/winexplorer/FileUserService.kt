@@ -640,6 +640,80 @@ class FileUserService : IFileService.Stub() {
 
     override fun getLastError(): String = lastError
 
+    /**
+     * 内置终端后端：以 Shizuku 进程身份（Shell 2000 / Root）在工作目录下执行 sh -c 命令。
+     * - 合并 stdout/stderr，最多保留 256 KB 输出，避免大输出撑爆 Binder 事务；
+     * - 超时 15 秒强制结束进程并返回退出码 124；
+     * - 返回协议："EXIT:<code>\n<输出文本>"。
+     */
+    override fun execShellCommand(command: String?, workingDir: String?): String {
+        val cmd = command?.trim().orEmpty()
+        if (cmd.isEmpty()) return "EXIT:0\n"
+        val cwd = workingDir?.trim().orEmpty()
+        if (cwd.isNotEmpty()) {
+            val dir = File(cwd)
+            if (!dir.exists() || !dir.isDirectory) {
+                return "EXIT:1\n目录不存在或不可访问: $cwd\n"
+            }
+        }
+        val maxChars = 256 * 1024
+        val process = try {
+            ProcessBuilder("sh", "-c", cmd).apply {
+                if (cwd.isNotEmpty()) directory(File(cwd))
+                redirectErrorStream(true)
+            }.start()
+        } catch (e: Exception) {
+            return "EXIT:-1\n无法启动命令: ${e.message ?: "未知错误"}\n"
+        }
+        try {
+            runCatching { process.outputStream.close() }
+            val output = StringBuilder()
+            var truncated = false
+            val reader = Thread {
+                try {
+                    process.inputStream.bufferedReader().use { br ->
+                        val buf = CharArray(4096)
+                        while (true) {
+                            val n = br.read(buf)
+                            if (n < 0) break
+                            synchronized(output) {
+                                if (output.length < maxChars) {
+                                    val take = minOf(n, maxChars - output.length)
+                                    output.append(buf, 0, take)
+                                    if (take < n) truncated = true
+                                } else {
+                                    truncated = true
+                                }
+                            }
+                        }
+                    }
+                } catch (_: Exception) {
+                }
+            }
+            reader.isDaemon = true
+            reader.start()
+            val finished = try {
+                process.waitFor(15, TimeUnit.SECONDS)
+            } catch (_: Exception) {
+                false
+            }
+            if (!finished) {
+                runCatching { process.destroyForcibly() }
+                reader.join(300)
+                val text = synchronized(output) { output.toString() }
+                val sep = if (text.isNotEmpty() && !text.endsWith("\n")) "\n" else ""
+                return "EXIT:124\n$text$sep[命令执行超时（15 秒），进程已终止]\n"
+            }
+            reader.join(500)
+            val text = synchronized(output) { output.toString() }
+            val suffix = if (truncated) "\n[输出过长，已截断至 256 KB]\n" else ""
+            return "EXIT:${process.exitValue()}\n$text$suffix"
+        } catch (e: Exception) {
+            runCatching { process.destroyForcibly() }
+            return "EXIT:-1\n命令执行异常: ${e.message ?: "未知错误"}\n"
+        }
+    }
+
     override fun getServerUid(): Int = Process.myUid()
 
     override fun grantPackageStoragePermissions(packageName: String?): Boolean {

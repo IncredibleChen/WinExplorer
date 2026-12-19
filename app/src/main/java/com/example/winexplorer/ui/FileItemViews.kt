@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.winexplorer.ArchiveFormat
+import com.example.winexplorer.TextEditorSupport
 import com.example.winexplorer.FileItemParcel
 import com.example.winexplorer.R
 import com.example.winexplorer.SortColumn
@@ -686,6 +687,26 @@ internal fun ItemShellWithContextMenu(
                             actions.onSelectDefaultApp(item)
                         }
                     )
+                    if (TextEditorSupport.isEditableExtension(item.extension)) {
+                        DropdownMenuItem(
+                            text = { Text("编辑文本") },
+                            leadingIcon = { Icon(AppIcons.Description, contentDescription = null) },
+                            onClick = {
+                                contextMenuExpanded = false
+                                actions.openTextEditor(item)
+                            }
+                        )
+                    }
+                    if (ArchiveFormat.fromFileName(item.name) != null) {
+                        DropdownMenuItem(
+                            text = { Text("浏览压缩包") },
+                            leadingIcon = { Icon(AppIcons.Archive, contentDescription = null) },
+                            onClick = {
+                                contextMenuExpanded = false
+                                actions.openArchiveBrowser(item)
+                            }
+                        )
+                    }
                 }
                 if (!isSmbPath) {
                     DropdownMenuItem(

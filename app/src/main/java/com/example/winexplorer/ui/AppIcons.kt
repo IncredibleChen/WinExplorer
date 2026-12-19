@@ -1352,4 +1352,26 @@ object AppIcons {
             }
         }
     }
+
+    /** 终端图标：">_" 提示符（描边风格由填充多边形近似） */
+    val Terminal: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+        appIcon(name = "Terminal") {
+            materialPath {
+                // ">"
+                moveTo(3.2f, 6.2f)
+                lineTo(4.9f, 4.5f)
+                lineTo(11.4f, 11.6f)
+                lineTo(4.9f, 18.7f)
+                lineTo(3.2f, 17.0f)
+                lineTo(8.2f, 11.6f)
+                close()
+                // "_"
+                moveTo(12.4f, 16.6f)
+                lineTo(20.4f, 16.6f)
+                lineTo(20.4f, 18.8f)
+                lineTo(12.4f, 18.8f)
+                close()
+            }
+        }
+    }
 }

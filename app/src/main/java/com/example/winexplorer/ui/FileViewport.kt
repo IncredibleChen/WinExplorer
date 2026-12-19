@@ -421,7 +421,7 @@ internal fun FileViewportPane(
                                         primary = true
                                     )
                                 }
-                                if (!state.hasAllFilesAccess && !state.isSmbPath) {
+                                if (!state.hasAllFilesAccess && !state.isRemotePath) {
                                     Win11DialogButton(
                                         label = "授予所有文件访问权限",
                                         win11 = win11,
@@ -504,7 +504,7 @@ internal fun FileViewportPane(
                     val isCompactView = state.isCompactView
                     val showItemCheckBoxes = state.showItemCheckBoxes
                     val showFileExtensions = state.showFileExtensions
-                    val isSmbPath = state.isSmbPath
+                    val isSmbPath = state.isRemotePath
                     val pasteCount = state.clipboard.items.size
                     val currentPath = state.currentPath
 
@@ -1320,7 +1320,7 @@ internal fun BlankAreaContextMenu(
                 }
 
                 else -> {
-                    if (!state.isSmbPath) {
+                    if (!state.isRemotePath) {
                         DropdownMenuItem(
                             text = { Text("共享此文件夹...", fontSize = 13.sp) },
                             leadingIcon = { Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp)) },
@@ -1347,6 +1347,26 @@ internal fun BlankAreaContextMenu(
                         }
                     )
                 }
+            }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
+            DropdownMenuItem(
+                text = { Text("在终端中打开", fontSize = 13.sp) },
+                leadingIcon = { Icon(AppIcons.Terminal, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                onClick = {
+                    closeAll()
+                    actions.openTerminal()
+                }
+            )
+            if (!state.isVirtualRoot) {
+                DropdownMenuItem(
+                    text = { Text("空间分析...", fontSize = 13.sp) },
+                    leadingIcon = { Icon(AppIcons.GridView, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    onClick = {
+                        closeAll()
+                        actions.openSpaceAnalysis()
+                    }
+                )
             }
         }
     }

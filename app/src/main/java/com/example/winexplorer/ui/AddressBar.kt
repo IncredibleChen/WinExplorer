@@ -317,6 +317,7 @@ internal fun BreadcrumbAddressContent(
         currentPath == ExplorerUiState.THIS_PC_PATH -> R.drawable.win11_ic_this_pc
         currentPath == ExplorerUiState.NETWORK_PATH -> R.drawable.win11_ic_network
         currentPath.startsWith(ExplorerUiState.SMB_PREFIX) -> R.drawable.win11_ic_network_drive
+        currentPath.startsWith(ExplorerUiState.WEBDAV_PREFIX) -> R.drawable.win11_ic_network_drive
         matchedExtVol != null -> {
             val lower = matchedExtVol.label.lowercase().replace(" ", "")
             if ("usb" in lower || "u盘" in lower || "otg" in lower) R.drawable.win11_ic_drive_usb
@@ -403,6 +404,23 @@ internal fun buildBreadcrumbs(
         )
         var acc = rootPath
         parts.drop(2).forEach { seg ->
+            acc = "$acc/$seg"
+            result.add(seg to acc)
+        }
+        return result
+    }
+    if (path.startsWith(ExplorerUiState.WEBDAV_PREFIX)) {
+        val parts = path.removePrefix(ExplorerUiState.WEBDAV_PREFIX).trim('/')
+            .split('/').filter { it.isNotEmpty() }
+        if (parts.isEmpty()) return listOf("网络" to ExplorerUiState.NETWORK_PATH)
+        val connId = parts[0]
+        val rootPath = "${ExplorerUiState.WEBDAV_PREFIX}$connId"
+        val result = mutableListOf(
+            "网络" to ExplorerUiState.NETWORK_PATH,
+            "WebDAV" to rootPath
+        )
+        var acc = rootPath
+        parts.drop(1).forEach { seg ->
             acc = "$acc/$seg"
             result.add(seg to acc)
         }

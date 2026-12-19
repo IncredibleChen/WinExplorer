@@ -62,6 +62,9 @@ interface IFileService {
     /** 卸载（弹出）指定卷 ID 的外置存储卷（U 盘 / SD 卡），失败原因通过 getLastError 获取 */
     boolean unmountStorageVolume(String volumeId);
 
+    /** 在 Shizuku 特权进程中执行 shell 命令（工作目录 workingDir），返回 "EXIT:<code>\n<输出>" */
+    String execShellCommand(String command, String workingDir);
+
     /** 销毁特权服务进程 */
     void destroy();
 }

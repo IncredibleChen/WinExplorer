@@ -100,6 +100,19 @@ data class SmbConnectionConfig(
 }
 
 @Immutable
+data class WebDavConnectionConfig(
+    val id: String,
+    val displayName: String,
+    val baseUrl: String,
+    val username: String = "",
+    val password: String = ""
+) {
+    /** 该连接对应的 WebDAV 路径命名空间根 */
+    val rootPath: String
+        get() = "${ExplorerUiState.WEBDAV_PREFIX}$id"
+}
+
+@Immutable
 data class DiscoveredNetworkHost(
     val ip: String,
     val hostname: String,
@@ -157,12 +170,14 @@ data class ExplorerUiState(
     val hasAllFilesAccess: Boolean = false,
     val serverUid: Int = -1,
     val backStack: List<String> = emptyList(),
-    val forwardStack: List<String> = emptyList()
+    val forwardStack: List<String> = emptyList(),
+    val webDavConnections: List<WebDavConnectionConfig> = emptyList()
 ) {
     companion object {
         const val THIS_PC_PATH = "winexplorer://this_pc"
         const val NETWORK_PATH = "winexplorer://network"
         const val SMB_PREFIX = "smb://"
+        const val WEBDAV_PREFIX = "webdav://"
         const val DEFAULT_ROOT_PATH = "/storage/emulated/0"
 
         val defaultQuickAccess = listOf(
@@ -185,6 +200,13 @@ data class ExplorerUiState(
 
     val isSmbPath: Boolean
         get() = currentPath.startsWith(SMB_PREFIX)
+
+    val isWebDavPath: Boolean
+        get() = currentPath.startsWith(WEBDAV_PREFIX)
+
+    /** 所有网络/远程路径（SMB 与 WebDAV），用于禁止本地文件操作与隐藏共享等 */
+    val isRemotePath: Boolean
+        get() = isSmbPath || isWebDavPath
 
     val isVirtualRoot: Boolean
         get() = isThisPc || isNetwork

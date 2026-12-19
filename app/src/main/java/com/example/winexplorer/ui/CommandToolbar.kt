@@ -346,6 +346,13 @@ internal fun CommandToolbar(
             enabled = hasSelection && !state.isVirtualRoot,
             onClick = onCompress
         )
+        ToolbarIconButton(
+            icon = AppIcons.Terminal,
+            label = if (isCompact) null else "终端",
+            tooltip = "在终端中打开（当前目录）",
+            enabled = true,
+            onClick = { actions.openTerminal() }
+        )
 
         ToolbarDivider()
 
@@ -659,6 +666,27 @@ internal fun CommandToolbar(
                     onClick = {
                         moreMenuExpanded = false
                         onShowProperties()
+                    }
+                )
+                Win11FlyoutDivider()
+                Win11FlyoutMenuItem(
+                    text = "空间分析...",
+                    leadingIcon = {
+                        Icon(AppIcons.GridView, contentDescription = null, modifier = Modifier.size(16.dp))
+                    },
+                    onClick = {
+                        moreMenuExpanded = false
+                        actions.openSpaceAnalysis()
+                    }
+                )
+                Win11FlyoutMenuItem(
+                    text = "在终端中打开",
+                    leadingIcon = {
+                        Icon(AppIcons.Terminal, contentDescription = null, modifier = Modifier.size(16.dp))
+                    },
+                    onClick = {
+                        moreMenuExpanded = false
+                        actions.openTerminal()
                     }
                 )
                 Win11FlyoutDivider()

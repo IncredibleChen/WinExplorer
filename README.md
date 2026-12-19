@@ -4,13 +4,13 @@
 
 **WinExplorer** 是一款基于 **Kotlin + Jetpack Compose + Material 3** 构建的 Android 文件管理器，还原 **Windows 11 文件资源管理器** 的 Fluent 视觉、浮层动效与键鼠交互，并结合 **Shizuku** 特权服务、**SMB2/SMB3** 网络驱动器映射以及内置 **HTTP / WebDAV 文件共享服务器**，在平板、桌面模式与大屏设备上提供桌面级文件管理体验。
 
-> 当前版本：**v3.5**（`versionName 3.5` / `versionCode 26`） · 最新安装包见 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest)
+> 当前版本：**v4.0**（`versionName 4.0` / `versionCode 27`） · 最新安装包见 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest)
 
 ---
 
 ## 下载与安装
 
-- 前往 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest) 下载最新安装包 `WinExplorer-v3.5-release.apk`；若 Release 页面尚未更新到 v3.5，可按下方教程从源码构建。
+- 前往 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest) 下载最新安装包 `WinExplorer-v4.0-release.apk`；若 Release 页面尚未更新到 v4.0，可按下方教程从源码构建。
 - Release 包经过 R8 混淆与资源裁剪，体积约 **1.95 MB**，使用调试签名（APK Signature Scheme v2/v3），可直接安装。
 - 系统要求：**Android 8.0+（minSdk 26）**。
 
@@ -47,6 +47,11 @@
 - 新建文件夹、空白文件、Word / Excel / PowerPoint 模板文档（生成后调用 WPS 打开）。
 - 剪切、复制、粘贴、复制路径、重命名、删除（带确认弹窗）、属性、打开方式、设为默认打开方式。
 - 打开文件：已设置过默认打开方式时直接用默认应用打开；未设置时弹出「打开方式」对话框，列出可用应用并勾选「设为默认打开方式」（首次默认勾选），确定后按选择设为默认并打开或仅打开；默认应用失效时自动清除并回到选择对话框。
+- **内置文本 / 代码编辑器**：右键文本文件「编辑文本」打开等宽编辑器，支持常见文本/代码文件，基础语法高亮（注释 / 字符串 / 关键字 / 数字，识别 Kotlin、Java、C 系、JS/TS、Python、Shell、JSON、XML/HTML、Markdown、YAML、SQL）；自动识别并保留 UTF-8 / UTF-8 BOM / UTF-16 / GBK 编码，按原编码保存；超过 2 MB 的大文件以只读方式显示前 256 KB，超长文本自动关闭高亮保证输入流畅；网络位置文件以只读打开。
+- **压缩包内浏览与按需提取**：右键压缩包「浏览压缩包」，无需完整解压即可查看目录树（ZIP / 7Z / TAR / RAR，目录优先排序、可筛选），点击文件即时预览文本内容（二进制提示），勾选文件或文件夹后仅提取所选内容（保持目录结构）到压缩包所在目录；带进度、取消、Zip Slip 防护与索引 LRU 缓存。
+- **内置终端 / ADB Shell**：工具栏「终端」按钮或目录空白处右键「在终端中打开」，默认定位到当前目录；通过 Shizuku Shell 执行命令，深色等宽终端、快捷命令、清屏、15 秒超时与 256 KB 输出上限。
+- **空间分析与重复文件查找**：工具栏「··· → 空间分析」或目录空白处右键「空间分析」，显示总占用、分类占比条、Top 30 最大文件与筛选（名称 / 路径 / 扩展名 / 类别）及「定位」；「查找重复文件」仅对大小相同的候选做 SHA-256 校验，默认每组保留第一份、可勾选并确认删除所选副本（支持取消与进度）。
+- **更多远程协议与统一连接管理**：新增 WebDAV 客户端（PROPFIND 列目录 / GET / PUT / MKCOL / DELETE / MOVE，Keystore AES-GCM 加密凭据）；「网络」页新增「连接管理」统一管理 SMB 与 WebDAV 连接（添加 / 编辑 / 删除 / 测试 / 打开），WebDAV 连接出现在网络页并支持浏览、预览打开、上传、下载、重命名、删除、新建文件夹/文件与面包屑导航。
 - 本地存储、外置存储、SMB 网络路径之间支持跨文件系统复制、剪切、粘贴、重命名、删除。
 - 支持 `Ctrl+左键` 多选、`Shift+左键` 连续区间选择、全选与清空选择。
 
@@ -293,6 +298,7 @@ WinExplorer/
 
 | 版本 | 日期 | 主要更新 |
 | :--- | :--- | :--- |
+| **v4.0** | 2026-12-19 | 功能扩展与性能优化：新增内置文本/代码编辑器（语法高亮、UTF-8/UTF-16/GBK 编码探测与保存、大文件只读截断、超长文本关闭高亮）；压缩包内浏览与按需提取（ZIP/7Z/TAR/RAR 树形目录、筛选、文本预览、提取选中项并带进度/取消/Zip Slip 防护、索引 LRU 缓存）；内置终端/ADB Shell（AIDL `execShellCommand`、工具栏单按钮与空白右键「在终端中打开」、默认当前目录、超时与输出上限）；空间分析与重复文件查找（分类占用条、Top 30、筛选定位、同大小候选 SHA-256 去重、默认保留每组一份、确认删除）；WebDAV 客户端与统一远程连接管理（网络页「连接管理」与 WebDAV 分区、Keystore 加密凭据、浏览/上传/下载/重命名/删除/建目录/新建文件/粘贴）；性能优化（归档索引 LRU、编辑器与预览读取上限、空间扫描上限与进度节流、终端输出限流、WebDAV 流式传输与超时）；新增 19 项单测（共 67 项全过） |
 | **v3.5** | 2026-12-19 | 打开文件行为升级：已设置默认打开方式（按扩展名记忆）时直接以默认应用打开，未设置时弹出「打开方式」对话框（应用列表 + 「设为默认打开方式」复选框，首次打开默认勾选；按钮为「设为默认并打开 / 仅打开」）；通过「打开方式…」再次打开且已有默认时复选框默认不勾选避免误改默认；「选择默认打开方式」模式保持仅设置不打开；新增 `DefaultAppPickerLogic` 与 2 项单元测试（共 48 项） |
 | **v3.4** | 2026-12-19 | 修复切换/关闭标签页或导航时目录加载态残留：切换标签取消未完成的目录加载任务，带 `isLoading` 的快照切回时自动重新加载被中断的目录（`ExplorerStateLogic.resumeTabLoading`），虚拟根残留加载态复位；新建/关闭标签与前进/后退/跳转同步清理加载态并取消旧加载任务；合并/拖出标签恢复时清除残留加载态（新增 2 项单测，共 46 项） |
 | **v3.3** | 2026-12-19 | 修复外接存储（U 盘）容量缺失与刷新偶发空目录：卷容量发现新增 Shizuku 服务放宽 `/mnt/media_rw` 挂载点校验（不再要求可列目录，改以 StatFs 有效确认）与 `/proc/mounts` 直接 StatFs 扫描、应用侧直接 StatFs 候选路径、SAF 根容量查询增强（根 ID 去冒号匹配、树根/目录/文件描述符 fstatvfs、扩大遍历上限），并按路径兜底合并同卷容量；`FileUserService.lastError` 由 ThreadLocal 改为 volatile 修复 Binder 线程池下错误丢失，`listDirectorySync` 移除会把失败误判为空目录的 `listFiles` 兜底；本地回退对 Scoped Storage 受限目录（外置卷、Android/data、Android/obb）不再把 FUSE 假空当作空目录；已发现外置卷 id 改为累积记录避免抖动重触发自动授权；容量卡片统一用已用口径计算可用空间并支持两行显示 |

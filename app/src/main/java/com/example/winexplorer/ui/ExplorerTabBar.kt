@@ -571,7 +571,8 @@ private class TabDragShadowBuilder(
 
 private fun tabIconRes(path: String): Int = when {
     path == ExplorerUiState.THIS_PC_PATH -> R.drawable.win11_ic_this_pc
-    path == ExplorerUiState.NETWORK_PATH || path.startsWith(ExplorerUiState.SMB_PREFIX) -> R.drawable.win11_ic_network
+    path == ExplorerUiState.NETWORK_PATH || path.startsWith(ExplorerUiState.SMB_PREFIX) ||
+        path.startsWith(ExplorerUiState.WEBDAV_PREFIX) -> R.drawable.win11_ic_network
     path == ExplorerUiState.DEFAULT_ROOT_PATH -> R.drawable.win11_ic_drive_primary
     path == "/" -> R.drawable.win11_ic_drive_root
     else -> R.drawable.win11_ic_folder_documents
