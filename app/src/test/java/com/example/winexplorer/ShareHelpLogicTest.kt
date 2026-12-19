@@ -99,6 +99,14 @@ class ShareHelpLogicTest {
     }
 
     @Test
+    fun localLoopbackUrlUsesSamePort() {
+        assertEquals("http://127.0.0.1:5280/", ShareHelpLogic.localLoopbackUrl("http://192.168.3.142:5280/"))
+        assertEquals("http://127.0.0.1:38547/", ShareHelpLogic.localLoopbackUrl("http://192.168.3.142:38547/"))
+        assertEquals("http://127.0.0.1:5280/", ShareHelpLogic.localLoopbackUrl(""))
+        assertEquals("http://127.0.0.1:5280/", ShareHelpLogic.localLoopbackUrl("http://192.168.3.142/"))
+    }
+
+    @Test
     fun deriveConnectionNameFillsHostFromUrl() {
         assertEquals("192.168.1.10:5280", ShareHelpLogic.deriveConnectionName("http://192.168.1.10:5280/"))
         assertEquals("dav.example.com", ShareHelpLogic.deriveConnectionName("https://dav.example.com/dav/"))

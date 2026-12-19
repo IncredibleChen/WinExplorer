@@ -4,13 +4,13 @@
 
 **WinExplorer** 是一款基于 **Kotlin + Jetpack Compose + Material 3** 构建的 Android 文件管理器，还原 **Windows 11 文件资源管理器** 的 Fluent 视觉、浮层动效与键鼠交互，并结合 **Shizuku** 特权服务、**SMB2/SMB3** 网络驱动器映射以及内置 **HTTP / WebDAV 文件共享服务器**，在平板、桌面模式与大屏设备上提供桌面级文件管理体验。
 
-> 当前版本：**v4.2**（`versionName 4.2` / `versionCode 29`） · 最新安装包见 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest)
+> 当前版本：**v4.3**（`versionName 4.3` / `versionCode 30`） · 最新安装包见 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest)
 
 ---
 
 ## 下载与安装
 
-- 前往 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest) 下载最新安装包 `WinExplorer-v4.2-release.apk`；若 Release 页面尚未更新到 v4.2，可按下方教程从源码构建。
+- 前往 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest) 下载最新安装包 `WinExplorer-v4.3-release.apk`；若 Release 页面尚未更新到 v4.3，可按下方教程从源码构建。
 - Release 包经过 R8 混淆与资源裁剪，体积约 **1.95 MB**，使用调试签名（APK Signature Scheme v2/v3），可直接安装。
 - 系统要求：**Android 8.0+（minSdk 26）**。
 
@@ -166,10 +166,10 @@ Windows PowerShell 下执行：
 ### 三、将手机文件夹共享给 Windows 电脑（WebDAV / HTTP）
 1. 进入需要共享的目录（或先选中要共享的文件），点击工具栏 **共享**（或右键 → **共享...**）。
 2. 在 **文件共享** 窗口中设置共享名称与端口（默认 `5280`），按需开启读写模式与密码保护。
-3. 点击 **启动局域网共享**，界面显示本机局域网地址（例如 `http://192.168.1.66:5280/`），可点击 **复制地址**。
+3. 点击 **启动局域网共享**，界面显示本机局域网地址（例如 `http://192.168.1.66:5280/`，端口被占用时会自动换端口），可点击 **复制地址**；Wi-Fi 重连或 IP 变化后地址每 4 秒自动刷新；未连接 Wi-Fi 时卡片会提示仅本机可用（`127.0.0.1`）。
 4. **在 Windows 电脑端访问**：
    - **方式 A（浏览器访问）**：在浏览器地址栏粘贴 `http://192.168.1.66:5280/`，即可浏览、下载或网页上传文件。
-   - **方式 B（资源管理器挂载）**：打开「此电脑」→ 右键空白处 → **添加一个网络位置** → 输入共享地址即可挂载；也可点击共享卡片上的 **Windows 挂载** 复制已按当前地址 / 用户名 / 密码预填好的「一键准备并映射」命令。
+   - **方式 B（资源管理器挂载）**：打开「此电脑」→ 右键空白处 → **添加一个网络位置** → 输入共享地址即可挂载；也可点击共享卡片上的 **Windows 挂载**：对话框会先对共享地址做本机 HTTP 自检，列出全部候选地址与手机本机自测地址，并给出「电脑浏览器打不开」的排查清单（同网段 / AP 隔离 / 代理 / 端口），再提供已预填参数的「一键准备并映射」命令。
      > **Windows WebDAV 提示**：若提示「输入的文件夹似乎无效」或 `net use` 报「系统错误 67。找不到网络名」，多为 Windows 11 默认未启动 WebDAV 重定向器服务 `WebClient`。在管理员 PowerShell 运行帮助对话框中的「一键准备并映射」命令（自动启动 `WebClient`、写入 `BasicAuthLevel=2` 并执行带凭据的 `net use`）即可；手动排错时：在管理员 PowerShell 执行 `Set-Service -Name WebClient -StartupType Automatic; Start-Service -Name WebClient`；若共享开启了密码保护，在可信局域网内还需执行 `reg add "HKLM\SYSTEM\CurrentControlSet\Services\WebClient\Parameters" /v BasicAuthLevel /t REG_DWORD /d 2 /f` 并重启 `WebClient` 服务（明文 HTTP 传递凭据，公网请改用 HTTPS 或关闭密码）。失败后 Windows 会缓存约 60 秒，请稍等重试。
 
 ### 四、压缩、解压与预览
@@ -298,6 +298,7 @@ WinExplorer/
 
 | 版本 | 日期 | 主要更新 |
 | :--- | :--- | :--- |
+| **v4.3** | 2026-12-19 | 修复电脑访问共享地址打不开时难以定位的问题：共享地址在运行期间每 4 秒按当前网卡自动刷新（Wi-Fi 重连 / DHCP 换 IP 后无需重启共享），网卡枚举过滤蜂窝 / VPN / Wi-Fi Direct 并优先 `wlan0` / `eth0`；仅剩回环地址时共享卡片明确提示「未检测到局域网地址」；「Windows 挂载」对话框新增手机本机 HTTP 自检（区分服务未监听与电脑到手机网络不通）、多候选地址与手机自测地址（`127.0.0.1:端口`）复制、以及浏览器打不开时的排查清单；新增 `localLoopbackUrl` 单测（共 84 项全过） |
 | **v4.2** | 2026-12-19 | 「Windows 挂载」帮助升级为全参数预填：一键「准备并映射」管理员命令（启动 `WebClient`、开启密码时写入 `BasicAuthLevel=2` 并重启服务、自动执行带用户名/密码/盘符的 `net use`）、备用 UNC 形式命令（`\\host@port\DavWWWRoot`），并给出系统错误 67 的原因与排查；开启「受密码保护的共享」时自动生成 6 位随机密码（可修改），密码保护下挂载命令直接带入凭据；WebDAV 连接表单随地址自动生成显示名称；新增 `ShareHelpLogic` 6 项单测（共 83 项全过） |
 | **v4.1** | 2026-12-19 | 修复 Windows「添加网络位置」挂载本机共享报「输入的文件夹似乎无效」：WebDAV PROPFIND 响应按 IIS 风格补全 Windows MiniRedirector 所需属性（`D:resourcetype` / `getcontentlength` 含目录 0 值 / `getcontenttype` / `getlastmodified` RFC 1123 GMT / `creationdate` ISO 8601 / `getetag` / `supportedlock` / `lockdiscovery`），全部元素显式 `D:` 前缀并改用 `text/xml; charset="utf-8"`，OPTIONS/LOCK/207/GET/HTML/错误响应补齐 `Date` 头与 `MS-Author-Via: DAV`、`Timeout` 头；网络页共享卡片新增「Windows 挂载」帮助对话框，提供地址复制、`net use` 命令、启动 `WebClient` 与放行 `BasicAuthLevel=2` 的命令一键复制；共享默认名称对内部存储显示为「内部存储」；新增 `WebDavXml` 与 `ShareHelpLogic` 10 项单测（共 77 项全过） |
 | **v4.0** | 2026-12-19 | 功能扩展与性能优化：新增内置文本/代码编辑器（语法高亮、UTF-8/UTF-16/GBK 编码探测与保存、大文件只读截断、超长文本关闭高亮）；压缩包内浏览与按需提取（ZIP/7Z/TAR/RAR 树形目录、筛选、文本预览、提取选中项并带进度/取消/Zip Slip 防护、索引 LRU 缓存）；内置终端/ADB Shell（AIDL `execShellCommand`、工具栏单按钮与空白右键「在终端中打开」、默认当前目录、超时与输出上限）；空间分析与重复文件查找（分类占用条、Top 30、筛选定位、同大小候选 SHA-256 去重、默认保留每组一份、确认删除）；WebDAV 客户端与统一远程连接管理（网络页「连接管理」与 WebDAV 分区、Keystore 加密凭据、浏览/上传/下载/重命名/删除/建目录/新建文件/粘贴）；性能优化（归档索引 LRU、编辑器与预览读取上限、空间扫描上限与进度节流、终端输出限流、WebDAV 流式传输与超时）；新增 19 项单测（共 67 项全过） |

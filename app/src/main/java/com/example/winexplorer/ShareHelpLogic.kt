@@ -22,6 +22,14 @@ object ShareHelpLogic {
     /** 修改注册表后必须重启 WebClient 服务才会生效 */
     const val PS_RESTART_WEB_CLIENT = "Restart-Service WebClient -Force"
 
+    /** 由共享地址推导手机本机自测地址（127.0.0.1 + 相同端口），用于验证共享服务本身是否在监听 */
+    fun localLoopbackUrl(url: String): String {
+        val trimmed = url.trim()
+        val authority = trimmed.substringAfter("://", trimmed).substringBefore('/')
+        val port = authority.substringAfter(':', "").toIntOrNull()
+        return if (port != null && port in 1..65535) "http://127.0.0.1:$port/" else "http://127.0.0.1:5280/"
+    }
+
     /** 由服务器地址推导默认连接显示名（host:port 或 host），避免要求用户另行填写名称 */
     fun deriveConnectionName(url: String): String {
         val trimmed = url.trim()

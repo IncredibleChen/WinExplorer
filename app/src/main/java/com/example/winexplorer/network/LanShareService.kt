@@ -11,7 +11,9 @@ import android.content.pm.ServiceInfo
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import androidx.core.app.NotificationCompat
 import com.example.winexplorer.LanShareStatus
 import com.example.winexplorer.MainActivity
@@ -49,6 +51,20 @@ object LanShareCoordinator {
     internal fun updateStatus(status: LanShareStatus) {
         _status.value = status
     }
+
+    /**
+     * 按当前网卡重新计算共享 URL（DHCP 换 IP、Wi-Fi 重连、关开热点后立即反映）。
+     * 返回最新 URL 列表，并在发生变化时更新状态流。
+     */
+    fun refreshUrls(): List<String> {
+        val cur = _status.value
+        if (!cur.isRunning || cur.port <= 0) return cur.urls
+        val fresh = LanDiscoveryManager.buildShareUrls(cur.port)
+        if (fresh != cur.urls) {
+            _status.value = cur.copy(urls = fresh)
+        }
+        return fresh
+    }
 }
 
 class LanShareService : Service() {
@@ -58,12 +74,34 @@ class LanShareService : Service() {
         const val ACTION_STOP = "com.example.winexplorer.action.STOP_LAN_SHARE"
         private const val CHANNEL_ID = "winexplorer_lan_share"
         private const val NOTIFICATION_ID = 2048
+        private const val URL_REFRESH_INTERVAL_MS = 4000L
     }
 
     private var activeServer: LanShareServer? = null
     private var nsdManager: NsdManager? = null
     private var nsdRegistrationListener: NsdManager.RegistrationListener? = null
     private var retainedAppShizuku = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val urlRefreshRunnable = object : Runnable {
+        override fun run() {
+            val cur = LanShareCoordinator.status.value
+            if (!cur.isRunning || activeServer == null) return
+            val before = cur.urls
+            val fresh = LanShareCoordinator.refreshUrls()
+            if (fresh != before) {
+                runCatching {
+                    getSystemService(NotificationManager::class.java)?.notify(
+                        NOTIFICATION_ID,
+                        buildNotification(
+                            title = "WinExplorer 文件共享运行中 (${cur.shareName})",
+                            text = fresh.firstOrNull() ?: "端口 ${cur.port}"
+                        )
+                    )
+                }
+            }
+            mainHandler.postDelayed(this, URL_REFRESH_INTERVAL_MS)
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -134,12 +172,7 @@ class LanShareService : Service() {
         try {
             val actualPort = server.start()
             activeServer = server
-            val ips = LanDiscoveryManager.getLocalLanIpv4Addresses()
-            val urls = if (ips.isEmpty()) {
-                listOf("http://127.0.0.1:$actualPort/")
-            } else {
-                ips.map { "http://$it:$actualPort/" }
-            }
+            val urls = LanDiscoveryManager.buildShareUrls(actualPort)
 
             val runningStatus = config.copy(
                 isRunning = true,
@@ -149,6 +182,8 @@ class LanShareService : Service() {
             )
             LanShareCoordinator.updateStatus(runningStatus)
             registerNsdService(config.shareName, actualPort)
+            mainHandler.removeCallbacks(urlRefreshRunnable)
+            mainHandler.postDelayed(urlRefreshRunnable, URL_REFRESH_INTERVAL_MS)
 
             val notification = buildNotification(
                 title = "WinExplorer 文件共享运行中 (${config.shareName})",
@@ -210,6 +245,7 @@ class LanShareService : Service() {
     }
 
     private fun stopActiveServerOnly() {
+        mainHandler.removeCallbacks(urlRefreshRunnable)
         unregisterNsdService()
         try {
             activeServer?.stop()

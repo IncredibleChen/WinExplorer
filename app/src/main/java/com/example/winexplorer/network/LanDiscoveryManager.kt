@@ -25,15 +25,19 @@ object LanDiscoveryManager {
      * 获取当前设备有效的局域网 IPv4 地址列表（优先 wlan/eth/ap 网卡）。
      */
     fun getLocalLanIpv4Addresses(): List<String> {
-        val preferred = mutableListOf<String>()
-        val fallback = mutableListOf<String>()
+        val preferred = mutableListOf<Pair<String, String>>()
+        val fallback = mutableListOf<Pair<String, String>>()
         try {
             val interfaces = NetworkInterface.getNetworkInterfaces() ?: return emptyList()
             while (interfaces.hasMoreElements()) {
                 val nif = interfaces.nextElement()
                 if (!nif.isUp || nif.isLoopback || nif.isVirtual) continue
                 val ifName = nif.name.lowercase()
-                if (ifName.startsWith("rmnet") || ifName.startsWith("ccmni") || ifName.startsWith("tun")) continue
+                // 跳过蜂窝数据、VPN 隧道、Wi-Fi Direct 等电脑无法访问的虚拟/点对点网卡
+                if (ifName.startsWith("rmnet") || ifName.startsWith("ccmni") || ifName.startsWith("tun") ||
+                    ifName.startsWith("tap") || ifName.startsWith("p2p") || ifName.startsWith("ipsec") ||
+                    ifName.startsWith("ppp") || ifName.startsWith("wg")
+                ) continue
 
                 val addrs = nif.inetAddresses
                 while (addrs.hasMoreElements()) {
@@ -41,16 +45,30 @@ object LanDiscoveryManager {
                     if (addr is Inet4Address && !addr.isLoopbackAddress && addr.isSiteLocalAddress) {
                         val ip = addr.hostAddress ?: continue
                         if (ifName.startsWith("wlan") || ifName.startsWith("eth") || ifName.startsWith("ap")) {
-                            preferred.add(ip)
+                            preferred.add(ifName to ip)
                         } else {
-                            fallback.add(ip)
+                            fallback.add(ifName to ip)
                         }
                     }
                 }
             }
         } catch (_: Exception) {
         }
-        return (preferred + fallback).distinct()
+        // 主网卡 wlan0 / eth0 排最前，其次其它 wlan/eth/ap，最后兜底，保证卡片首选地址最可能是电脑可达的地址
+        val ordered = preferred.sortedBy { (name, _) ->
+            when {
+                name == "wlan0" || name == "eth0" -> 0
+                name.startsWith("wlan") || name.startsWith("eth") -> 1
+                else -> 2
+            }
+        }
+        return (ordered + fallback).map { it.second }.distinct()
+    }
+
+    /** 按当前网卡即时生成共享 URL；无局域网地址时退回 127.0.0.1（仅手机本机可访问） */
+    fun buildShareUrls(port: Int): List<String> {
+        val ips = getLocalLanIpv4Addresses()
+        return if (ips.isEmpty()) listOf("http://127.0.0.1:$port/") else ips.map { "http://$it:$port/" }
     }
 
     /**

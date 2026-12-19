@@ -423,13 +423,29 @@ internal fun LocalShareStatusCard(
                 }
             }
 
-            if (status.isRunning && status.urls.isNotEmpty()) {
+            val lanUrls = status.urls.filterNot { it.startsWith("http://127.0.0.1") }
+            if (status.isRunning && status.urls.isNotEmpty() && lanUrls.isEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = Win11DangerRed.copy(alpha = 0.08f),
+                    border = BorderStroke(1.dp, Win11DangerRed.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "未检测到局域网地址：请将手机连接到与电脑相同的 Wi-Fi。当前共享仅在手机本机可用（http://127.0.0.1:${status.port}/）。",
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp,
+                        color = Win11DangerRed,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                    )
+                }
+            } else if (status.isRunning && lanUrls.isNotEmpty()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val primaryUrl = status.urls.first()
+                    val primaryUrl = lanUrls.first()
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = win11.contentSurface,

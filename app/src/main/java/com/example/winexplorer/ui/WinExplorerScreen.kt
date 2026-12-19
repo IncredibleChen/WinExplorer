@@ -920,6 +920,7 @@ fun WinExplorerScreen(
     if (helpUrl != null) {
         WindowsMountHelpDialog(
             url = helpUrl,
+            allUrls = state.lanShareStatus.urls,
             username = state.lanShareStatus.username,
             password = state.lanShareStatus.password,
             requirePassword = state.lanShareStatus.requirePassword && state.lanShareStatus.password.isNotEmpty(),
