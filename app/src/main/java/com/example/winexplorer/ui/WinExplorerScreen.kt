@@ -921,7 +921,8 @@ fun WinExplorerScreen(
         WindowsMountHelpDialog(
             url = helpUrl,
             username = state.lanShareStatus.username,
-            requirePassword = state.lanShareStatus.requirePassword,
+            password = state.lanShareStatus.password,
+            requirePassword = state.lanShareStatus.requirePassword && state.lanShareStatus.password.isNotEmpty(),
             onCopyText = actions::copyPathToClipboard,
             onDismiss = { shareHelpUrl = null }
         )

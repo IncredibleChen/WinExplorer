@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,25 +33,46 @@ import com.example.winexplorer.ui.theme.LocalWin11Colors
 
 /**
  * 「在 Windows 中挂载此共享」帮助对话框：
- * - 展示本机共享 URL 与可复制的 net use 命令行映射命令；
- * - 给出 Windows 11 报「输入的文件夹似乎无效」时最关键的 WebClient 服务启动命令，
- *   以及开启共享密码时需要的 BasicAuthLevel 明文 HTTP 放行命令（含安全提示）；
- * - 保持 Win11 8dp 浮层圆角 / 1dp 细边 / 无涟漪按钮风格。
+ * - 所有命令均按当前共享地址、用户名、密码（如有）与盘符预填完毕，复制即可运行，无需用户再编辑；
+ * - 首推「一键准备并映射」管理员 PowerShell 命令：启动 WebClient（WebDAV 重定向器）、
+ *   必要时写入 BasicAuthLevel=2 并重启服务，再执行 net use 映射盘符；
+ * - 同时给出仅映射、UNC 备用形式，以及错误 67 / 1272 等常见问题的排查说明。
  */
 @Composable
 fun WindowsMountHelpDialog(
     url: String,
     username: String,
+    password: String,
     requirePassword: Boolean,
     onCopyText: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
     val win11 = LocalWin11Colors.current
-    val netUseCommand = remember(url, username, requirePassword) {
+    val effectiveUser = username.ifBlank { "win" }
+    val effectivePassword = if (requirePassword && password.isNotEmpty()) password else ""
+    val oneShotScript = remember(url, effectiveUser, effectivePassword, requirePassword) {
+        ShareHelpLogic.buildOneShotMountScript(
+            url = url,
+            username = effectiveUser,
+            password = effectivePassword,
+            requirePassword = requirePassword,
+            driveLetter = "Z"
+        )
+    }
+    val netUseCommand = remember(url, effectiveUser, effectivePassword) {
         ShareHelpLogic.buildNetUseCommand(
             url = url,
-            username = username.ifBlank { "win" },
-            password = if (requirePassword) "<密码>" else ""
+            username = effectiveUser,
+            password = effectivePassword,
+            driveLetter = "Z"
+        )
+    }
+    val uncCommand = remember(url, effectiveUser, effectivePassword) {
+        ShareHelpLogic.buildUncNetUseCommand(
+            url = url,
+            username = effectiveUser,
+            password = effectivePassword,
+            driveLetter = "Z"
         )
     }
 
@@ -61,7 +83,7 @@ fun WindowsMountHelpDialog(
                 .padding(12.dp),
             contentAlignment = Alignment.Center
         ) {
-            val dialogWidth = if (maxWidth >= 700.dp) 620.dp else maxWidth
+            val dialogWidth = if (maxWidth >= 720.dp) 660.dp else maxWidth
             Surface(
                 modifier = Modifier
                     .width(dialogWidth)
@@ -93,7 +115,7 @@ fun WindowsMountHelpDialog(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "WebDAV · 资源管理器「添加一个网络位置」或「映射网络驱动器」",
+                                text = "WebDAV · 以下命令已按当前共享配置填好参数，复制即可运行",
                                 fontSize = 11.sp,
                                 color = win11.textSecondary,
                                 maxLines = 1,
@@ -126,7 +148,11 @@ fun WindowsMountHelpDialog(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "共享地址",
+                                        text = if (requirePassword) {
+                                            "共享地址（访问账号：$effectiveUser，密码已填入下方命令）"
+                                        } else {
+                                            "共享地址（未开启密码保护）"
+                                        },
                                         fontSize = 10.sp,
                                         color = win11.textSecondary,
                                         maxLines = 1,
@@ -147,37 +173,41 @@ fun WindowsMountHelpDialog(
                                     win11 = win11,
                                     onClick = { onCopyText(url) },
                                     leadingIcon = {
-                                        androidx.compose.material3.Icon(
-                                            AppIcons.ContentCopy,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(14.dp)
-                                        )
+                                        Icon(AppIcons.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
                                     }
                                 )
                             }
                         }
 
-                        HelpStepRow(1, "确认电脑与手机连接同一局域网（同一 Wi-Fi，非访客网络），Windows 网络配置文件设为「专用网络」。")
-                        HelpStepRow(2, "在「此电脑」右键选择「添加一个网络位置」，粘贴上方地址；也可以管理员命令行直接映射（出错时会给出具体错误码）：")
-                        HelpCommandRow(command = netUseCommand, onCopy = { onCopyText(netUseCommand) })
-                        HelpStepRow(3, "若提示「输入的文件夹似乎无效」，多为 Windows 默认未启动 WebDAV 重定向器服务（WebClient）。在管理员 PowerShell 执行：")
+                        HelpStepRow(1, "确认电脑与手机连接同一局域网（同一 Wi-Fi，非访客网络），并用电脑浏览器打开上方地址，确认能看到共享页面。")
+                        HelpStepRow(2, "以管理员身份打开 PowerShell，粘贴并运行下面这条「一键准备并映射」命令（会自动启动 WebDAV 重定向器服务并映射到 Z: 盘）：")
                         HelpCommandRow(
-                            command = ShareHelpLogic.PS_START_WEB_CLIENT,
-                            onCopy = { onCopyText(ShareHelpLogic.PS_START_WEB_CLIENT) }
+                            command = oneShotScript,
+                            highlight = true,
+                            onCopy = { onCopyText(oneShotScript) }
                         )
+                        Text(
+                            text = "若出现「系统错误 67。找不到网络名」：通常是 WebClient 未启动或未以管理员运行，请确认使用管理员 PowerShell 执行上面这条命令；若仍报错，先在浏览器确认地址可达，再执行下面的备用命令。",
+                            fontSize = 11.sp,
+                            lineHeight = 16.sp,
+                            color = win11.textSecondary
+                        )
+                        HelpStepRow(3, "仅映射（WebClient 已启动时使用）：")
+                        HelpCommandRow(command = netUseCommand, onCopy = { onCopyText(netUseCommand) })
+                        if (uncCommand != null) {
+                            HelpStepRow(4, "备用 UNC 形式（部分 Windows 版本对 http:// 形式的 net use 解析异常时使用）：")
+                            HelpCommandRow(command = uncCommand, onCopy = { onCopyText(uncCommand) })
+                        }
                         if (requirePassword) {
-                            HelpStepRow(4, "当前共享开启了密码保护。Windows 默认禁止通过明文 http:// 发送 Basic 凭据；在可信局域网内可执行以下命令放行并重启服务（凭据会明文传输，公网请改用 HTTPS）：")
-                            HelpCommandRow(
-                                command = ShareHelpLogic.CMD_ALLOW_BASIC_HTTP,
-                                onCopy = { onCopyText(ShareHelpLogic.CMD_ALLOW_BASIC_HTTP) }
-                            )
-                            HelpCommandRow(
-                                command = ShareHelpLogic.PS_RESTART_WEB_CLIENT,
-                                onCopy = { onCopyText(ShareHelpLogic.PS_RESTART_WEB_CLIENT) }
+                            Text(
+                                text = "注意：以上命令已包含共享密码（明文），仅在本机使用，请勿截图或转发给他人。",
+                                fontSize = 11.sp,
+                                lineHeight = 16.sp,
+                                color = win11.textSecondary
                             )
                         }
                         Text(
-                            text = "仍失败时：用电脑浏览器打开共享地址确认可访问（排除防火墙 / 路由器隔离）；失败后 Windows 会缓存约 60 秒，稍等再试；也可删除「凭据管理器」里该 IP 的旧凭据后重试。",
+                            text = "其他排查：失败后 Windows 会缓存约 60 秒，请稍等再试；可在「凭据管理器 → Windows 凭据」删除该 IP 的旧记录，或先执行 net use Z: /delete 清理旧映射；映射成功后即可在「此电脑」像本地磁盘一样读写。",
                             fontSize = 11.sp,
                             lineHeight = 16.sp,
                             color = win11.textSecondary
@@ -222,12 +252,19 @@ private fun HelpStepRow(index: Int, text: String) {
 }
 
 @Composable
-private fun HelpCommandRow(command: String, onCopy: () -> Unit) {
+private fun HelpCommandRow(
+    command: String,
+    onCopy: () -> Unit,
+    highlight: Boolean = false
+) {
     val win11 = LocalWin11Colors.current
     Surface(
         shape = RoundedCornerShape(4.dp),
-        color = win11.contentSurfaceAlt,
-        border = BorderStroke(1.dp, win11.border),
+        color = if (highlight) win11.selectionFill.copy(alpha = 0.32f) else win11.contentSurfaceAlt,
+        border = BorderStroke(
+            1.dp,
+            if (highlight) win11.accent.copy(alpha = 0.55f) else win11.border
+        ),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -241,13 +278,14 @@ private fun HelpCommandRow(command: String, onCopy: () -> Unit) {
                 lineHeight = 16.sp,
                 fontFamily = FontFamily.Monospace,
                 color = win11.textPrimary,
-                maxLines = 4,
+                maxLines = 6,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
             Win11DialogButton(
                 label = "复制",
                 win11 = win11,
+                primary = highlight,
                 onClick = onCopy
             )
         }

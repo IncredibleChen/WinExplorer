@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.winexplorer.ShareHelpLogic
 import com.example.winexplorer.SmbConnectionConfig
 import com.example.winexplorer.WebDavConnectionConfig
 import com.example.winexplorer.ui.theme.LocalWin11Colors
@@ -63,6 +64,7 @@ fun RemoteConnectionsDialog(
     var davUrl by remember { mutableStateOf(initialEditWebDav?.baseUrl ?: "") }
     var davUser by remember { mutableStateOf(initialEditWebDav?.username ?: "") }
     var davPass by remember { mutableStateOf(initialEditWebDav?.password ?: "") }
+    var davNameAutoFilled by remember { mutableStateOf(false) }
     var testing by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var messageIsError by remember { mutableStateOf(false) }
@@ -73,6 +75,7 @@ fun RemoteConnectionsDialog(
         davUrl = ""
         davUser = ""
         davPass = ""
+        davNameAutoFilled = false
         message = null
         messageIsError = false
         showDavForm = false
@@ -168,15 +171,25 @@ fun RemoteConnectionsDialog(
                         ) {
                             Win11TextField(
                                 value = davName,
-                                onValueChange = { davName = it.take(80) },
-                                label = "显示名称（可选）",
+                                onValueChange = {
+                                    davName = it.take(80)
+                                    davNameAutoFilled = false
+                                },
+                                label = "显示名称（可自动生成）",
                                 placeholder = "例如：家庭 NAS",
                                 modifier = Modifier.fillMaxWidth(),
                                 win11 = win11
                             )
                             Win11TextField(
                                 value = davUrl,
-                                onValueChange = { davUrl = it.take(400) },
+                                onValueChange = { input ->
+                                    davUrl = input.take(400)
+                                    // 显示名称留空或仍为自动推导值时，随手填地址自动补全，不要求用户输入
+                                    if (davName.isBlank() || davNameAutoFilled) {
+                                        davName = ShareHelpLogic.deriveConnectionName(davUrl)
+                                        davNameAutoFilled = davName.isNotEmpty()
+                                    }
+                                },
                                 label = "服务器地址",
                                 placeholder = "http://192.168.1.10:5280/ 或 https://dav.example.com/dav/",
                                 modifier = Modifier.fillMaxWidth(),
@@ -261,6 +274,7 @@ fun RemoteConnectionsDialog(
                                         davUrl = ""
                                         davUser = ""
                                         davPass = ""
+                                        davNameAutoFilled = false
                                     }
                                 }
                             )
@@ -341,6 +355,7 @@ fun RemoteConnectionsDialog(
                                             davUrl = ""
                                             davUser = ""
                                             davPass = ""
+                                            davNameAutoFilled = false
                                             message = null
                                             showDavForm = true
                                         }
@@ -375,6 +390,7 @@ fun RemoteConnectionsDialog(
                                             davUrl = conn.baseUrl
                                             davUser = conn.username
                                             davPass = conn.password
+                                            davNameAutoFilled = false
                                             message = null
                                             showDavForm = true
                                         },

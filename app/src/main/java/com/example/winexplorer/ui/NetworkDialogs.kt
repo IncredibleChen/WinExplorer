@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.winexplorer.FileItemParcel
 import com.example.winexplorer.LanShareStatus
+import com.example.winexplorer.ShareHelpLogic
 import com.example.winexplorer.R
 import com.example.winexplorer.SmbConnectionConfig
 import com.example.winexplorer.ui.theme.LocalWin11Colors
@@ -495,7 +496,13 @@ fun FileSharingDialog(
                     Text("受密码保护的共享", fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     Win11Switch(
                         checked = requirePassword,
-                        onCheckedChange = { requirePassword = it },
+                        onCheckedChange = { checked ->
+                            requirePassword = checked
+                            // 开启密码保护时自动生成一个可读随机密码，用户无需手动填写（仍可修改）
+                            if (checked && password.isBlank()) {
+                                password = ShareHelpLogic.generateSharePassword()
+                            }
+                        },
                         win11 = win11
                     )
                 }
