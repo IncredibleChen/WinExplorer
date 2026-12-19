@@ -4,13 +4,13 @@
 
 **WinExplorer** 是一款基于 **Kotlin + Jetpack Compose + Material 3** 构建的 Android 文件管理器，还原 **Windows 11 文件资源管理器** 的 Fluent 视觉、浮层动效与键鼠交互，并结合 **Shizuku** 特权服务、**SMB2/SMB3** 网络驱动器映射以及内置 **HTTP / WebDAV 文件共享服务器**，在平板、桌面模式与大屏设备上提供桌面级文件管理体验。
 
-> 当前版本：**v3.4**（`versionName 3.4` / `versionCode 25`） · 最新安装包见 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest)
+> 当前版本：**v3.5**（`versionName 3.5` / `versionCode 26`） · 最新安装包见 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest)
 
 ---
 
 ## 下载与安装
 
-- 前往 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest) 下载最新安装包 `WinExplorer-v3.4-release.apk`；若 Release 页面尚未更新到 v3.4，可按下方教程从源码构建。
+- 前往 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest) 下载最新安装包 `WinExplorer-v3.5-release.apk`；若 Release 页面尚未更新到 v3.5，可按下方教程从源码构建。
 - Release 包经过 R8 混淆与资源裁剪，体积约 **1.95 MB**，使用调试签名（APK Signature Scheme v2/v3），可直接安装。
 - 系统要求：**Android 8.0+（minSdk 26）**。
 
@@ -46,6 +46,7 @@
 ### 4. 文件管理与自定义
 - 新建文件夹、空白文件、Word / Excel / PowerPoint 模板文档（生成后调用 WPS 打开）。
 - 剪切、复制、粘贴、复制路径、重命名、删除（带确认弹窗）、属性、打开方式、设为默认打开方式。
+- 打开文件：已设置过默认打开方式时直接用默认应用打开；未设置时弹出「打开方式」对话框，列出可用应用并勾选「设为默认打开方式」（首次默认勾选），确定后按选择设为默认并打开或仅打开；默认应用失效时自动清除并回到选择对话框。
 - 本地存储、外置存储、SMB 网络路径之间支持跨文件系统复制、剪切、粘贴、重命名、删除。
 - 支持 `Ctrl+左键` 多选、`Shift+左键` 连续区间选择、全选与清空选择。
 
@@ -292,6 +293,7 @@ WinExplorer/
 
 | 版本 | 日期 | 主要更新 |
 | :--- | :--- | :--- |
+| **v3.5** | 2026-12-19 | 打开文件行为升级：已设置默认打开方式（按扩展名记忆）时直接以默认应用打开，未设置时弹出「打开方式」对话框（应用列表 + 「设为默认打开方式」复选框，首次打开默认勾选；按钮为「设为默认并打开 / 仅打开」）；通过「打开方式…」再次打开且已有默认时复选框默认不勾选避免误改默认；「选择默认打开方式」模式保持仅设置不打开；新增 `DefaultAppPickerLogic` 与 2 项单元测试（共 48 项） |
 | **v3.4** | 2026-12-19 | 修复切换/关闭标签页或导航时目录加载态残留：切换标签取消未完成的目录加载任务，带 `isLoading` 的快照切回时自动重新加载被中断的目录（`ExplorerStateLogic.resumeTabLoading`），虚拟根残留加载态复位；新建/关闭标签与前进/后退/跳转同步清理加载态并取消旧加载任务；合并/拖出标签恢复时清除残留加载态（新增 2 项单测，共 46 项） |
 | **v3.3** | 2026-12-19 | 修复外接存储（U 盘）容量缺失与刷新偶发空目录：卷容量发现新增 Shizuku 服务放宽 `/mnt/media_rw` 挂载点校验（不再要求可列目录，改以 StatFs 有效确认）与 `/proc/mounts` 直接 StatFs 扫描、应用侧直接 StatFs 候选路径、SAF 根容量查询增强（根 ID 去冒号匹配、树根/目录/文件描述符 fstatvfs、扩大遍历上限），并按路径兜底合并同卷容量；`FileUserService.lastError` 由 ThreadLocal 改为 volatile 修复 Binder 线程池下错误丢失，`listDirectorySync` 移除会把失败误判为空目录的 `listFiles` 兜底；本地回退对 Scoped Storage 受限目录（外置卷、Android/data、Android/obb）不再把 FUSE 假空当作空目录；已发现外置卷 id 改为累积记录避免抖动重触发自动授权；容量卡片统一用已用口径计算可用空间并支持两行显示 |
 | **v3.2** | 2026-12-19 | 分离标签页逻辑升级：由「拖出窗口后松手」改为「离开原始位置一定距离（72dp）即分离为独立窗口」——拖拽中纵向离开标签栏达到距离立即取消系统拖拽并弹出独立窗口；松手未被合并时按「出窗或距原始位置达到距离（任意方向）」判定分离，原始位置附近松手/取消仍保持原样；沿标签栏横向拖动不触发即时分离，保留跨窗口拖拽合并；新增 `TabMergeLogic.shouldDetachDuringDrag` / `shouldDetachOnRelease` 与 2 项单元测试（共 43 项） |

@@ -4,13 +4,13 @@
 
 **WinExplorer** is an Android file manager built with **Kotlin + Jetpack Compose + Material 3**. It recreates the Fluent visuals, flyout motion and keyboard/mouse workflow of **Windows 11 File Explorer**, and combines **Shizuku** privileged access, **SMB2/SMB3** network drive mapping and a built-in **HTTP / WebDAV file sharing server** to deliver a desktop-class file management experience on tablets, desktop-mode devices and large screens.
 
-> Current version: **v3.4** (`versionName 3.4` / `versionCode 25`) · Latest APK available at [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest)
+> Current version: **v3.5** (`versionName 3.5` / `versionCode 26`) · Latest APK available at [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest)
 
 ---
 
 ## Download & Installation
 
-- Download the latest APK `WinExplorer-v3.4-release.apk` from [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest); if the Release page is not yet updated to v3.4, build from source using the instructions below.
+- Download the latest APK `WinExplorer-v3.5-release.apk` from [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest); if the Release page is not yet updated to v3.5, build from source using the instructions below.
 - The Release build is optimized with R8 minification and resource shrinking, weighs about **1.95 MB**, and is signed with the debug key (APK Signature Scheme v2/v3) for direct installation.
 - Requirements: **Android 8.0+ (minSdk 26)**.
 
@@ -46,6 +46,7 @@
 ### 4. File Operations & Creation
 - Create folders, blank files and Word / Excel / PowerPoint template documents (opened via WPS after creation).
 - Cut, copy, paste, copy path, rename, delete (with confirmation), properties, Open with, set default app.
+- Opening a file: when a default app is set for the extension it launches directly with that app; otherwise the "Open with" dialog lists available apps with a "Set as default" checkbox (checked on first open) and a confirm action to set default and open or open once; a stale default is cleared automatically and falls back to the picker.
 - Cross-filesystem copy, cut, paste, rename and delete between local storage, external storage and SMB network paths.
 - `Ctrl+Click` multi-select, `Shift+Click` range select, select all and clear selection.
 
@@ -291,6 +292,7 @@ WinExplorer/
 
 | Version | Date | Highlights |
 | :--- | :--- | :--- |
+| **v3.5** | 2026-12-19 | Upgraded file opening: a previously configured default app (remembered per extension) is used directly; otherwise the "Open with" dialog lists apps with a "Set as default" checkbox (checked on first open) and confirm actions "Set default and open / Open once"; when reopening via "Open with..." with an existing default the checkbox stays unchecked to avoid accidental changes; "Choose default app" mode still only stores the default; added `DefaultAppPickerLogic` and 2 unit tests (48 total) |
 | **v3.4** | 2026-12-19 | Fixed stale directory loading state when switching/closing tabs or navigating: switching tabs cancels the pending directory load, a tab snapshot still marked `isLoading` reloads its interrupted directory when restored (`ExplorerStateLogic.resumeTabLoading`), and stale loading flags on virtual roots are cleared; new/close tab and back/forward/navigate clear loading state and cancel the old load job; merging/pop-out restores no longer carry a stale loading flag (2 new unit tests, 46 total) |
 | **v3.3** | 2026-12-19 | Fixed missing external USB drive capacity and occasional empty folders after refresh: volume discovery now probes `/mnt/media_rw` mount points via `StatFs` without requiring a readable directory listing (Shizuku service and `/proc/mounts` scan), the app also tries direct `StatFs` on candidate paths, SAF root capacity lookup is hardened (root id trim, fstatvfs on root/dirs/files, larger traversal), and same-path volumes are merged to backfill capacity; `FileUserService.lastError` is now volatile instead of ThreadLocal so errors survive the Binder thread pool, `listDirectorySync` no longer falls back to `listFiles` which could report access failure as an empty folder; local fallback refuses FUSE pseudo-empty listings for Scoped Storage restricted paths (external volumes, Android/data, Android/obb); discovered external volume ids accumulate to avoid re-triggering auto authorization on flapping scans; the drive tile now derives free space from the same used-bytes basis as the bar and wraps to two lines |
 | **v3.2** | 2026-12-19 | Upgraded tab detach logic from "release outside the window" to "leaving the original position by a set distance (72dp)": during a drag, moving 72dp vertically out of the tab strip immediately cancels the system drag and pops the tab out into its own window; on release without a merge, detaches if the drag left the source window or ended at least 72dp from the original position (any direction), while releasing near the original position still cancels; horizontal drags along the tab strip do not trigger live detach, preserving cross-window merge; added `TabMergeLogic.shouldDetachDuringDrag` / `shouldDetachOnRelease` and 2 unit tests (43 total) |

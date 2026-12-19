@@ -9,6 +9,18 @@ import android.net.Uri
 import android.os.Build
 import androidx.core.content.edit
 
+/** 「打开方式」对话框的纯逻辑（不依赖 Android，便于 JVM 单测） */
+object DefaultAppPickerLogic {
+    /**
+     * 对话框中「设为默认打开方式」复选框的初始勾选状态：
+     * - 从「选择默认打开方式」菜单进入（isDefaultPickerMode=true）：不展示复选框，固定返回 false；
+     * - 打开文件时尚未设置过该类型的默认打开方式：默认勾选（选择应用后可直接设为默认并打开）；
+     * - 通过「打开方式…」菜单再次打开且已有默认：默认不勾选，避免误改默认应用。
+     */
+    fun shouldPreselectDefault(isDefaultPickerMode: Boolean, currentDefaultLabel: String?): Boolean =
+        !isDefaultPickerMode && currentDefaultLabel == null
+}
+
 data class ResolvedAppOption(
     val packageName: String,
     val activityName: String,

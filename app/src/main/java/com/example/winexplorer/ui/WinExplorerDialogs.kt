@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import com.example.winexplorer.ArchiveFormat
+import com.example.winexplorer.DefaultAppPickerLogic
 import com.example.winexplorer.FileItemParcel
 import com.example.winexplorer.OfficeCreatedDialogState
 import com.example.winexplorer.OpenWithDialogState
@@ -70,6 +72,11 @@ fun OpenWithDialog(
     var selectedApp by remember(state) {
         mutableStateOf(state.apps.firstOrNull { it.isDefault } ?: state.apps.firstOrNull())
     }
+    // 未设置过默认打开方式时，默认勾选「设为默认打开方式」；从「打开方式…」菜单进入且已有默认时不勾选
+    var rememberAsDefault by remember(state) {
+        mutableStateOf(DefaultAppPickerLogic.shouldPreselectDefault(state.isDefaultPickerMode, state.currentDefaultLabel))
+    }
+    val toggleDefaultInteraction = remember { MutableInteractionSource() }
     val extLabel = state.item.extension.ifEmpty { "此类型" }
 
     AlertDialog(
@@ -78,7 +85,7 @@ fun OpenWithDialog(
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = if (state.isDefaultPickerMode) "选择默认打开方式" else "你要如何打开这个文件？",
+                    text = if (state.isDefaultPickerMode) "选择默认打开方式" else "打开方式",
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -107,6 +114,8 @@ fun OpenWithDialog(
                             text = "当前默认: ${state.currentDefaultLabel}",
                             fontSize = 12.sp,
                             color = win11.textPrimary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
                         Win11DialogButton(
@@ -116,6 +125,14 @@ fun OpenWithDialog(
                             onClick = onClearDefault
                         )
                     }
+                } else if (!state.isDefaultPickerMode) {
+                    Text(
+                        text = "尚未设置 .$extLabel 文件的默认打开方式",
+                        fontSize = 12.sp,
+                        color = win11.textSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
 
                 if (state.apps.isEmpty()) {
@@ -197,6 +214,36 @@ fun OpenWithDialog(
                         }
                     }
                 }
+
+                // 默认打开方式选择：勾选后本次打开同时写入默认设置，下次打开该类型文件直接使用
+                if (state.apps.isNotEmpty() && !state.isDefaultPickerMode) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(4.dp))
+                            .clickable(
+                                interactionSource = toggleDefaultInteraction,
+                                indication = null
+                            ) { rememberAsDefault = !rememberAsDefault }
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Win11ItemCheckbox(
+                            checked = rememberAsDefault,
+                            onCheckedChange = { rememberAsDefault = it },
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = "始终使用所选应用打开 .$extLabel 文件（设为默认打开方式）",
+                            fontSize = 12.sp,
+                            color = win11.textPrimary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
             }
         },
         confirmButton = {
@@ -213,31 +260,37 @@ fun OpenWithDialog(
                     )
                 } else {
                     val chosen = selectedApp
-                    if (!state.isDefaultPickerMode) {
+                    if (state.isDefaultPickerMode) {
                         Win11DialogButton(
-                            label = "仅一次",
+                            label = "设为 .$extLabel 默认",
                             win11 = win11,
+                            primary = true,
                             enabled = chosen != null,
                             onClick = {
                                 if (chosen != null) {
-                                    onLaunchOnce(chosen)
+                                    onLaunchAlways(chosen)
+                                    dismissAnimated()
+                                }
+                            }
+                        )
+                    } else {
+                        Win11DialogButton(
+                            label = if (rememberAsDefault) "设为默认并打开" else "仅打开",
+                            win11 = win11,
+                            primary = true,
+                            enabled = chosen != null,
+                            onClick = {
+                                if (chosen != null) {
+                                    if (rememberAsDefault) {
+                                        onLaunchAlways(chosen)
+                                    } else {
+                                        onLaunchOnce(chosen)
+                                    }
                                     dismissAnimated()
                                 }
                             }
                         )
                     }
-                    Win11DialogButton(
-                        label = if (state.isDefaultPickerMode) "设为 .$extLabel 默认" else "始终",
-                        win11 = win11,
-                        primary = true,
-                        enabled = chosen != null,
-                        onClick = {
-                            if (chosen != null) {
-                                onLaunchAlways(chosen)
-                                dismissAnimated()
-                            }
-                        }
-                    )
                 }
             }
         },
