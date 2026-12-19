@@ -257,6 +257,7 @@ fun WinExplorerScreen(
     var ejectTargetVolume by remember { mutableStateOf<StorageVolumeParcel?>(null) }
     var rightPaneCollapsed by remember { mutableStateOf(false) }
     var remoteConnectionsOpen by remember { mutableStateOf(false) }
+    var shareHelpUrl by remember { mutableStateOf<String?>(null) }
     var remoteEditTarget by remember { mutableStateOf<WebDavConnectionConfig?>(null) }
 
     LaunchedEffect(state.rightPaneMode) {
@@ -688,6 +689,7 @@ fun WinExplorerScreen(
                                                     remoteEditTarget = null
                                                     remoteConnectionsOpen = true
                                                 },
+                                                onOpenShareHelp = { url -> shareHelpUrl = url },
                                                 onOpenLanShareDialog = {
                                                     val targetDir = if (state.lanShareStatus.sharedPath.isNotBlank()) {
                                                         state.lanShareStatus.sharedPath
@@ -911,6 +913,17 @@ fun WinExplorerScreen(
                 remoteConnectionsOpen = false
                 remoteEditTarget = null
             }
+        )
+    }
+
+    val helpUrl = shareHelpUrl
+    if (helpUrl != null) {
+        WindowsMountHelpDialog(
+            url = helpUrl,
+            username = state.lanShareStatus.username,
+            requirePassword = state.lanShareStatus.requirePassword,
+            onCopyText = actions::copyPathToClipboard,
+            onDismiss = { shareHelpUrl = null }
         )
     }
 

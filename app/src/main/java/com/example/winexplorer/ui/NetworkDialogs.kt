@@ -344,7 +344,11 @@ fun FileSharingDialog(
             if (selectedItems.size == 1) selectedItems.first().name else "${selectedItems.first().name} 等 ${selectedItems.size} 项"
         } else {
             val clean = targetPath.trimEnd('/')
-            if (clean.isEmpty() || clean == "/") "根目录" else clean.substringAfterLast('/')
+            when {
+                clean.isEmpty() || clean == "/" -> "根目录"
+                clean == "/storage/emulated/0" -> "内部存储"
+                else -> clean.substringAfterLast('/').ifBlank { "手机共享" }
+            }
         }
     }
 

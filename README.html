@@ -542,7 +542,7 @@
           基于 <strong>Kotlin + Jetpack Compose + Material 3</strong> 构建，还原 Windows 11 资源管理器的 Fluent 图标、Win11 浮层与对话框动效、桌面级键鼠快捷键，并整合 <strong>Shizuku 特权服务</strong>、<strong>SMB2/SMB3 映射网络驱动器</strong>、<strong>压缩解压 / Office 与 PDF 预览</strong> 与 <strong>HTTP/WebDAV 局域网文件共享</strong>。
         </p>
         <div class="pill-row">
-          <span class="pill">v4.0 · versionCode 27</span>
+          <span class="pill">v4.1 · versionCode 28</span>
           <span class="pill">Android 8.0+ (minSdk 26)</span>
           <span class="pill">Kotlin 2.2.10 · AGP 9.5.3</span>
           <span class="pill">Shizuku 13.1.5</span>
@@ -603,7 +603,7 @@
           </div>
           <div class="feature-item">
             <h4>WebDAV 与统一远程连接管理</h4>
-            <p>网络页「连接管理」统一维护 SMB 与 WebDAV 连接（Keystore 加密保存密码、测试连接、打开、编辑、删除），支持 WebDAV 列目录、预览打开、上传下载、重命名、删除、新建文件夹/文件与粘贴。</p>
+            <p>网络页「连接管理」统一维护 SMB 与 WebDAV 连接（Keystore 加密保存密码、测试连接、打开、编辑、删除），支持 WebDAV 列目录、预览打开、上传下载、重命名、删除、新建文件夹/文件与粘贴。共享卡片提供「Windows 挂载」帮助对话框，一键复制 <code>net use</code>、启动 <code>WebClient</code> 与 <code>BasicAuthLevel=2</code> 命令。</p>
           </div>
           <div class="feature-item">
             <h4>默认打开方式</h4>
@@ -732,10 +732,14 @@
         <div class="tab-panel" id="share-webdav">
           <ol>
             <li>打开 Windows 11 电脑的 <strong>此电脑</strong>，在空白处右键 → <strong>添加一个网络位置</strong> → 选择自定义网络位置。</li>
-            <li>输入手机上显示的共享 URL（如 <code>http://192.168.1.66:5280/</code>），完成后即可在电脑资源管理器中像普通磁盘一样复制、粘贴、重命名或删除手机文件。</li>
+            <li>输入手机上显示的共享 URL（如 <code>http://192.168.1.66:5280/</code>），完成后即可在电脑资源管理器中像普通磁盘一样复制、粘贴、重命名或删除手机文件；也可点击手机共享卡片上的 <strong>Windows 挂载</strong> 查看步骤并复制命令。</li>
           </ol>
           <div class="callout warn">
-            <strong>Windows WebDAV 认证提示：</strong>Windows 11 默认的 <code>WebClient</code> 服务在连接非 HTTPS 的 <code>http://</code> WebDAV 地址时，出于安全策略默认阻止明文 Basic Auth 密码登录。在家庭/办公可信 Wi-Fi 下建议<strong>不启用密码</strong>直接挂载；若必须使用密码，建议使用浏览器访问，或在管理员 PowerShell 中将注册表 <code>BasicAuthLevel</code> 改为 <code>2</code> 后重启 <code>WebClient</code> 服务：
+            <strong>Windows 提示「输入的文件夹似乎无效」：</strong>Windows 11 默认未启动 WebDAV 重定向器服务 <code>WebClient</code>，先以管理员身份运行 PowerShell 启动服务；若共享开启了密码保护，Windows 默认还禁止通过明文 <code>http://</code> 发送 Basic 凭据，在可信局域网内可将 <code>BasicAuthLevel</code> 设为 <code>2</code> 并重启服务（凭据明文传输，公网请改用 HTTPS 或关闭密码）。失败后 Windows 会缓存约 60 秒，请稍等重试：
+            <div class="code-wrap">
+              <button class="copy-btn" data-copy="Set-Service -Name WebClient -StartupType Automatic; Start-Service -Name WebClient">复制命令</button>
+              <pre><code>Set-Service -Name WebClient -StartupType Automatic; Start-Service -Name WebClient</code></pre>
+            </div>
             <div class="code-wrap">
               <button class="copy-btn" data-copy="Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\WebClient\Parameters' -Name 'BasicAuthLevel' -Value 2; Restart-Service WebClient">复制命令</button>
               <pre><code>Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\WebClient\Parameters' -Name 'BasicAuthLevel' -Value 2; Restart-Service WebClient</code></pre>

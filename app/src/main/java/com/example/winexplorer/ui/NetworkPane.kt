@@ -69,7 +69,8 @@ fun NetworkPane(
     onOpenWebDavConnection: (WebDavConnectionConfig) -> Unit = {},
     onEditWebDavConnection: (WebDavConnectionConfig) -> Unit = {},
     onDeleteWebDavConnection: (WebDavConnectionConfig) -> Unit = {},
-    onOpenRemoteConnections: () -> Unit = {}
+    onOpenRemoteConnections: () -> Unit = {},
+    onOpenShareHelp: (String) -> Unit = {}
 ) {
     val win11 = LocalWin11Colors.current
 
@@ -174,7 +175,8 @@ fun NetworkPane(
                     status = lanShareStatus,
                     onOpenShareDialog = onOpenLanShareDialog,
                     onStopShare = onStopLanShare,
-                    onCopyUrl = onCopyUrl
+                    onCopyUrl = onCopyUrl,
+                    onOpenShareHelp = onOpenShareHelp
                 )
             }
 
@@ -342,7 +344,8 @@ internal fun LocalShareStatusCard(
     status: LanShareStatus,
     onOpenShareDialog: () -> Unit,
     onStopShare: () -> Unit,
-    onCopyUrl: (String) -> Unit
+    onCopyUrl: (String) -> Unit,
+    onOpenShareHelp: (String) -> Unit = {}
 ) {
     val win11 = LocalWin11Colors.current
     Surface(
@@ -450,6 +453,12 @@ internal fun LocalShareStatusCard(
                         leadingIcon = {
                             Icon(AppIcons.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
                         }
+                    )
+                    Win11DialogButton(
+                        label = "Windows 挂载",
+                        win11 = win11,
+                        primary = true,
+                        onClick = { onOpenShareHelp(primaryUrl) }
                     )
                 }
             }

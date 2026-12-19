@@ -4,13 +4,13 @@
 
 **WinExplorer** is an Android file manager built with **Kotlin + Jetpack Compose + Material 3**. It recreates the Fluent visuals, flyout motion and keyboard/mouse workflow of **Windows 11 File Explorer**, and combines **Shizuku** privileged access, **SMB2/SMB3** network drive mapping and a built-in **HTTP / WebDAV file sharing server** to deliver a desktop-class file management experience on tablets, desktop-mode devices and large screens.
 
-> Current version: **v4.0** (`versionName 4.0` / `versionCode 27`) · Latest APK available at [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest)
+> Current version: **v4.1** (`versionName 4.1` / `versionCode 28`) · Latest APK available at [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest)
 
 ---
 
 ## Download & Installation
 
-- Download the latest APK `WinExplorer-v4.0-release.apk` from [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest); if the Release page is not yet updated to v4.0, build from source using the instructions below.
+- Download the latest APK `WinExplorer-v4.1-release.apk` from [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest); if the Release page is not yet updated to v4.1, build from source using the instructions below.
 - The Release build is optimized with R8 minification and resource shrinking, weighs about **1.95 MB**, and is signed with the debug key (APK Signature Scheme v2/v3) for direct installation.
 - Requirements: **Android 8.0+ (minSdk 26)**.
 
@@ -169,8 +169,8 @@ On Windows PowerShell:
 3. Tap **Start LAN sharing**; the dialog shows the local URL (e.g. `http://192.168.1.66:5280/`) with a **Copy address** button.
 4. **Access from Windows**:
    - **Option A (browser)**: paste `http://192.168.1.66:5280/` into a browser to browse, download or upload files.
-   - **Option B (map as network location)**: open This PC → right-click empty area → **Add a network location** → enter the share URL.
-     > **Windows WebDAV tip**: Windows 11's `WebClient` service may block `http://` mounts with Basic Auth enabled. On a trusted LAN, either disable password protection or set `HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\WebClient\Parameters\BasicAuthLevel` to `2` and restart the WebClient service.
+   - **Option B (map as network location)**: open This PC → right-click empty area → **Add a network location** → enter the share URL. You can also tap **Windows mount** on the share card for step-by-step help with one-click copyable commands.
+     > **Windows WebDAV tip**: "The folder you entered does not appear to be valid" usually means Windows 11 did not start the WebDAV redirector service (`WebClient`). Run `Set-Service -Name WebClient -StartupType Automatic; Start-Service -Name WebClient` in an elevated PowerShell. If password protection is enabled, also run `reg add "HKLM\SYSTEM\CurrentControlSet\Services\WebClient\Parameters" /v BasicAuthLevel /t REG_DWORD /d 2 /f` and restart the `WebClient` service on a trusted LAN (Basic credentials travel in plaintext over HTTP; use HTTPS or disable the password on untrusted networks). Windows caches failures for about 60 seconds, so retry after a short wait.
 
 ### 4. Archive, Extract & Preview
 - **Compress**: select files/folders → toolbar "More" or right-click → **Compress to...** → choose ZIP / 7Z / TAR and enter a name.
@@ -297,6 +297,7 @@ WinExplorer/
 
 | Version | Date | Highlights |
 | :--- | :--- | :--- |
+| **v4.1** | 2026-12-19 | Fixed Windows "Add a network location" rejecting the built-in share ("The folder you entered does not appear to be valid"): WebDAV PROPFIND responses now return the full IIS-style property set required by Windows MiniRedirector (`D:resourcetype`, `getcontentlength` including 0 for collections, `getcontenttype`, `getlastmodified` in RFC 1123 GMT, `creationdate` ISO 8601, `getetag`, `supportedlock`, `lockdiscovery`), every element uses an explicit `D:` prefix and `text/xml; charset="utf-8"`, and OPTIONS/LOCK/207/GET/HTML/error responses add `Date`, `MS-Author-Via: DAV` and `Timeout` headers; the network share card adds a "Windows mount" help dialog with copyable address, `net use` command, `WebClient` startup and `BasicAuthLevel=2` commands; default share name shows internal storage for `/storage/emulated/0`; 10 new unit tests for `WebDavXml` and `ShareHelpLogic` (77 total) |
 | **v4.0** | 2026-12-19 | Feature expansion & performance: built-in text/code editor (syntax highlighting, UTF-8/UTF-16/GBK detection and save, read-only truncation for large files, highlighting off for huge text); archive browsing & selective extraction (ZIP/7Z/TAR/RAR tree, filter, inline preview, extract selected with progress/cancel/Zip-Slip protection, LRU index cache); built-in terminal/ADB Shell (AIDL `execShellCommand`, toolbar button and blank-area "Open in terminal", current directory default, timeout and output caps); space analysis & duplicate finder (category bars, top 30, filter/locate, SHA-256 on same-size candidates, keep-one-per-group default, confirmed deletion); WebDAV client and unified remote connection manager (Keystore-encrypted credentials, browse/upload/download/rename/delete/mkdir/create/paste); performance (archive cache, read caps, scan caps/throttled progress, terminal output cap, streaming WebDAV with timeouts); 19 new unit tests (67 total) |
 | **v3.5** | 2026-12-19 | Upgraded file opening: a previously configured default app (remembered per extension) is used directly; otherwise the "Open with" dialog lists apps with a "Set as default" checkbox (checked on first open) and confirm actions "Set default and open / Open once"; when reopening via "Open with..." with an existing default the checkbox stays unchecked to avoid accidental changes; "Choose default app" mode still only stores the default; added `DefaultAppPickerLogic` and 2 unit tests (48 total) |
 | **v3.4** | 2026-12-19 | Fixed stale directory loading state when switching/closing tabs or navigating: switching tabs cancels the pending directory load, a tab snapshot still marked `isLoading` reloads its interrupted directory when restored (`ExplorerStateLogic.resumeTabLoading`), and stale loading flags on virtual roots are cleared; new/close tab and back/forward/navigate clear loading state and cancel the old load job; merging/pop-out restores no longer carry a stale loading flag (2 new unit tests, 46 total) |

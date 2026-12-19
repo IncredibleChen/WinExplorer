@@ -23,11 +23,8 @@ import java.net.URI
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
-import java.text.SimpleDateFormat
 import java.util.Base64
-import java.util.Date
 import java.util.Locale
-import java.util.TimeZone
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.ArrayBlockingQueue
@@ -71,12 +68,6 @@ class LanShareServer(
         ThreadPoolExecutor.AbortPolicy()
     )
     private val activeLocks = ConcurrentHashMap<String, String>()
-
-    private val httpDateFormat = ThreadLocal.withInitial {
-        SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss 'GMT'", Locale.US).apply {
-            timeZone = TimeZone.getTimeZone("GMT")
-        }
-    }
 
     private val rootDir: String = config.sharedPath.trimEnd('/').ifEmpty { "/" }
     /** 共享根目录规范路径：用于阻止符号链接把访问/写入带出共享根目录 */
@@ -271,6 +262,7 @@ class LanShareServer(
         val body = "401 Unauthorized - 请输入共享访问凭据".toByteArray(StandardCharsets.UTF_8)
         val headers = buildString {
             append("HTTP/1.1 401 Unauthorized\r\n")
+            append("Date: ${formatHttpDate(System.currentTimeMillis())}\r\n")
             append("WWW-Authenticate: Basic realm=\"WinExplorer Share\", charset=\"UTF-8\"\r\n")
             append("Content-Type: text/plain; charset=UTF-8\r\n")
             append("Content-Length: ${body.size}\r\n")
@@ -284,6 +276,8 @@ class LanShareServer(
     private fun sendOptions(out: OutputStream) {
         val resp = buildString {
             append("HTTP/1.1 200 OK\r\n")
+            append("Date: ${formatHttpDate(System.currentTimeMillis())}\r\n")
+            append("Content-Type: text/plain; charset=utf-8\r\n")
             append("Allow: OPTIONS, GET, HEAD, POST, PUT, DELETE, PROPFIND, PROPPATCH, MKCOL, MOVE, COPY, LOCK, UNLOCK\r\n")
             append("DAV: 1, 2\r\n")
             append("MS-Author-Via: DAV\r\n")
@@ -315,24 +309,14 @@ class LanShareServer(
         val token = existingToken ?: "opaquelocktoken:${UUID.randomUUID()}"
         activeLocks[token] = relPath
         val href = encodeRedirectLocation(relPath)
-        val xml = """<?xml version="1.0" encoding="utf-8" ?>
-<D:prop xmlns:D="DAV:">
-  <D:lockdiscovery>
-    <D:activelock>
-      <D:locktype><D:write/></D:locktype>
-      <D:lockscope><D:exclusive/></D:lockscope>
-      <D:depth>infinity</D:depth>
-      <D:timeout>Second-3600</D:timeout>
-      <D:locktoken><D:href>$token</D:href></D:locktoken>
-      <D:lockroot><D:href>${escapeXml(href)}</D:href></D:lockroot>
-    </D:activelock>
-  </D:lockdiscovery>
-</D:prop>"""
+        val xml = WebDavXml.lockResponseXml(token, href)
         val bytes = xml.toByteArray(StandardCharsets.UTF_8)
         val respHeaders = buildString {
             append("HTTP/1.1 200 OK\r\n")
-            append("Content-Type: application/xml; charset=utf-8\r\n")
+            append("Date: ${formatHttpDate(System.currentTimeMillis())}\r\n")
+            append("Content-Type: text/xml; charset=\"utf-8\"\r\n")
             append("Lock-Token: <$token>\r\n")
+            append("Timeout: Second-3600\r\n")
             append("Content-Length: ${bytes.size}\r\n")
             append("Connection: close\r\n\r\n")
         }
@@ -481,14 +465,14 @@ class LanShareServer(
     }
 
     private fun sendMultiStatusXml(out: OutputStream, innerResponses: String) {
-        val xml = """<?xml version="1.0" encoding="utf-8" ?>
-<D:multistatus xmlns:D="DAV:">
-$innerResponses</D:multistatus>"""
+        val xml = WebDavXml.multiStatus(innerResponses)
         val bytes = xml.toByteArray(StandardCharsets.UTF_8)
         val headers = buildString {
             append("HTTP/1.1 207 Multi-Status\r\n")
-            append("Content-Type: application/xml; charset=utf-8\r\n")
+            append("Date: ${formatHttpDate(System.currentTimeMillis())}\r\n")
+            append("Content-Type: text/xml; charset=\"utf-8\"\r\n")
             append("DAV: 1, 2\r\n")
+            append("MS-Author-Via: DAV\r\n")
             append("Content-Length: ${bytes.size}\r\n")
             append("Connection: close\r\n\r\n")
         }
@@ -504,24 +488,22 @@ $innerResponses</D:multistatus>"""
         size: Long,
         modifiedMillis: Long
     ): String {
-        val escapedHref = escapeXml(href)
-        val escapedName = escapeXml(displayName)
-        val dateStr = formatHttpDate(if (modifiedMillis > 0) modifiedMillis else System.currentTimeMillis())
-        val resourceType = if (isDir) "<D:resourcetype><D:collection/></D:resourcetype>" else "<D:resourcetype/>"
-        val lengthTag = if (isDir) "" else "<D:getcontentlength>$size</D:getcontentlength>"
-        return """  <D:response>
-    <D:href>$escapedHref</D:href>
-    <D:propstat>
-      <D:prop>
-        <D:displayname>$escapedName</D:displayname>
-        <D:getlastmodified>$dateStr</D:getlastmodified>
-        $resourceType
-        $lengthTag
-      </D:prop>
-      <D:status>HTTP/1.1 200 OK</D:status>
-    </D:propstat>
-  </D:response>
-"""
+        val modified = if (modifiedMillis > 0L) modifiedMillis else System.currentTimeMillis()
+        val contentType = if (isDir) {
+            "httpd/unix-directory"
+        } else {
+            guessMimeType(displayName).let {
+                if (it == "*/*" || it.isBlank()) "application/octet-stream" else it
+            }
+        }
+        return WebDavXml.response(
+            href = href,
+            displayName = displayName,
+            isDir = isDir,
+            size = size,
+            modifiedMillis = modified,
+            contentType = contentType
+        )
     }
 
     private fun handleGetOrHead(
@@ -590,6 +572,7 @@ $innerResponses</D:multistatus>"""
 
             val respHeaders = buildString {
                 append("$statusLine\r\n")
+                append("Date: ${formatHttpDate(System.currentTimeMillis())}\r\n")
                 append("Content-Type: $mime\r\n")
                 append("Accept-Ranges: bytes\r\n")
                 if (contentRange != null) {
@@ -1063,6 +1046,7 @@ $innerResponses</D:multistatus>"""
         val bytes = html.toByteArray(StandardCharsets.UTF_8)
         val headers = buildString {
             append("HTTP/1.1 200 OK\r\n")
+            append("Date: ${formatHttpDate(System.currentTimeMillis())}\r\n")
             append("Content-Type: text/html; charset=utf-8\r\n")
             append("Content-Length: ${bytes.size}\r\n")
             append("Connection: close\r\n\r\n")
@@ -1076,6 +1060,7 @@ $innerResponses</D:multistatus>"""
         val bytes = message.toByteArray(StandardCharsets.UTF_8)
         val headers = buildString {
             append("HTTP/1.1 $status\r\n")
+            append("Date: ${formatHttpDate(System.currentTimeMillis())}\r\n")
             append("Content-Type: text/plain; charset=utf-8\r\n")
             append("Content-Length: ${bytes.size}\r\n")
             append("Connection: close\r\n\r\n")
@@ -1086,7 +1071,7 @@ $innerResponses</D:multistatus>"""
     }
 
     private fun sendRedirect(out: OutputStream, location: String) {
-        val resp = "HTTP/1.1 303 See Other\r\nLocation: $location\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        val resp = "HTTP/1.1 303 See Other\r\nDate: ${formatHttpDate(System.currentTimeMillis())}\r\nLocation: $location\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
         out.write(resp.toByteArray(StandardCharsets.US_ASCII))
         out.flush()
     }
@@ -1114,9 +1099,7 @@ $innerResponses</D:multistatus>"""
         return URLEncoder.encode(value, "UTF-8").replace("+", "%20")
     }
 
-    private fun formatHttpDate(millis: Long): String {
-        return httpDateFormat.get()?.format(Date(millis)) ?: "Thu, 01 Jan 1970 00:00:00 GMT"
-    }
+    private fun formatHttpDate(millis: Long): String = WebDavXml.formatHttpDate(millis)
 
     private fun escapeXml(s: String): String = s
         .replace("&", "&amp;")

@@ -4,13 +4,13 @@
 
 **WinExplorer** 是一款基于 **Kotlin + Jetpack Compose + Material 3** 构建的 Android 文件管理器，还原 **Windows 11 文件资源管理器** 的 Fluent 视觉、浮层动效与键鼠交互，并结合 **Shizuku** 特权服务、**SMB2/SMB3** 网络驱动器映射以及内置 **HTTP / WebDAV 文件共享服务器**，在平板、桌面模式与大屏设备上提供桌面级文件管理体验。
 
-> 当前版本：**v4.0**（`versionName 4.0` / `versionCode 27`） · 最新安装包见 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest)
+> 当前版本：**v4.1**（`versionName 4.1` / `versionCode 28`） · 最新安装包见 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest)
 
 ---
 
 ## 下载与安装
 
-- 前往 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest) 下载最新安装包 `WinExplorer-v4.0-release.apk`；若 Release 页面尚未更新到 v4.0，可按下方教程从源码构建。
+- 前往 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest) 下载最新安装包 `WinExplorer-v4.1-release.apk`；若 Release 页面尚未更新到 v4.1，可按下方教程从源码构建。
 - Release 包经过 R8 混淆与资源裁剪，体积约 **1.95 MB**，使用调试签名（APK Signature Scheme v2/v3），可直接安装。
 - 系统要求：**Android 8.0+（minSdk 26）**。
 
@@ -169,8 +169,8 @@ Windows PowerShell 下执行：
 3. 点击 **启动局域网共享**，界面显示本机局域网地址（例如 `http://192.168.1.66:5280/`），可点击 **复制地址**。
 4. **在 Windows 电脑端访问**：
    - **方式 A（浏览器访问）**：在浏览器地址栏粘贴 `http://192.168.1.66:5280/`，即可浏览、下载或网页上传文件。
-   - **方式 B（资源管理器挂载）**：打开「此电脑」→ 右键空白处 → **添加一个网络位置** → 输入共享地址即可挂载。
-     > **Windows WebDAV 提示**：Windows 11 默认的 `WebClient` 服务通过 `http://` 挂载并开启 Basic Auth 时可能被拦截。局域网内建议关闭密码保护直接挂载，或将注册表 `HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\WebClient\Parameters\BasicAuthLevel` 设为 `2` 后重启 WebClient 服务。
+   - **方式 B（资源管理器挂载）**：打开「此电脑」→ 右键空白处 → **添加一个网络位置** → 输入共享地址即可挂载；也可点击共享卡片上的 **Windows 挂载** 查看步骤并一键复制命令。
+     > **Windows WebDAV 提示**：若提示「输入的文件夹似乎无效」，多为 Windows 11 默认未启动 WebDAV 重定向器服务 `WebClient`。在管理员 PowerShell 执行 `Set-Service -Name WebClient -StartupType Automatic; Start-Service -Name WebClient`；若共享开启了密码保护，在可信局域网内还需执行 `reg add "HKLM\SYSTEM\CurrentControlSet\Services\WebClient\Parameters" /v BasicAuthLevel /t REG_DWORD /d 2 /f` 并重启 `WebClient` 服务（明文 HTTP 传递凭据，公网请改用 HTTPS 或关闭密码）。失败后 Windows 会缓存约 60 秒，请稍等重试。
 
 ### 四、压缩、解压与预览
 - **压缩**：选中文件/文件夹 → 工具栏「更多」或右键 → **压缩为...** → 选择 ZIP / 7Z / TAR 并输入压缩包名称。
@@ -298,6 +298,7 @@ WinExplorer/
 
 | 版本 | 日期 | 主要更新 |
 | :--- | :--- | :--- |
+| **v4.1** | 2026-12-19 | 修复 Windows「添加网络位置」挂载本机共享报「输入的文件夹似乎无效」：WebDAV PROPFIND 响应按 IIS 风格补全 Windows MiniRedirector 所需属性（`D:resourcetype` / `getcontentlength` 含目录 0 值 / `getcontenttype` / `getlastmodified` RFC 1123 GMT / `creationdate` ISO 8601 / `getetag` / `supportedlock` / `lockdiscovery`），全部元素显式 `D:` 前缀并改用 `text/xml; charset="utf-8"`，OPTIONS/LOCK/207/GET/HTML/错误响应补齐 `Date` 头与 `MS-Author-Via: DAV`、`Timeout` 头；网络页共享卡片新增「Windows 挂载」帮助对话框，提供地址复制、`net use` 命令、启动 `WebClient` 与放行 `BasicAuthLevel=2` 的命令一键复制；共享默认名称对内部存储显示为「内部存储」；新增 `WebDavXml` 与 `ShareHelpLogic` 10 项单测（共 77 项全过） |
 | **v4.0** | 2026-12-19 | 功能扩展与性能优化：新增内置文本/代码编辑器（语法高亮、UTF-8/UTF-16/GBK 编码探测与保存、大文件只读截断、超长文本关闭高亮）；压缩包内浏览与按需提取（ZIP/7Z/TAR/RAR 树形目录、筛选、文本预览、提取选中项并带进度/取消/Zip Slip 防护、索引 LRU 缓存）；内置终端/ADB Shell（AIDL `execShellCommand`、工具栏单按钮与空白右键「在终端中打开」、默认当前目录、超时与输出上限）；空间分析与重复文件查找（分类占用条、Top 30、筛选定位、同大小候选 SHA-256 去重、默认保留每组一份、确认删除）；WebDAV 客户端与统一远程连接管理（网络页「连接管理」与 WebDAV 分区、Keystore 加密凭据、浏览/上传/下载/重命名/删除/建目录/新建文件/粘贴）；性能优化（归档索引 LRU、编辑器与预览读取上限、空间扫描上限与进度节流、终端输出限流、WebDAV 流式传输与超时）；新增 19 项单测（共 67 项全过） |
 | **v3.5** | 2026-12-19 | 打开文件行为升级：已设置默认打开方式（按扩展名记忆）时直接以默认应用打开，未设置时弹出「打开方式」对话框（应用列表 + 「设为默认打开方式」复选框，首次打开默认勾选；按钮为「设为默认并打开 / 仅打开」）；通过「打开方式…」再次打开且已有默认时复选框默认不勾选避免误改默认；「选择默认打开方式」模式保持仅设置不打开；新增 `DefaultAppPickerLogic` 与 2 项单元测试（共 48 项） |
 | **v3.4** | 2026-12-19 | 修复切换/关闭标签页或导航时目录加载态残留：切换标签取消未完成的目录加载任务，带 `isLoading` 的快照切回时自动重新加载被中断的目录（`ExplorerStateLogic.resumeTabLoading`），虚拟根残留加载态复位；新建/关闭标签与前进/后退/跳转同步清理加载态并取消旧加载任务；合并/拖出标签恢复时清除残留加载态（新增 2 项单测，共 46 项） |
