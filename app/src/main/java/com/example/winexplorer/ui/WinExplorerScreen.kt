@@ -1,5 +1,8 @@
 package com.example.winexplorer.ui
 
+import com.example.winexplorer.TabDragDescriptor
+import com.example.winexplorer.TabDropSide
+import com.example.winexplorer.TabMergeLogic
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -13,6 +16,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -46,14 +50,20 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draganddrop.DragAndDropEvent
+import androidx.compose.ui.draganddrop.DragAndDropTarget
+import androidx.compose.ui.draganddrop.toAndroidDragEvent
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
@@ -106,6 +116,19 @@ interface WinExplorerActions {
     fun newTab()
     fun closeTab(tabId: String)
     fun popOutTab(tabId: String)
+
+    /** 开始跨窗口拖拽：登记标签状态并返回 ClipData 描述；失败返回 null */
+    fun prepareTabMergeDrag(tabId: String): TabDragDescriptor?
+
+    /** 目标窗口接受合并落点：按目标标签左/右侧插入并激活，返回是否成功 */
+    fun acceptTabMergeDrop(descriptor: TabDragDescriptor, targetTabId: String, side: TabDropSide): Boolean
+
+    /** 拖拽中标签离开原始位置达到分离距离：立即结束拖拽并分离为独立窗口 */
+    fun detachTabDuringDrag(token: String)
+
+    /** 来源窗口拖拽会话结束（未被目标接受时按是否出窗 / 离开原始位置距离决定取消或分离为独立窗口） */
+    fun onTabMergeDragEnded(token: String, shouldDetach: Boolean)
+
     fun nextTab()
     fun setViewMode(mode: ViewMode)
     fun setRightPaneMode(mode: RightPaneMode)
@@ -194,6 +217,7 @@ fun WinExplorerScreen(
     modifier: Modifier = Modifier,
     focusRequester: FocusRequester = remember { FocusRequester() },
     onFontSettingsApplied: () -> Unit = {},
+    windowId: String = "",
     tabs: List<ExplorerTabUi> = emptyList(),
     activeTabId: String = "",
     onTextInputFocusChanged: (Boolean) -> Unit = {},
@@ -322,6 +346,94 @@ fun WinExplorerScreen(
         activeDialog = ActiveDialog.EXTRACT_ARCHIVE
     }
 
+    // 来源窗口自跟踪：仅接收本窗口发起的拖拽会话，用于分离判定
+    // （1）拖拽中离开原始位置达到阈值（纵向离开标签栏）→ 立即结束拖拽并分离为独立窗口；
+    // （2）拖拽结束未被其他窗口接受时：离开过窗口或最终位置距原始位置达到阈值 → 分离，
+    //     否则视为在原始位置附近取消，标签保持原样。
+    // 原始位置（拖拽标签中心）与最近指针位置为普通可变字段，避免拖拽移动频繁触发重组。
+    val dragTracker = remember(windowId) { TabDragTracker() }
+    val dragDetachThresholdPx = with(LocalDensity.current) {
+        TabMergeLogic.TAB_DETACH_DISTANCE_DP.dp.toPx()
+    }
+    val hostView = LocalView.current
+    val rootActionsLatest = rememberUpdatedState(actions)
+    val selfDragTarget = remember(windowId) {
+        object : DragAndDropTarget {
+            private var selfToken: String? = null
+            private var leftSourceWindow = false
+            private var detachedDuringDrag = false
+
+            private fun decode(event: DragAndDropEvent): TabDragDescriptor? = event.tabMergeDescriptor()
+
+            override fun onStarted(event: DragAndDropEvent) {
+                val descriptor = decode(event)
+                selfToken = if (descriptor != null && descriptor.sourceWindowId == windowId) {
+                    descriptor.token
+                } else {
+                    null
+                }
+                leftSourceWindow = false
+                detachedDuringDrag = false
+                dragTracker.lastPosition = null
+            }
+
+            override fun onEntered(event: DragAndDropEvent) {
+                if (selfToken != null) leftSourceWindow = false
+            }
+
+            override fun onMoved(event: DragAndDropEvent) {
+                val token = selfToken ?: return
+                leftSourceWindow = false
+                if (detachedDuringDrag) return
+                val androidEvent = event.toAndroidDragEvent()
+                val current = Offset(androidEvent.x, androidEvent.y)
+                dragTracker.lastPosition = current
+                val origin = dragTracker.origin ?: return
+                if (TabMergeLogic.shouldDetachDuringDrag(origin.y, current.y, dragDetachThresholdPx)) {
+                    // 离开原始位置达到分离距离：主动结束系统拖拽并立即分离为独立窗口
+                    detachedDuringDrag = true
+                    selfToken = null
+                    runCatching { hostView.cancelDragAndDrop() }
+                    rootActionsLatest.value.detachTabDuringDrag(token)
+                }
+            }
+
+            override fun onExited(event: DragAndDropEvent) {
+                if (selfToken != null) leftSourceWindow = true
+            }
+
+            override fun onDrop(event: DragAndDropEvent): Boolean = false
+
+            override fun onEnded(event: DragAndDropEvent) {
+                val token = selfToken
+                val origin = dragTracker.origin
+                val last = dragTracker.lastPosition
+                val left = leftSourceWindow
+                val detached = detachedDuringDrag
+                selfToken = null
+                leftSourceWindow = false
+                detachedDuringDrag = false
+                dragTracker.origin = null
+                dragTracker.lastPosition = null
+                if (token == null || detached) return
+                // 原始位置缺失（未记录到标签坐标）时仅按是否拖出窗口判定，避免以 (0,0) 为基准误判
+                val shouldDetach = if (origin == null) {
+                    left
+                } else {
+                    TabMergeLogic.shouldDetachOnRelease(
+                        originX = origin.x,
+                        originY = origin.y,
+                        x = last?.x ?: origin.x,
+                        y = last?.y ?: origin.y,
+                        thresholdPx = dragDetachThresholdPx,
+                        leftSourceWindow = left
+                    )
+                }
+                rootActionsLatest.value.onTabMergeDragEnded(token, shouldDetach)
+            }
+        }
+    }
+
     CompositionLocalProvider(
         LocalRequestShare provides openShareDialog,
         LocalRequestCompress provides openCompressDialog,
@@ -335,6 +447,13 @@ fun WinExplorerScreen(
                 .background(win11.windowBackground)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .focusRequester(focusRequester)
+                .dragAndDropTarget(
+                    shouldStartDragAndDrop = { event ->
+                        val descriptor = event.tabMergeDescriptor()
+                        descriptor != null && windowId.isNotBlank() && descriptor.sourceWindowId == windowId
+                    },
+                    target = selfDragTarget
+                )
         ) {
             val isCompact = maxWidth < 720.dp
 
@@ -344,10 +463,14 @@ fun WinExplorerScreen(
                     ExplorerTabBar(
                         tabs = tabs,
                         activeTabId = activeTabId,
+                        windowId = windowId,
                         onSelectTab = actions::selectTab,
                         onNewTab = actions::newTab,
                         onCloseTab = actions::closeTab,
-                        onPopOutTab = actions::popOutTab
+                        onPopOutTab = actions::popOutTab,
+                        onPrepareMergeDrag = actions::prepareTabMergeDrag,
+                        onAcceptMergeDrop = actions::acceptTabMergeDrop,
+                        onTabDragOrigin = { origin -> dragTracker.origin = origin }
                     )
                 }
 
@@ -954,6 +1077,10 @@ private val noOpActions = object : WinExplorerActions {
     override fun newTab() {}
     override fun closeTab(tabId: String) {}
     override fun popOutTab(tabId: String) {}
+    override fun prepareTabMergeDrag(tabId: String): TabDragDescriptor? = null
+    override fun acceptTabMergeDrop(descriptor: TabDragDescriptor, targetTabId: String, side: TabDropSide): Boolean = false
+    override fun detachTabDuringDrag(token: String) {}
+    override fun onTabMergeDragEnded(token: String, shouldDetach: Boolean) {}
     override fun nextTab() {}
     override fun setViewMode(mode: ViewMode) {}
     override fun setRightPaneMode(mode: RightPaneMode) {}
@@ -1030,4 +1157,10 @@ private fun WinExplorerPhoneDarkPreview() {
             actions = noOpActions
         )
     }
+}
+
+/** 标签拖拽位置跟踪（根坐标）：原始标签中心与最近一次指针位置，供分离窗口的距离判定使用 */
+private class TabDragTracker {
+    var origin: Offset? = null
+    var lastPosition: Offset? = null
 }

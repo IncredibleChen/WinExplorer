@@ -1,7 +1,9 @@
 package com.example.winexplorer
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ExplorerStateLogicTest {
@@ -111,6 +113,34 @@ class ExplorerStateLogicTest {
     fun toggleItemInSelectionAddsAndRemoves() {
         assertEquals(setOf("/a", "/b"), ExplorerStateLogic.toggleItemInSelection(setOf("/a"), "/b"))
         assertEquals(setOf("/a"), ExplorerStateLogic.toggleItemInSelection(setOf("/a", "/b"), "/b"))
+    }
+
+    @Test
+    fun resumeTabLoadingRequestsReloadForInterruptedDirectoryLoad() {
+        val loading = ExplorerUiState(
+            currentPath = "/storage/emulated/0/Download",
+            isLoading = true
+        )
+        val (resolved, needReload) = ExplorerStateLogic.resumeTabLoading(loading)
+        assertTrue(needReload)
+        assertEquals(loading, resolved)
+
+        val idle = ExplorerUiState(currentPath = "/storage/emulated/0/Download", isLoading = false)
+        val (unchanged, noReload) = ExplorerStateLogic.resumeTabLoading(idle)
+        assertFalse(noReload)
+        assertEquals(idle, unchanged)
+    }
+
+    @Test
+    fun resumeTabLoadingClearsStaleFlagOnVirtualRoots() {
+        listOf(ExplorerUiState.THIS_PC_PATH, ExplorerUiState.NETWORK_PATH).forEach { path ->
+            val (resolved, needReload) = ExplorerStateLogic.resumeTabLoading(
+                ExplorerUiState(currentPath = path, isLoading = true)
+            )
+            assertFalse("虚拟根不应触发目录加载重试: $path", needReload)
+            assertFalse("虚拟根残留加载态应被复位: $path", resolved.isLoading)
+            assertEquals(path, resolved.currentPath)
+        }
     }
 
     @Test

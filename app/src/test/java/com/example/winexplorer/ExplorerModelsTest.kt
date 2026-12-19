@@ -87,6 +87,34 @@ class ExplorerModelsTest {
     }
 
     @Test
+    fun volumeUsedFractionClampsAndHandlesUnknownCapacity() {
+        fun volume(total: Long, available: Long) = StorageVolumeParcel(
+            id = "v", label = "U 盘", path = "/storage/v",
+            totalBytes = total, availableBytes = available,
+            isPrimary = false, isRemovable = true
+        )
+
+        val normal = volume(total = 100L, available = 25L)
+        assertEquals(75L, normal.usedBytes)
+        assertEquals(0.75f, normal.usedFraction, 0.0001f)
+
+        // 可用容量大于总量（异常数据）：已用按 0 处理，比例不高亮溢出
+        val overAvailable = volume(total = 100L, available = 150L)
+        assertEquals(0L, overAvailable.usedBytes)
+        assertEquals(0f, overAvailable.usedFraction, 0.0001f)
+
+        // 负可用容量：已用按满盘处理
+        val negativeAvailable = volume(total = 100L, available = -5L)
+        assertEquals(100L, negativeAvailable.usedBytes)
+        assertEquals(1f, negativeAvailable.usedFraction, 0.0001f)
+
+        // 容量未知（0）：不绘制比例
+        val unknown = volume(total = 0L, available = 0L)
+        assertEquals(0L, unknown.usedBytes)
+        assertEquals(0f, unknown.usedFraction, 0.0001f)
+    }
+
+    @Test
     fun displayNameHidesExtensionOnlyForFiles() {
         assertEquals("report", file("report.txt").displayName(showExtensions = false))
         assertEquals("report.txt", file("report.txt").displayName(showExtensions = true))

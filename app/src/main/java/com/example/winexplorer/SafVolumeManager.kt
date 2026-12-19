@@ -138,9 +138,9 @@ class SafVolumeManager(private val context: Context) {
                 while (cursor.moveToNext()) {
                     val rootId = if (idIdx >= 0) cursor.getString(idIdx) else null
                     val docId = if (docIdx >= 0) cursor.getString(docIdx) else null
-                    if (rootId.equals(volumeId, ignoreCase = true) ||
-                        docId?.substringBefore(':').equals(volumeId, ignoreCase = true)
-                    ) {
+                    val rootMatched = rootId?.trimEnd(':').equals(volumeId, ignoreCase = true)
+                    val docMatched = docId?.substringBefore(':')?.trim().equals(volumeId, ignoreCase = true)
+                    if (rootMatched || docMatched) {
                         val cap = if (capIdx >= 0 && !cursor.isNull(capIdx)) cursor.getLong(capIdx) else -1L
                         val avail = if (availIdx >= 0 && !cursor.isNull(availIdx)) cursor.getLong(availIdx) else -1L
                         if (cap > 0L && avail in 0L..cap) {
@@ -154,16 +154,23 @@ class SafVolumeManager(private val context: Context) {
         return queryStatVfsViaTree(treeUri)
     }
 
+    /**
+     * ExternalStorageProvider 未在 roots 中提供容量列时的兜底：对树内任意可打开的描述符做 fstatvfs。
+     * 目录本身通常不可 open；依次尝试树根、子目录（部分 provider 允许）与普通文件，
+     * 保证根目录只有文件夹（无文件）的 U 盘也能测出容量。
+     */
     private fun queryStatVfsViaTree(treeUri: Uri): Pair<Long, Long>? {
         val treeDocId = try {
             DocumentsContract.getTreeDocumentId(treeUri)
         } catch (_: Exception) {
             return null
         }
+        statVfsOfDocument(treeUri, treeDocId)?.let { return it }
+
         val queue = ArrayDeque<String>()
         queue.add(treeDocId)
         var scannedDirs = 0
-        while (queue.isNotEmpty() && scannedDirs < 8) {
+        while (queue.isNotEmpty() && scannedDirs < 24) {
             val dirId = queue.removeFirst()
             scannedDirs++
             val children = try {
@@ -173,25 +180,29 @@ class SafVolumeManager(private val context: Context) {
             }
             for (child in children) {
                 if (!child.isDir) {
-                    val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, child.docId)
-                    try {
-                        context.contentResolver.openFileDescriptor(docUri, "r")?.use { pfd ->
-                            val st = Os.fstatvfs(pfd.fileDescriptor)
-                            val frSize = if (st.f_frsize > 0L) st.f_frsize else st.f_bsize
-                            val total = st.f_blocks * frSize
-                            val avail = st.f_bavail * frSize
-                            if (total > 0L && avail in 0L..total) {
-                                return total to avail
-                            }
-                        }
-                    } catch (_: Exception) {
-                    }
-                } else if (queue.size < 16) {
+                    statVfsOfDocument(treeUri, child.docId)?.let { return it }
+                } else if (queue.size < 64) {
+                    statVfsOfDocument(treeUri, child.docId)?.let { return it }
                     queue.add(child.docId)
                 }
             }
         }
         return null
+    }
+
+    private fun statVfsOfDocument(treeUri: Uri, docId: String): Pair<Long, Long>? {
+        val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
+        return try {
+            context.contentResolver.openFileDescriptor(docUri, "r")?.use { pfd ->
+                val st = Os.fstatvfs(pfd.fileDescriptor)
+                val frSize = if (st.f_frsize > 0L) st.f_frsize else st.f_bsize
+                val total = st.f_blocks * frSize
+                val avail = st.f_bavail * frSize
+                if (total > 0L && avail in 0L..total) total to avail else null
+            }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     fun listDirectory(path: String): Result<List<FileItemParcel>> {

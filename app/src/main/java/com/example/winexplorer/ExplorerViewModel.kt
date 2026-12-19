@@ -14,14 +14,23 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.UUID
 
-/** 标签页：每页持有独立的导航 / 目录 / 选择状态，全局显示设置由 ViewModel 合并 */
-data class ExplorerTab(val id: String, val state: ExplorerUiState)
+/**
+ * 标签页：每页持有独立的导航 / 目录 / 选择状态，全局显示设置由 ViewModel 合并。
+ * [originKey] 跨窗口标识同一标签页（拖出为独立窗口 / 合并回其他窗口时用于恢复与去重）。
+ */
+data class ExplorerTab(
+    val id: String,
+    val state: ExplorerUiState,
+    val originKey: String = UUID.randomUUID().toString()
+)
 
 /** 硬件快捷键触发的界面请求计数（Compose 侧监听变化后打开对应弹窗 / 聚焦输入框） */
 data class ExplorerKeyRequests(
@@ -30,7 +39,8 @@ data class ExplorerKeyRequests(
     val newFolderTick: Int = 0,
     val propertiesTick: Int = 0,
     val editPathTick: Int = 0,
-    val focusSearchTick: Int = 0
+    val focusSearchTick: Int = 0,
+    val focusWindowTick: Int = 0
 )
 
 /** 标签页标题：与 Windows 资源管理器一致，取当前文件夹名或特殊位置名称。 */
@@ -72,6 +82,14 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
     val activeTabId: StateFlow<String> = _activeTabId.asStateFlow()
     private var tabIdCounter = 1
 
+    /** 每个窗口（Activity 实例）唯一标识：跨窗口拖拽时用于拒绝拖回自身与校验来源 */
+    val windowId: String = UUID.randomUUID().toString()
+
+    /** 当前窗口作为拖动来源时正在进行的标签页拖拽（用于落点未接受时回退为弹出独立窗口） */
+    private var activeMergeDragToken: String? = null
+    private var activeMergeDragOriginKey: String? = null
+    private var activeMergeDragTabId: String? = null
+
     private val _keyRequests = MutableStateFlow(ExplorerKeyRequests())
     val keyRequests: StateFlow<ExplorerKeyRequests> = _keyRequests.asStateFlow()
 
@@ -89,8 +107,11 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
 
     /** 宿主回调：Toast、新窗口、SAF 授权选择器、Activity 是否处于可拉起系统界面的 RESUMED 状态 */
     var onToast: ((String) -> Unit)? = null
-    var onOpenNewWindow: ((String) -> Unit)? = null
+    /** 打开新窗口（path, popOutToken）；返回是否成功启动，失败时原窗口不关闭 */
+    var onOpenNewWindow: ((String, String?) -> Boolean)? = null
     var onSafAccessRequested: ((targetPath: String, volumeId: String?) -> Unit)? = null
+    /** 当前窗口应整体关闭（最后一个标签拖出或合并完成后由 Activity 结束任务） */
+    var onFinishWindow: (() -> Unit)? = null
     var canLaunchSafPicker: () -> Boolean = { false }
 
     private var contentSearchJob: Job? = null
@@ -103,6 +124,42 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
 
     private companion object {
         val OFFICE_AUTHOR_EXTENSIONS = setOf("docx", "docm", "xlsx", "xlsm", "pptx", "pptm")
+    }
+
+    init {
+        // 监听跨窗口合并结果：仅处理本窗口发起的拖拽 token，合并成功后移除来源标签或关闭窗口
+        viewModelScope.launch {
+            TabTransferRegistry.outcomes.collect { outcomes ->
+                handleMergeOutcomes(outcomes)
+            }
+        }
+    }
+
+    private fun handleMergeOutcomes(outcomes: Map<String, TabTransferRegistry.MergeOutcome>) {
+        val token = activeMergeDragToken ?: return
+        val outcome = outcomes[token] ?: return
+        if (outcome.sourceWindowId != windowId) return
+        activeMergeDragToken = null
+        TabTransferRegistry.consumeOutcome(token)
+        if (!outcome.accepted) {
+            activeMergeDragOriginKey = null
+            activeMergeDragTabId = null
+            return
+        }
+        val originKey = activeMergeDragOriginKey ?: outcome.originKey
+        val draggedTabId = activeMergeDragTabId
+        activeMergeDragOriginKey = null
+        activeMergeDragTabId = null
+        val index = _tabs.value.indexOfFirst {
+            (draggedTabId != null && it.id == draggedTabId) || it.originKey == originKey
+        }
+        if (index < 0) return
+        if (_tabs.value.size <= 1) {
+            // 唯一标签已合并进目标窗口：关闭来源窗口
+            onFinishWindow?.invoke()
+        } else {
+            closeTab(_tabs.value[index].id)
+        }
     }
 
     // ---------------------------------------------------------------------
@@ -129,9 +186,27 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
     }
 
     /** 使用 Activity 解析出的启动路径与持久化的文件夹/视图选项初始化第一个标签页（仅首次创建时执行） */
-    fun initialize(startPath: String, folderOptions: FolderOptionsState, viewDefaults: FolderViewDefaults?) {
+    fun initialize(
+        startPath: String,
+        folderOptions: FolderOptionsState,
+        viewDefaults: FolderViewDefaults?,
+        popOutToken: String? = null
+    ) {
         // Activity 因配置变化（深色模式/字体缩放等）重建时 ViewModel 仍存活，保留已有标签页与状态
         if (_tabs.value.isNotEmpty()) return
+        if (popOutToken != null) {
+            // 由标签拖出创建的独立窗口：恢复完整标签状态（导航栈 / 选择 / 搜索 / 视图设置等）
+            val record = TabTransferRegistry.claimPopped(popOutToken)
+            if (record != null) {
+                // 拖出瞬间若原标签正在加载，新窗口不继承加载态（随后由 onInitialLoad 重新加载）
+                val restored = record.state.copy(isLoading = false)
+                _activeTabId.value = "tab-1"
+                tabIdCounter = 1
+                _tabs.value = listOf(ExplorerTab("tab-1", restored, record.originKey))
+                _uiState.value = restored
+                return
+            }
+        }
         val initial = ExplorerUiState(currentPath = startPath).copy(
             folderOptions = folderOptions,
             isCompactView = folderOptions.compactView,
@@ -166,6 +241,7 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
         onToast = null
         onOpenNewWindow = null
         onSafAccessRequested = null
+        onFinishWindow = null
         canLaunchSafPicker = { false }
     }
 
@@ -252,10 +328,12 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
                 lastSelectedAnchorPath = null,
                 searchQuery = "",
                 contentMatches = emptySet(),
+                isLoading = false,
                 errorMessage = null
             )
         }
         contentSearchJob?.cancel()
+        directoryLoadJob?.cancel()
         recordVisitedFolder(normalized)
         refreshPathContent(normalized, forceScanNetwork = currentState.discoveredHosts.isEmpty())
     }
@@ -273,10 +351,12 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
                 lastSelectedAnchorPath = null,
                 searchQuery = "",
                 contentMatches = emptySet(),
+                isLoading = false,
                 errorMessage = null
             )
         }
         contentSearchJob?.cancel()
+        directoryLoadJob?.cancel()
         recordVisitedFolder(target)
         refreshPathContent(target, forceScanNetwork = false)
     }
@@ -294,10 +374,12 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
                 lastSelectedAnchorPath = null,
                 searchQuery = "",
                 contentMatches = emptySet(),
+                isLoading = false,
                 errorMessage = null
             )
         }
         contentSearchJob?.cancel()
+        directoryLoadJob?.cancel()
         recordVisitedFolder(target)
         refreshPathContent(target, forceScanNetwork = false)
     }
@@ -410,9 +492,16 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
         if (tabId == _activeTabId.value) return
         val tab = _tabs.value.firstOrNull { it.id == tabId } ?: return
         contentSearchJob?.cancel()
-        val merged = tab.state.withGlobalSettings(currentState)
+        // 取消上一个标签尚未完成的目录加载，避免其延迟结果/加载态影响切换后的标签
+        directoryLoadJob?.cancel()
+        // 目标标签若在之前的加载途中被切走（isLoading 保留为 true），切回后重新加载
+        val (tabState, pendingReload) = ExplorerStateLogic.resumeTabLoading(tab.state)
+        val merged = tabState.withGlobalSettings(currentState)
         _activeTabId.value = tabId
         setState(merged)
+        if (pendingReload) {
+            loadDirectory(merged.currentPath, allowAutoSafPrompt = false)
+        }
     }
 
     /** 新建标签页：默认打开「此电脑」，继承当前显示设置与权限状态。 */
@@ -420,6 +509,8 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
         val global = currentState
         val fresh = ExplorerUiState(currentPath = ExplorerUiState.THIS_PC_PATH).withGlobalSettings(global)
         contentSearchJob?.cancel()
+        // 旧标签的加载被离开时中断：其 isLoading 保留，切回该标签时由 resumeTabLoading 触发重新加载
+        directoryLoadJob?.cancel()
         val id = "tab-${++tabIdCounter}"
         val tab = ExplorerTab(id, fresh)
         _tabs.value = _tabs.value + tab
@@ -438,21 +529,175 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
         _tabs.value = remaining
         if (tabId == _activeTabId.value) {
             contentSearchJob?.cancel()
+            directoryLoadJob?.cancel()
             val next = remaining.getOrElse(idx) { remaining.last() }
             _activeTabId.value = next.id
-            _uiState.value = next.state
+            val (nextState, pendingReload) = ExplorerStateLogic.resumeTabLoading(next.state)
+            setState(nextState)
+            if (pendingReload) {
+                loadDirectory(nextState.currentPath, allowAutoSafPrompt = false)
+            }
         }
     }
 
-    /** 将标签页弹出为独立窗口（新任务窗口），多标签时原窗口移除该标签。 */
+    /**
+     * 将标签页弹出为独立窗口（新任务窗口）：
+     * 完整状态与 originKey 暂存在 TabTransferRegistry，新窗口按 token 领取恢复；
+     * 多标签时原窗口移除该标签并保持激活相邻标签；若它是唯一标签则迁移并关闭原窗口。
+     */
     fun popOutTab(tabId: String) {
         val tab = _tabs.value.firstOrNull { it.id == tabId } ?: return
-        val path = tab.state.currentPath
-        onOpenNewWindow?.invoke(path)
-        if (_tabs.value.size > 1) {
-            closeTab(tabId)
+        val openNewWindow = onOpenNewWindow ?: return
+        val merged = tab.state.withGlobalSettings(currentState)
+        val path = merged.currentPath
+        val token = "pop-${UUID.randomUUID()}"
+        TabTransferRegistry.registerPopped(
+            TabTransferRegistry.PoppedRecord(
+                token = token,
+                originKey = tab.originKey,
+                state = merged
+            )
+        )
+        val opened = openNewWindow(path, token)
+        if (!opened) {
+            TabTransferRegistry.removePopped(token)
+            return
         }
         onToast?.invoke("已在新窗口中打开：${tabTitleForPath(path)}")
+        if (_tabs.value.size <= 1) {
+            onFinishWindow?.invoke()
+        } else {
+            closeTab(tabId)
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // 跨窗口标签拖拽合并（Windows 11 标签页拖拽语义）
+    // ---------------------------------------------------------------------
+
+    /**
+     * 任意窗口拖动标签页时调用：登记最新状态并返回拖拽描述。
+     * ClipData 只携带 token 与来源窗口 id；目标窗口在落点处通过注册表取出状态。
+     */
+    fun beginTabMergeDrag(tabId: String): TabDragDescriptor? {
+        activeMergeDragToken?.let { stale -> TabTransferRegistry.removeDragPayload(stale) }
+        val tab = _tabs.value.firstOrNull { it.id == tabId } ?: return null
+        val merged = tab.state.withGlobalSettings(currentState)
+        val token = "drag-${UUID.randomUUID()}"
+        TabTransferRegistry.registerDragPayload(
+            TabTransferRegistry.DragPayload(
+                token = token,
+                tabId = tab.id,
+                originKey = tab.originKey,
+                sourceWindowId = windowId,
+                state = merged
+            )
+        )
+        activeMergeDragToken = token
+        activeMergeDragOriginKey = tab.originKey
+        activeMergeDragTabId = tab.id
+        return TabDragDescriptor(token = token, sourceWindowId = windowId, title = tabTitleForPath(merged.currentPath))
+    }
+
+    /**
+     * 目标窗口接受合并落点：
+     * - 拒绝来自自身的拖拽与缺失/不匹配的负载；
+     * - 按落点目标标签左/右侧计算插入位置（含同源副本去重，见 TabMergeLogic.buildMergedOrder）；
+     * - 恢复来源标签状态（保留导航栈/选择/搜索，叠加目标窗口全局显示设置），切换并聚焦该标签；
+     * - 通知来源窗口移除已合并标签（单标签窗口随之关闭）。
+     */
+    fun acceptTabMergeDrop(
+        descriptor: TabDragDescriptor,
+        targetTabId: String?,
+        side: TabDropSide?
+    ): Boolean {
+        if (!TabMergeLogic.isAcceptableSource(descriptor.sourceWindowId, windowId)) return false
+        val payload = TabTransferRegistry.takeDragPayload(descriptor.token) ?: return false
+        if (payload.sourceWindowId != descriptor.sourceWindowId) return false
+
+        val tabs = _tabs.value
+        val duplicate = tabs.firstOrNull { it.originKey == payload.originKey }
+        val incomingId = duplicate?.id ?: "tab-${++tabIdCounter}"
+        val orderedIds = TabMergeLogic.buildMergedOrder(
+            existingIds = tabs.map { it.id },
+            duplicateId = duplicate?.id,
+            incomingId = incomingId,
+            targetTabId = targetTabId,
+            side = side
+        )
+        val byId = tabs.associateBy { it.id }
+        // 清除来源标签可能残留的加载态，随后由 loadDirectory 重新进入加载
+        val restoredState = payload.state.withGlobalSettings(currentState).copy(isLoading = false)
+        val incomingTab = ExplorerTab(id = incomingId, state = restoredState, originKey = payload.originKey)
+        val mergedTabs = orderedIds.map { id ->
+            if (id == incomingId) incomingTab else byId.getValue(id)
+        }
+        contentSearchJob?.cancel()
+        _tabs.value = mergedTabs
+        _activeTabId.value = incomingId
+        _uiState.value = restoredState
+        _keyRequests.update { it.copy(focusWindowTick = it.focusWindowTick + 1) }
+        if (!restoredState.isVirtualRoot) {
+            loadDirectory(restoredState.currentPath, allowAutoSafPrompt = false)
+        } else {
+            loadVolumes()
+        }
+        TabTransferRegistry.reportMergeOutcome(
+            token = payload.token,
+            accepted = true,
+            sourceWindowId = payload.sourceWindowId,
+            targetWindowId = windowId,
+            originKey = payload.originKey
+        )
+        onToast?.invoke("已合并标签页：${tabTitleForPath(restoredState.currentPath)}")
+        return true
+    }
+
+    /**
+     * 拖拽过程中即分离：标签离开原始位置达到分离距离（来源窗口根视图检测，见 TabMergeLogic）时调用，
+     * 立即清理当前拖拽负载并弹出独立窗口（无需等待松手；系统拖拽会话由来源窗口主动取消）。
+     */
+    fun detachTabDuringDrag(token: String) {
+        if (activeMergeDragToken != token) return
+        val draggedTabId = activeMergeDragTabId
+        clearActiveMergeDrag()
+        TabTransferRegistry.removeDragPayload(token)
+        if (draggedTabId != null && _tabs.value.any { it.id == draggedTabId }) {
+            popOutTab(draggedTabId)
+        }
+    }
+
+    /**
+     * 来源窗口的拖拽会话结束（系统 ACTION_DRAG_ENDED）：
+     * - 已被其他窗口接受 → 由 handleMergeOutcomes 处理；
+     * - 未被接受且满足分离条件（拖出过来源窗口，或最终位置距原始位置达到分离距离）
+     *   → 分离为独立窗口（等价 Windows 拖出标签新建窗口）；
+     * - 未满足分离条件（在原始位置附近松手/取消）→ 清除拖拽状态，标签保持原样。
+     *
+     * 延迟 220ms 再判定，确保目标窗口先完成 onDrop 并写回合并结果。
+     */
+    fun onTabMergeDragEnded(token: String, shouldDetach: Boolean) {
+        if (activeMergeDragToken != token) return
+        viewModelScope.launch {
+            delay(220)
+            if (activeMergeDragToken != token) return@launch
+            val draggedTabId = activeMergeDragTabId
+            clearActiveMergeDrag()
+            TabTransferRegistry.removeDragPayload(token)
+            if (shouldDetach &&
+                draggedTabId != null &&
+                _tabs.value.any { it.id == draggedTabId }
+            ) {
+                popOutTab(draggedTabId)
+            }
+        }
+    }
+
+    /** 清除当前拖拽会话的本地跟踪状态（不触碰注册表） */
+    private fun clearActiveMergeDrag() {
+        activeMergeDragToken = null
+        activeMergeDragOriginKey = null
+        activeMergeDragTabId = null
     }
 
     /** 切换到下一个标签页（Ctrl+Tab 循环）。 */
@@ -777,7 +1022,9 @@ class ExplorerViewModel(application: Application) : AndroidViewModel(application
         safPromptedVolumeIds.retainAll(currentExtIds)
 
         val previousIds = knownExternalVolumeIds
-        knownExternalVolumeIds = currentExtIds
+        // 累积记录已发现过的外置卷 id：Shizuku 服务重连/卷扫描结果偶发缺少某卷时，
+        // 不把它误判为「新插入设备」而反复触发自动授权或弹出 SAF 选择器。
+        knownExternalVolumeIds = (previousIds ?: emptySet()) + currentExtIds
         if (previousIds == null) {
             return false
         }

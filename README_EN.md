@@ -4,13 +4,13 @@
 
 **WinExplorer** is an Android file manager built with **Kotlin + Jetpack Compose + Material 3**. It recreates the Fluent visuals, flyout motion and keyboard/mouse workflow of **Windows 11 File Explorer**, and combines **Shizuku** privileged access, **SMB2/SMB3** network drive mapping and a built-in **HTTP / WebDAV file sharing server** to deliver a desktop-class file management experience on tablets, desktop-mode devices and large screens.
 
-> Current version: **v2.9** (`versionName 2.9` / `versionCode 20`) · Latest APK available at [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest)
+> Current version: **v3.4** (`versionName 3.4` / `versionCode 25`) · Latest APK available at [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest)
 
 ---
 
 ## Download & Installation
 
-- Download the latest APK `WinExplorer-v2.9-release.apk` from [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest); if the Release page is not yet updated to v2.9, build from source using the instructions below.
+- Download the latest APK `WinExplorer-v3.4-release.apk` from [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest); if the Release page is not yet updated to v3.4, build from source using the instructions below.
 - The Release build is optimized with R8 minification and resource shrinking, weighs about **1.95 MB**, and is signed with the debug key (APK Signature Scheme v2/v3) for direct installation.
 - Requirements: **Android 8.0+ (minSdk 26)**.
 
@@ -26,7 +26,12 @@
 
 ### 2. Tabs & Multi-Window
 - In-app tabs: create, switch, close and context menus, with a placeholder exit animation when closing.
-- Drag a tab downward past a threshold to pop it out as a separate window; `Ctrl+N` opens the current folder in a new window.
+- Windows 11 style tab dragging (drag any tab with mouse/touch past touch slop to start system DragAndDrop):
+  - Drop on another WinExplorer window's tab bar: the left/right half of the tab under the cursor (32% edge zones) decides insertion before or after that tab, with a 2dp accent insertion indicator while hovering. Releasing merges the tab into the target window, activates it and shows its content while both windows' tabs appear in the tab bar; the source window removes the tab or closes itself if it was the only tab.
+  - Leaving the original position by the detach distance while dragging (72dp vertically out of the tab strip): the system drag ends immediately and the tab pops out into its own window, without dragging outside the window or releasing first.
+  - Releasing without an accepting window: if the drag left the source window, or the release position is at least 72dp away from the original position (any direction), the tab pops out into a separate window (migrating full tab state; multi-tab source removes the tab, single-tab source moves and closes).
+  - Releasing near the original position or cancelling: the tab stays unchanged and the indicator clears; the context menu "Open tab in new window" and `Ctrl+N` remain available.
+- Tab state is preserved across windows: path, items, back/forward stacks, selection, search query and view settings travel with the tab; same-origin tabs are deduplicated.
 - Multiple windows share the same manager instances, with reference-counted Shizuku client lifecycle; standard fullscreen mode launches a new task, while freeform/desktop mode shows floating windows.
 
 ### 3. Views & Column Management
@@ -213,6 +218,8 @@ WinExplorer/
 │       ├── java/com/example/winexplorer/
 │       │   ├── MainActivity.kt                   # Activity host: lifecycle, permission/SAF launchers, broadcasts, external app launching & action routing
 │       │   ├── ExplorerViewModel.kt              # ViewModel + StateFlow: UI state, tabs, navigation/selection/sorting, directory loading & content search
+│       │   ├── TabMergeLogic.kt                  # Cross-window tab merge pure logic: drop-zone resolution, insertion order, dedup, ClipData codec
+│       │   ├── TabTransferRegistry.kt            # Cross-window tab handoff registry: pop-out state handoff, drag payload and merge outcome
 │       │   ├── ExplorerStateLogic.kt             # Pure state logic (selection / path normalization / sort toggle), JVM-testable
 │       │   ├── ExplorerDialogStates.kt           # Open-with / Office-created dialog state (survives config changes)
 │       │   ├── DisplaySettingsLogic.kt           # 4K UI scale & frame-rate mode selection pure logic (JVM-testable)
@@ -250,7 +257,7 @@ WinExplorer/
 │       │       ├── NetworkPane.kt                # Network view, share status cards, drive/host cards
 │       │       ├── NetworkDialogs.kt             # Map network drive & file sharing dialogs
 │       │       ├── WinExplorerDialogs.kt         # Open-with / compress / text input / delete / properties / Office-created dialogs
-│       │       ├── ExplorerTabBar.kt             # Tab bar (create/switch/close animation/drag out as window)
+│       │       ├── ExplorerTabBar.kt             # Tab bar (create/switch/close/drag merge across windows & insertion indicator)
 │       │       ├── DetailsColumns.kt             # Column width model, resize handles, header menu, choose columns
 │       │       ├── Win11Flyout.kt                # Win11 flyout menu core (positioning/motion/menu rows)
 │       │       ├── Win11Menus.kt                 # DropdownMenu/DropdownMenuItem/AlertDialog compatibility & dialog animation
@@ -284,6 +291,11 @@ WinExplorer/
 
 | Version | Date | Highlights |
 | :--- | :--- | :--- |
+| **v3.4** | 2026-12-19 | Fixed stale directory loading state when switching/closing tabs or navigating: switching tabs cancels the pending directory load, a tab snapshot still marked `isLoading` reloads its interrupted directory when restored (`ExplorerStateLogic.resumeTabLoading`), and stale loading flags on virtual roots are cleared; new/close tab and back/forward/navigate clear loading state and cancel the old load job; merging/pop-out restores no longer carry a stale loading flag (2 new unit tests, 46 total) |
+| **v3.3** | 2026-12-19 | Fixed missing external USB drive capacity and occasional empty folders after refresh: volume discovery now probes `/mnt/media_rw` mount points via `StatFs` without requiring a readable directory listing (Shizuku service and `/proc/mounts` scan), the app also tries direct `StatFs` on candidate paths, SAF root capacity lookup is hardened (root id trim, fstatvfs on root/dirs/files, larger traversal), and same-path volumes are merged to backfill capacity; `FileUserService.lastError` is now volatile instead of ThreadLocal so errors survive the Binder thread pool, `listDirectorySync` no longer falls back to `listFiles` which could report access failure as an empty folder; local fallback refuses FUSE pseudo-empty listings for Scoped Storage restricted paths (external volumes, Android/data, Android/obb); discovered external volume ids accumulate to avoid re-triggering auto authorization on flapping scans; the drive tile now derives free space from the same used-bytes basis as the bar and wraps to two lines |
+| **v3.2** | 2026-12-19 | Upgraded tab detach logic from "release outside the window" to "leaving the original position by a set distance (72dp)": during a drag, moving 72dp vertically out of the tab strip immediately cancels the system drag and pops the tab out into its own window; on release without a merge, detaches if the drag left the source window or ended at least 72dp from the original position (any direction), while releasing near the original position still cancels; horizontal drags along the tab strip do not trigger live detach, preserving cross-window merge; added `TabMergeLogic.shouldDetachDuringDrag` / `shouldDetachOnRelease` and 2 unit tests (43 total) |
+| **v3.1** | 2026-12-19 | Fixed cross-window tab merge not triggering at all: in `ACTION_DRAG_STARTED` the platform only provides `ClipDescription` (`ClipData` is null), so the previous `shouldStartDragAndDrop` always rejected the drag; the encoded drag identity is now carried in `ClipDescription.label` and `ACTION_DROP` accepts label or ClipData, restoring source self-tracking and target tab-bar drop/insertion indicator |
+| **v3.0** | 2026-12-19 | Windows 11 style cross-window tab drag: dragging any tab past touch slop starts system DragAndDrop; dropping on another window's tab bar inserts before/after the tab under the left/right half with a 2dp accent insertion indicator, merges tabs, activates and shows the dropped tab's content while the source removes it (or closes if it was the only tab); releasing outside the source window falls back to popping out a new window; cancelling inside keeps the tab unchanged; full tab state (path, back/forward stacks, selection, search, view settings) travels with the tab and same-origin tabs are deduplicated; added `TabMergeLogic`, `TabTransferRegistry` and 9 unit tests (41 total) |
 | **v2.9** | 2026-12-18 | Manual UI scaling presets changed from percentages to resolution tiers: 360p / 720p / 1080p / 2K / 4K, computed as "window long-side pixels ÷ target resolution long side" (clamped 0.5×–2.0×) while Auto keeps the 4K-optimized logic; updated `DisplaySettingsLogic` and its 8 unit tests |
 | **v2.8** | 2026-12-18 | Display adaptation: new "Display" tab in Folder Options with 4K/high-DPI UI scaling (Auto 4K-optimized + 80%–150% manual presets, applied to controls and text via LocalDensity) and frame-rate limit (System / 144 / 120 / 90 / 60 / 30 Hz, selecting same-resolution display modes and persisted); added `DisplaySettingsLogic` with 8 unit tests (32 total) |
 | **v2.7** | 2026-12-17 | Stability & consistency fixes: ViewModel initialization now runs once; open-with / Office-created dialog state and temporary URI, WPS path and SAF volume state moved into the ViewModel so tabs and dialogs survive configuration changes (dark mode / font scale); host callbacks cleared when the Activity is destroyed; StateFlow collection is lifecycle-aware (paused while STOPPED); LAN share adds upload limits (2 GB per file, 64 MB free-space reserve) and canonicalPath containment against symlink escapes; all remaining Material buttons/icon buttons replaced with Win11 controls; column resize handle gains accessibility semantics and custom actions |

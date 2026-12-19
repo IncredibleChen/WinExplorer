@@ -1,5 +1,7 @@
 package com.example.winexplorer
 
+import com.example.winexplorer.TabDragDescriptor
+import com.example.winexplorer.TabDropSide
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
@@ -70,6 +72,8 @@ import java.util.UUID
 
 /** 新窗口启动时携带的目标文件夹路径（由「在不同窗口中打开不同的文件夹」触发） */
 private const val EXTRA_START_PATH = "com.example.winexplorer.extra.START_PATH"
+/** 标签页拖出时携带的注册表 token：新窗口据此恢复完整标签状态 */
+private const val EXTRA_POPOUT_TOKEN = "com.example.winexplorer.extra.POPOUT_TOKEN"
 
 class MainActivity : ComponentActivity() {
 
@@ -248,17 +252,20 @@ class MainActivity : ComponentActivity() {
         }
         val requestedStartPath = intent?.getStringExtra(EXTRA_START_PATH)
             ?.takeIf { it.isNotBlank() }
+        val popOutToken = intent?.getStringExtra(EXTRA_POPOUT_TOKEN)
+            ?.takeIf { it.isNotBlank() }
         val startPath = requestedStartPath ?: restoredPath ?: when (folderOptions.startLocation) {
             StartLocation.QUICK_ACCESS -> ExplorerUiState.DEFAULT_ROOT_PATH
             StartLocation.THIS_PC -> ExplorerUiState.THIS_PC_PATH
         }
-        viewModel.initialize(startPath, folderOptions, viewDefaults)
+        viewModel.initialize(startPath, folderOptions, viewDefaults, popOutToken)
 
         app.retainShizukuClient()
         retainedAppShizuku = true
 
         viewModel.onToast = { message -> showToast(message) }
-        viewModel.onOpenNewWindow = { path -> openFolderInNewWindow(path) }
+        viewModel.onOpenNewWindow = { path, token -> openFolderInNewWindow(path, token) }
+        viewModel.onFinishWindow = { finishAndRemoveTask() }
         viewModel.onSafAccessRequested = { path, volId ->
             viewModel.pendingSafVolumeId = volId
             try {
@@ -297,6 +304,13 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(Unit) {
                 viewModel.onInitialLoad()
                 focusRequester.requestFocus()
+            }
+
+            // 合并标签页后把输入焦点交回目标窗口（激活的标签页已由 ViewModel 切换）
+            LaunchedEffect(keyRequests.focusWindowTick) {
+                if (keyRequests.focusWindowTick > 0) {
+                    focusRequester.requestFocus()
+                }
             }
 
             BackHandler(
@@ -343,6 +357,7 @@ class MainActivity : ComponentActivity() {
                         state = uiState,
                         actions = actions,
                         focusRequester = focusRequester,
+                        windowId = viewModel.windowId,
                         tabs = tabs.map { tab ->
                             ExplorerTabUi(
                                 id = tab.id,
@@ -856,6 +871,23 @@ class MainActivity : ComponentActivity() {
 
         override fun popOutTab(tabId: String) {
             viewModel.popOutTab(tabId)
+        }
+
+        override fun prepareTabMergeDrag(tabId: String): TabDragDescriptor? =
+            viewModel.beginTabMergeDrag(tabId)
+
+        override fun acceptTabMergeDrop(
+            descriptor: TabDragDescriptor,
+            targetTabId: String,
+            side: TabDropSide
+        ): Boolean = viewModel.acceptTabMergeDrop(descriptor, targetTabId, side)
+
+        override fun detachTabDuringDrag(token: String) {
+            viewModel.detachTabDuringDrag(token)
+        }
+
+        override fun onTabMergeDragEnded(token: String, shouldDetach: Boolean) {
+            viewModel.onTabMergeDragEnded(token, shouldDetach)
         }
 
         override fun nextTab() {
@@ -1463,16 +1495,19 @@ class MainActivity : ComponentActivity() {
      * 「在不同窗口中打开不同的文件夹」：以新任务 / 独立窗口启动新的 MainActivity 实例，
      * 新窗口拥有独立的导航栈、选中状态与加载状态；平板桌面模式 / 自由窗口（DeX、桌面窗口化）下显示为独立窗口。
      */
-    private fun openFolderInNewWindow(path: String) {
+    private fun openFolderInNewWindow(path: String, popOutToken: String? = null): Boolean {
         viewModel.recordVisitedFolder(path)
         val intent = Intent(this, MainActivity::class.java).apply {
             putExtra(EXTRA_START_PATH, path)
+            if (popOutToken != null) putExtra(EXTRA_POPOUT_TOKEN, popOutToken)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
         }
-        try {
+        return try {
             startActivity(intent)
+            true
         } catch (e: Exception) {
             showToast("无法在新窗口中打开：${e.message ?: "未知错误"}")
+            false
         }
     }
 

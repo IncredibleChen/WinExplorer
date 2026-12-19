@@ -255,13 +255,16 @@ internal fun DriveTileCard(
                 }
                 Text(
                     text = if (volume.totalBytes > 0L) {
-                        "${formatFileSize(volume.availableBytes)} 可用，共 ${formatFileSize(volume.totalBytes)}"
+                        // 用与进度条同一份口径（total - used）显示可用容量，保证文字与比例一致
+                        val safeAvailable = (volume.totalBytes - volume.usedBytes).coerceAtLeast(0L)
+                        "${formatFileSize(safeAvailable)} 可用，共 ${formatFileSize(volume.totalBytes)}"
                     } else {
-                        volume.path
+                        "容量信息不可用"
                     },
                     fontSize = 11.sp,
+                    lineHeight = 14.sp,
                     color = win11.textSecondary,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }

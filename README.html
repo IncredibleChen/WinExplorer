@@ -542,7 +542,7 @@
           基于 <strong>Kotlin + Jetpack Compose + Material 3</strong> 构建，还原 Windows 11 资源管理器的 Fluent 图标、Win11 浮层与对话框动效、桌面级键鼠快捷键，并整合 <strong>Shizuku 特权服务</strong>、<strong>SMB2/SMB3 映射网络驱动器</strong>、<strong>压缩解压 / Office 与 PDF 预览</strong> 与 <strong>HTTP/WebDAV 局域网文件共享</strong>。
         </p>
         <div class="pill-row">
-          <span class="pill">v2.9 · versionCode 20</span>
+          <span class="pill">v3.4 · versionCode 25</span>
           <span class="pill">Android 8.0+ (minSdk 26)</span>
           <span class="pill">Kotlin 2.2.10 · AGP 9.5.3</span>
           <span class="pill">Shizuku 13.1.5</span>
@@ -591,7 +591,7 @@
           </div>
           <div class="feature-item">
             <h4>标签页与多窗口</h4>
-            <p>支持应用内新建 / 切换 / 关闭标签页，拖拽标签向下可弹出为独立窗口，<code>Ctrl + N</code> 以新窗口打开当前文件夹。</p>
+            <p>支持应用内新建 / 切换 / 关闭标签页与 Windows 11 风格标签拖拽：拖动任意标签到另一 WinExplorer 窗口标签栏，按其左/右半区插入并显示 2dp 强调色指示线，松开后合并标签并激活显示其内容、来源窗口移除标签或自动关闭；拖拽中离开原始位置 72dp（纵向离开标签栏）立即分离为独立窗口，松手未被合并且拖出窗口或距原位 ≥72dp 亦分离，原位附近松手/取消保持原样；<code>Ctrl + N</code> 以新窗口打开当前文件夹。</p>
           </div>
           <div class="feature-item">
             <h4>压缩解压与右侧预览</h4>
@@ -764,6 +764,8 @@
 ├── java/com/example/winexplorer/
 │   ├── MainActivity.kt                  # Activity 宿主：生命周期、权限/SAF 启动器、广播、外部应用与动作路由
 │   ├── ExplorerViewModel.kt             # ViewModel + StateFlow：UI 状态、标签页、导航/选择/排序、目录加载与内容搜索
+│   ├── TabMergeLogic.kt                 # 跨窗口标签合并纯逻辑：落点热区解析、插入排序、同源去重、ClipData 编解码
+│   ├── TabTransferRegistry.kt           # 跨窗口标签交接注册表：拖出状态恢复、拖拽负载与合并结果通知
 │   ├── ExplorerStateLogic.kt            # 纯状态推导逻辑（选择/路径规范化/排序切换），可 JVM 单测
 │   ├── ExplorerDialogStates.kt          # 打开方式 / Office 创建完成弹窗状态（跨配置变更保留）
 │   ├── DisplaySettingsLogic.kt          # 4K 界面缩放与帧率上限模式选择纯逻辑（可 JVM 单测）
@@ -799,7 +801,7 @@
 │       ├── NetworkPane.kt               # 网络视图、共享状态卡片、网络驱动器/主机卡片
 │       ├── NetworkDialogs.kt            # 映射网络驱动器与文件共享配置弹窗
 │       ├── WinExplorerDialogs.kt        # 打开方式/压缩/文本输入/删除/属性/Office 创建完成等弹窗
-│       ├── ExplorerTabBar.kt            # 标签栏（新建/切换/关闭动画/拖出为窗口）
+│       ├── ExplorerTabBar.kt            # 标签栏（新建/切换/关闭动画/标签跨窗口拖拽合并与插入指示）
 │       ├── DetailsColumns.kt            # 列宽模型、拖拽手柄、列头菜单、选择详细信息
 │       ├── Win11Flyout.kt / Win11Menus.kt  # Win11 浮层菜单、兼容层与对话框动画
 │       ├── Win11Controls.kt             # Win11 输入框/按钮/开关/单选框控件与交互动效

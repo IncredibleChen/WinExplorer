@@ -295,6 +295,22 @@ class ShizukuServiceManager(
                         }
                         var (total, avail) = queryStatFsMulti(preferredPath, id, volume.isPrimary)
                         if (total <= 0L && !volume.isPrimary) {
+                            // 目录不可读时也尝试直接 StatFs 候选挂载点（部分 ROM 上获取容量不需要列目录权限）
+                            queryDirectStatFsCapacity(
+                                listOf(
+                                    rawPath,
+                                    preferredPath,
+                                    "/storage/$id",
+                                    "/mnt/media_rw/$id",
+                                    "/mnt/pass_through/0/$id",
+                                    "/mnt/user/0/$id"
+                                )
+                            )?.let { (cap, free) ->
+                                total = cap
+                                avail = free
+                            }
+                        }
+                        if (total <= 0L && !volume.isPrimary) {
                             safManager.resolveRootCapacity(id)?.let { (cap, free) ->
                                 total = cap
                                 avail = free
@@ -353,8 +369,21 @@ class ShizukuServiceManager(
                                 )
                             }
                         }
-                    } else if (!merged.containsKey(normPath)) {
-                        merged[normPath] = vol
+                    } else {
+                        val samePath = merged[normPath]
+                        val volCapValid = vol.totalBytes > 0L && vol.availableBytes in 0L..vol.totalBytes
+                        if (samePath != null) {
+                            // 部分 ROM 的挂载目录名与 StorageManager 报告的外置卷 uuid 不一致：
+                            // id 未匹配但挂载路径相同，仍视为同一卷并补齐缺失的容量信息。
+                            if (samePath.totalBytes <= 0L && volCapValid) {
+                                merged[normPath] = samePath.copy(
+                                    totalBytes = vol.totalBytes,
+                                    availableBytes = vol.availableBytes
+                                )
+                            }
+                        } else {
+                            merged[normPath] = vol
+                        }
                         idToKey[vol.id.lowercase()] = normPath
                     }
                 }
@@ -378,6 +407,15 @@ class ShizukuServiceManager(
         val list = merged.values.toList()
         safManager.registerKnownVolumes(list)
         list
+    }
+
+    private fun queryDirectStatFsCapacity(candidates: List<String>): Pair<Long, Long>? {
+        for (cand in candidates) {
+            if (cand.isBlank()) continue
+            val (total, avail) = queryStatFsLocal(cand)
+            if (total > 0L && avail in 0L..total) return total to avail
+        }
+        return null
     }
 
     private fun isDistinctReadableMount(path: String): Boolean {
@@ -443,6 +481,12 @@ class ShizukuServiceManager(
         return try {
             val dir = resolveLocalReadableDirectory(path) ?: return null
             val children = dir.listFiles() ?: return null
+            // Scoped Storage 下未获授权的外置卷/受限目录在 FUSE 上会返回空数组而非 null，
+            // 不能把这个「假空」当作空目录结果，否则刷新时会偶发显示空文件夹；
+            // 返回 null 交给上层 SAF 授权读取或给出明确错误提示。
+            if (children.isEmpty() && isScopedStorageRestricted(path) && !isExternalStorageManagerGranted()) {
+                return null
+            }
             val basePath = path.trimEnd('/')
             children.map { child ->
                 val isDir = child.isDirectory
@@ -461,6 +505,19 @@ class ShizukuServiceManager(
             null
         }
     }
+
+    /** 是否属于 Scoped Storage 限制目录（外置卷路径或主存储 Android/data、Android/obb） */
+    private fun isScopedStorageRestricted(path: String): Boolean {
+        val norm = path.trimEnd('/')
+        if (isExternalVolumePath(norm)) return true
+        val rel = norm.removePrefix("/storage/emulated/0")
+        if (rel == norm) return false
+        return rel == "/Android/data" || rel.startsWith("/Android/data/") ||
+            rel == "/Android/obb" || rel.startsWith("/Android/obb/")
+    }
+
+    private fun isExternalStorageManagerGranted(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
 
     private fun alternativeLocalPaths(path: String): List<String> {
         val norm = path.trimEnd('/')
@@ -835,14 +892,16 @@ class ShizukuServiceManager(
                 if (streamFd != null) {
                     val streamed = readDirectoryStream(streamFd)
                     if (streamed.isSuccess) return streamed
+                    // 管道读取失败（中断/异常）：记录错误并继续走本地/SAF 兜底。
+                    // 不再回退 service.listFiles(path)：它对「空目录」与「无权限/不存在」都返回空列表，
+                    // 而错误文本经 Binder 线程池可能取不到，会把访问失败误判为成功空目录。
                     shizukuErr = streamed.exceptionOrNull()?.message
                 } else {
-                    val direct = service.listFiles(path)
-                    val err = service.lastError
-                    if (direct.isNotEmpty() || err.isNullOrBlank()) {
-                        return Result.success(direct)
+                    shizukuErr = try {
+                        service.lastError.takeIf { it.isNotBlank() }
+                    } catch (_: Exception) {
+                        null
                     }
-                    shizukuErr = err
                 }
             } catch (e: Exception) {
                 shizukuErr = e.message

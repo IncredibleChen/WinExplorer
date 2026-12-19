@@ -20,14 +20,17 @@ import kotlin.system.exitProcess
  */
 class FileUserService : IFileService.Stub() {
 
-    private val threadLastError = ThreadLocal.withInitial { "" }
+    // Binder 线程池会在任意线程执行 AIDL 调用，ThreadLocal 会让客户端的 getLastError() 读到空串，
+    // 把「无权限/不存在」误判成空目录；改为跨线程可见的 volatile 字段。
+    @Volatile
+    private var lastError: String = ""
 
     private fun clearError() {
-        threadLastError.set("")
+        lastError = ""
     }
 
     private fun setError(message: String) {
-        threadLastError.set(message)
+        lastError = message
     }
 
     override fun listStorageVolumes(): List<StorageVolumeParcel> {
@@ -36,8 +39,6 @@ class FileUserService : IFileService.Stub() {
         fun addCandidate(id: String, label: String, path: String, isPrimary: Boolean, isRemovable: Boolean) {
             val dir = File(path)
             if (!dir.exists() || !dir.isDirectory) return
-            val children = dir.listFiles()
-            if (children == null && !isPrimary) return
             if (!isPrimary) {
                 val distinctMount = try {
                     Os.stat(dir.absolutePath).st_dev != Os.stat(dir.parent ?: "/").st_dev
@@ -45,6 +46,10 @@ class FileUserService : IFileService.Stub() {
                     false
                 }
                 if (!distinctMount) return
+                // 外置卷（如 /mnt/media_rw/<uuid>）Shell 进程通常不能 listFiles，但 StatFs 仍可能有效：
+                // 不再要求目录可列，改用容量查询成功来确认挂载点。
+                val (probeTotal, probeAvail) = queryStatFs(path)
+                if (probeTotal <= 0L || probeAvail !in 0L..probeTotal) return
             }
 
             val (total, avail) = queryStatFs(path)
@@ -135,13 +140,27 @@ class FileUserService : IFileService.Stub() {
                         val isKnownStorageFs = fsType in setOf("vfat", "exfat", "ntfs", "fuse", "fuseblk", "sdfat", "texfat", "ext4", "f2fs")
                         if (isExternalPath && isKnownStorageFs) {
                             val volName = mountPoint.substringAfterLast('/')
-                            addCandidate(
-                                id = volName,
-                                label = "外置设备 ($volName)",
-                                path = mountPoint,
-                                isPrimary = false,
-                                isRemovable = true
-                            )
+                            // 不依赖目录可读/存在：/mnt/media_rw 等挂载点 Shell 往往无法 listFiles，
+                            // 但 StatFs 可返回有效容量时即可作为外置卷（补齐 U 盘容量展示）。
+                            val (total, avail) = queryStatFs(mountPoint)
+                            if (total > 0L && avail in 0L..total) {
+                                val key = try {
+                                    File(mountPoint).canonicalPath
+                                } catch (_: Exception) {
+                                    mountPoint
+                                }
+                                if (!result.containsKey(key)) {
+                                    result[key] = StorageVolumeParcel(
+                                        id = volName,
+                                        label = "外置设备 ($volName)",
+                                        path = mountPoint,
+                                        totalBytes = total,
+                                        availableBytes = avail,
+                                        isPrimary = false,
+                                        isRemovable = true
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -332,7 +351,7 @@ class FileUserService : IFileService.Stub() {
             }
             val target = resolveConflictTarget(destDir, src.name, src.isDirectory)
             val ok = copyRecursive(src, target)
-            if (!ok && threadLastError.get().isNullOrEmpty()) {
+            if (!ok && lastError.isEmpty()) {
                 setError("复制失败: ${src.name}")
             }
             ok
@@ -377,7 +396,7 @@ class FileUserService : IFileService.Stub() {
                 }
                 return true
             }
-            if (threadLastError.get().isNullOrEmpty()) {
+            if (lastError.isEmpty()) {
                 setError("移动失败: ${src.name}")
             }
             false
@@ -442,7 +461,7 @@ class FileUserService : IFileService.Stub() {
                 }
                 return true
             }
-            if (threadLastError.get().isNullOrEmpty()) {
+            if (lastError.isEmpty()) {
                 setError("移动失败: ${src.name}")
             }
             false
@@ -499,7 +518,7 @@ class FileUserService : IFileService.Stub() {
                 }
             }
             val ok = copyRecursive(src, target)
-            if (!ok && threadLastError.get().isNullOrEmpty()) {
+            if (!ok && lastError.isEmpty()) {
                 setError("复制失败: ${src.name}")
             }
             ok
@@ -619,7 +638,7 @@ class FileUserService : IFileService.Stub() {
         }
     }
 
-    override fun getLastError(): String = threadLastError.get() ?: ""
+    override fun getLastError(): String = lastError
 
     override fun getServerUid(): Int = Process.myUid()
 
@@ -822,16 +841,25 @@ class FileUserService : IFileService.Stub() {
 
     private fun resolveReadableDirectory(path: String): File {
         val primary = File(path)
-        if (primary.exists() && primary.isDirectory && primary.listFiles() != null) {
-            return primary
+        // 候选路径中优先选择实际有内容的目录：部分 FUSE 挂载点对受限访问返回空数组而非 null，
+        // 直接采用首个可 listFiles 的候选会读到「假空」，导致偶发显示空文件夹。
+        var firstEmpty: File? = null
+        if (primary.exists() && primary.isDirectory) {
+            val children = primary.listFiles()
+            if (children != null) {
+                if (children.isNotEmpty()) return primary
+                firstEmpty = primary
+            }
         }
         for (alt in alternativeStoragePaths(path)) {
             val candidate = File(alt)
-            if (candidate.exists() && candidate.isDirectory && candidate.listFiles() != null) {
-                return candidate
+            if (candidate.exists() && candidate.isDirectory) {
+                val children = candidate.listFiles() ?: continue
+                if (children.isNotEmpty()) return candidate
+                if (firstEmpty == null) firstEmpty = candidate
             }
         }
-        return primary
+        return firstEmpty ?: primary
     }
 
     private fun resolveWritableDirectory(path: String): File {

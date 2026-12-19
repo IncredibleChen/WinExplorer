@@ -4,13 +4,13 @@
 
 **WinExplorer** 是一款基于 **Kotlin + Jetpack Compose + Material 3** 构建的 Android 文件管理器，还原 **Windows 11 文件资源管理器** 的 Fluent 视觉、浮层动效与键鼠交互，并结合 **Shizuku** 特权服务、**SMB2/SMB3** 网络驱动器映射以及内置 **HTTP / WebDAV 文件共享服务器**，在平板、桌面模式与大屏设备上提供桌面级文件管理体验。
 
-> 当前版本：**v2.9**（`versionName 2.9` / `versionCode 20`） · 最新安装包见 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest)
+> 当前版本：**v3.4**（`versionName 3.4` / `versionCode 25`） · 最新安装包见 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest)
 
 ---
 
 ## 下载与安装
 
-- 前往 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest) 下载最新安装包 `WinExplorer-v2.9-release.apk`；若 Release 页面尚未更新到 v2.9，可按下方教程从源码构建。
+- 前往 [Releases](https://github.com/IncredibleChen/WinExplorer/releases/latest) 下载最新安装包 `WinExplorer-v3.4-release.apk`；若 Release 页面尚未更新到 v3.4，可按下方教程从源码构建。
 - Release 包经过 R8 混淆与资源裁剪，体积约 **1.95 MB**，使用调试签名（APK Signature Scheme v2/v3），可直接安装。
 - 系统要求：**Android 8.0+（minSdk 26）**。
 
@@ -26,7 +26,12 @@
 
 ### 2. 标签页与多窗口
 - 应用内标签页：新建、切换、关闭、右键菜单，关闭带占位退场动画。
-- 拖拽标签向下超过阈值可弹出为独立窗口；`Ctrl+N` 以新窗口打开当前文件夹。
+- Windows 11 风格标签拖拽（任意标签页，鼠标 / 触控移动超过阈值即发起系统 DragAndDrop）：
+  - 拖到另一个 WinExplorer 窗口的标签栏：按光标所落标签的左 / 右半区（32% 边缘热区）判定插入到该标签左侧或右侧，悬停时显示 2dp 强调色插入指示线；松开后标签合并到目标窗口并自动激活显示其内容，标签栏同时显示两窗口的全部标签；来源窗口移除该标签，若原窗口只剩这一个标签则自动关闭。
+  - 拖拽中离开原始位置达到分离距离（纵向离开标签栏 72dp）：立即结束系统拖拽并分离为独立窗口，无需拖出窗口或等待松手。
+  - 松手时未被其他窗口接受：若拖出过本窗口，或最终位置距原始位置达到 72dp（任意方向），自动分离为独立窗口（完整迁移标签状态；原窗口多标签时移除该标签，单标签时整体迁移并关闭原窗口）。
+  - 在窗口内原始位置附近松手或取消拖拽：标签保持原样，指示线清除；右键菜单「在新窗口中打开标签页」与 `Ctrl+N` 仍可用。
+- 标签页状态跨窗口恢复：合并 / 拖出时携带当前路径、目录内容、前进 / 后退导航栈、选中项、搜索词与视图设置；同源标签自动去重，避免重复。
 - 多窗口共享同一套管理器实例，Shizuku 客户端使用引用计数管理；普通全屏模式为新任务，平板自由窗口 / 桌面模式下表现为浮动窗口。
 
 ### 3. 视图与列宽管理
@@ -213,6 +218,8 @@ WinExplorer/
 │       ├── java/com/example/winexplorer/
 │       │   ├── MainActivity.kt                   # Activity 宿主：生命周期、权限/SAF 启动器、广播、外部应用与动作路由
 │       │   ├── ExplorerViewModel.kt              # ViewModel + StateFlow：UI 状态、标签页、导航/选择/排序、目录加载与内容搜索
+│       │   ├── TabMergeLogic.kt                  # 跨窗口标签合并纯逻辑：落点热区解析、插入排序、同源去重、ClipData 编解码
+│       │   ├── TabTransferRegistry.kt            # 跨窗口标签交接注册表：拖出状态恢复、拖拽负载与合并结果通知
 │       │   ├── ExplorerStateLogic.kt             # 纯状态推导逻辑（选择/路径规范化/排序切换），可 JVM 单测
 │       │   ├── ExplorerDialogStates.kt           # 打开方式 / Office 创建完成弹窗状态（跨配置变更保留）
 │       │   ├── DisplaySettingsLogic.kt           # 4K 界面缩放与帧率上限模式选择纯逻辑（可 JVM 单测）
@@ -250,7 +257,7 @@ WinExplorer/
 │       │       ├── NetworkPane.kt                # 网络视图、共享状态卡片、网络驱动器/主机卡片
 │       │       ├── NetworkDialogs.kt             # 映射网络驱动器与文件共享配置弹窗
 │       │       ├── WinExplorerDialogs.kt         # 打开方式/压缩/文本输入/删除/属性/Office 创建完成等弹窗
-│       │       ├── ExplorerTabBar.kt             # 标签栏（新建/切换/关闭动画/拖出为窗口）
+│       │       ├── ExplorerTabBar.kt             # 标签栏（新建/切换/关闭动画/标签拖拽合并、跨窗口插入指示）
 │       │       ├── DetailsColumns.kt             # 列宽模型、拖拽手柄、列头菜单、选择详细信息
 │       │       ├── Win11Flyout.kt                # Win11 浮层菜单核心（定位/动效/菜单行）
 │       │       ├── Win11Menus.kt                 # DropdownMenu/DropdownMenuItem/AlertDialog 兼容层与对话框动画
@@ -285,6 +292,11 @@ WinExplorer/
 
 | 版本 | 日期 | 主要更新 |
 | :--- | :--- | :--- |
+| **v3.4** | 2026-12-19 | 修复切换/关闭标签页或导航时目录加载态残留：切换标签取消未完成的目录加载任务，带 `isLoading` 的快照切回时自动重新加载被中断的目录（`ExplorerStateLogic.resumeTabLoading`），虚拟根残留加载态复位；新建/关闭标签与前进/后退/跳转同步清理加载态并取消旧加载任务；合并/拖出标签恢复时清除残留加载态（新增 2 项单测，共 46 项） |
+| **v3.3** | 2026-12-19 | 修复外接存储（U 盘）容量缺失与刷新偶发空目录：卷容量发现新增 Shizuku 服务放宽 `/mnt/media_rw` 挂载点校验（不再要求可列目录，改以 StatFs 有效确认）与 `/proc/mounts` 直接 StatFs 扫描、应用侧直接 StatFs 候选路径、SAF 根容量查询增强（根 ID 去冒号匹配、树根/目录/文件描述符 fstatvfs、扩大遍历上限），并按路径兜底合并同卷容量；`FileUserService.lastError` 由 ThreadLocal 改为 volatile 修复 Binder 线程池下错误丢失，`listDirectorySync` 移除会把失败误判为空目录的 `listFiles` 兜底；本地回退对 Scoped Storage 受限目录（外置卷、Android/data、Android/obb）不再把 FUSE 假空当作空目录；已发现外置卷 id 改为累积记录避免抖动重触发自动授权；容量卡片统一用已用口径计算可用空间并支持两行显示 |
+| **v3.2** | 2026-12-19 | 分离标签页逻辑升级：由「拖出窗口后松手」改为「离开原始位置一定距离（72dp）即分离为独立窗口」——拖拽中纵向离开标签栏达到距离立即取消系统拖拽并弹出独立窗口；松手未被合并时按「出窗或距原始位置达到距离（任意方向）」判定分离，原始位置附近松手/取消仍保持原样；沿标签栏横向拖动不触发即时分离，保留跨窗口拖拽合并；新增 `TabMergeLogic.shouldDetachDuringDrag` / `shouldDetachOnRelease` 与 2 项单元测试（共 43 项） |
+| **v3.1** | 2026-12-19 | 修复跨窗口拖拽合并完全不生效：`ACTION_DRAG_STARTED` 阶段系统只提供 `ClipDescription`（`ClipData` 为 null），原 `shouldStartDragAndDrop` 读取 `ClipData` 恒为空导致所有窗口拒绝接收拖拽；改为将编码后的拖拽身份写入 `ClipDescription.label` 进行识别，`ACTION_DROP` 同时兼容 label 与 ClipData，来源窗口自跟踪与目标标签栏落点/指示线恢复工作 |
+| **v3.0** | 2026-12-19 | Windows 11 风格标签页跨窗口拖拽：任意窗口拖动标签超过阈值发起系统 DragAndDrop，拖到另一窗口标签栏按左/右半区插入并显示 2dp 强调色指示线，松开合并标签、激活并显示其内容、来源窗口移除标签或自动关闭；拖出窗口外松手回退为独立窗口，窗口内取消则保持原样；合并 / 拖出均携带完整状态（currentPath、前进/后退栈、选中项、搜索词、视设置）并同源去重；新增 `TabMergeLogic`、`TabTransferRegistry` 与 9 项单元测试（共 41 项） |
 | **v2.9** | 2026-12-18 | 界面缩放手动档由百分比改为分辨率档位：360p / 720p / 1080p / 2K / 4K，按「窗口长边像素 ÷ 目标分辨率长边」换算缩放（0.5× ~ 2.0×），自动档保持 4K 优化逻辑；更新 `DisplaySettingsLogic` 与 8 项单测 |
 | **v2.8** | 2026-12-18 | 显示适配：「文件夹选项」新增「显示」页签，提供 4K 高分屏界面缩放（自动 4K 优化 + 80%~150% 手动档，通过 LocalDensity 统一缩放控件与文字）与帧率上限（跟随系统 / 144 / 120 / 90 / 60 / 30 Hz，按同分辨率显示模式选择并持久化）；新增 `DisplaySettingsLogic` 与 8 项单测（共 32 项） |
 | **v2.7** | 2026-12-17 | 稳定性与一致性修复：ViewModel 初始化仅在首次创建执行，打开方式/Office 创建完成弹窗与临时 URI/WPS 路径/Saf 卷状态迁入 ViewModel，Activity 因深色模式/字体缩放重建时保留标签页与弹窗状态；Activity 销毁时清理 ViewModel 宿主回调；StateFlow 改为生命周期感知收集（STOPPED 暂停）；局域网共享增加单文件上传上限（2 GB、保留 64 MB 可用空间）与共享根目录 canonicalPath 越界校验；全部残留 Material 按钮/图标按钮替换为 Win11 控件；列宽拖拽手柄补充无障碍语义与自定义动作 |

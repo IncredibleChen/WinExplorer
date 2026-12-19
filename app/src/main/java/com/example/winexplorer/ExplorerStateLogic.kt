@@ -55,6 +55,22 @@ object ExplorerStateLogic {
         return SelectionResult(setOf(clickedPath), clickedPath)
     }
 
+    /**
+     * 切换/恢复标签页时修正被中断的加载状态（[ExplorerUiState.isLoading]）：
+     * - 普通目录且 isLoading=true：表示该标签上次目录加载途中被切走/取消，需要重新发起加载；
+     * - 虚拟根（此电脑 / 网络）不经过目录加载流程，残留的 isLoading 直接复位，避免切回后卡在加载态。
+     *
+     * @return Pair(修正后的标签状态, 是否需要重新加载该标签的目录)
+     */
+    fun resumeTabLoading(state: ExplorerUiState): Pair<ExplorerUiState, Boolean> {
+        if (!state.isLoading) return state to false
+        return if (state.isVirtualRoot) {
+            state.copy(isLoading = false) to false
+        } else {
+            state to true
+        }
+    }
+
     /** 复选框切换：加入或移除该项，并把锚点移到该项 */
     fun toggleItemInSelection(currentSelection: Set<String>, clickedPath: String): Set<String> =
         if (clickedPath in currentSelection) currentSelection - clickedPath else currentSelection + clickedPath
